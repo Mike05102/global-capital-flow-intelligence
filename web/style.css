@@ -10,3 +10,9 @@
 .time-control{display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--muted);font-size:.83rem}
 .time-control select{margin-left:.35rem}
 #rotation-canvas[hidden]{display:none}
+#etf-network{width:100%;height:300px;display:block}
+.etf-panel input[type=file]{max-width:100%;min-height:44px}
+#etf-time{accent-color:var(--cyan);width:clamp(8rem,45vw,28rem);vertical-align:middle}
+.etf-heat{display:block;min-width:5.5rem;padding:.18rem .4rem;border-radius:4px;text-align:right;background:rgba(160,180,220,.04)}
+.etf-heat.positive{background:rgba(52,217,164,calc(var(--shade) * .23 + .04))}
+.etf-heat.negative{background:rgba(255,110,135,calc(var(--shade) * .23 + .04))}

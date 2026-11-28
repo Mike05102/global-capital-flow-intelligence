@@ -8,15 +8,39 @@
   <title>GCFI | Global Capital Flow Intelligence</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./etf-ui.mjs"></script>
 </head>
 <body>
   <header class="masthead">
     <a href="#overview" class="brand"><span class="mark" aria-hidden="true">↗</span> GCFI <span class="brand-name">GLOBAL CAPITAL FLOW INTELLIGENCE</span></a>
     <nav aria-label="メインナビゲーション">
-      <a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
+      <a href="#etf">ETF リサーチ</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
     </nav>
   </header>
   <main>
+    <section id="etf">
+      <div class="section-head"><div><p class="eyebrow">ETF FLOW RESEARCH</p><h2>個別 ETF のフローと検証</h2></div><span class="badge amber">NO TRADE</span></div>
+      <div class="panel etf-panel">
+        <div class="filters"><label>公式ヒストリカル CSV<input id="etf-files" type="file" multiple accept=".csv,text/csv"></label></div>
+        <p class="note">運用会社のページから CSV を取得し、「ファイル」から選択してください。分析は端末内で実行します。</p>
+        <details class="spaced"><summary>対応する東証 ETF と公式データ</summary><div class="table-scroll" id="etf-catalog"></div></details>
+        <p class="note" id="etf-status" role="status"></p>
+      </div>
+      <div id="etf-workspace" hidden>
+        <article class="panel">
+          <div class="section-head"><h3>ETF の推定純設定・交換</h3><span class="badge amber">口数 × NAV から推定</span></div>
+          <div class="time-control"><button type="button" id="etf-play">再生</button><label>対象日 <input type="range" id="etf-time" min="0" value="0"></label><output id="etf-day"></output></div>
+          <canvas id="etf-network" aria-hidden="true"></canvas>
+          <p class="note">起点と終点は純設定・交換の向き。ファンド間の直接の資金移動を示す資料はありません。線幅は読み込んだ履歴全体で共通の尺度です。方向の乖離は推定フローと分配金込み NAV の符号で判定します。</p>
+          <div class="table-scroll" id="etf-ranking"></div>
+        </article>
+        <article class="panel">
+          <div class="section-head"><h3>モメンタムとフローの追加価値</h3><label>検証銘柄 <select id="etf-fund"></select></label></div>
+          <p class="note">分配金再投資 NAV を評価対象に使用。特徴量は2観測日遅らせ、開発75%で条件を探索し、残りを独立評価。往復10 bps の仮定を適用します。</p>
+          <div id="etf-results"></div>
+        </article>
+      </div>
+    </section>
     <section id="overview">
       <div class="section-head"><div><p class="eyebrow">MARKET TERMINAL</p><h1>グローバル資金フロー</h1></div><span class="badge amber" id="trade">判定待ち</span></div>
       <p class="muted" id="build-status" role="status">公表データを読み込み中…</p>

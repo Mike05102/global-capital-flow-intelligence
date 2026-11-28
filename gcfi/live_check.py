@@ -19,7 +19,7 @@ def verify_live(base, revision):
             if data['revision'] != revision:
                 raise ValueError('Pages is still serving an earlier revision')
             flow = json.loads(fetch('series/out-equity.json'))
-            if not flow['rows'] or b'GCFI' not in fetch(''):
+            if not flow['rows'] or b'GCFI' not in fetch('') or b'parseFund' not in fetch('etf-analysis.mjs'):
                 raise ValueError('Published data or page is incomplete')
             print(f'Published {revision} with {len(data["catalog"])} series at {base}')
             return

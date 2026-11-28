@@ -41,7 +41,8 @@ jobs:
             gcfi-http-v1-
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: node --check web/app.js
+      - run: node --check web/app.js && node --check web/etf-ui.mjs
+      - run: node --test tests/etf-analysis.test.mjs
       - run: python -m gcfi.build
       - run: python -m gcfi.verify dist
       - name: iPhone WebKit smoke test

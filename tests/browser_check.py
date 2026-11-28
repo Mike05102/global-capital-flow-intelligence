@@ -63,6 +63,17 @@ def check(base_url):
             page.locator('#horizon').select_option('5')
             expect(page.get_by_role('table', name='独立検証の成績')).to_contain_text('Random Forest')
             expect(page.locator('#source-list')).to_contain_text('米財務省 TIC')
+            # Synthetic values test local file selection only. They are never built into the site.
+            csv = ('1306,TEST ONLY\n'
+                   'Date,ETF Net Asset (Total),Shares Outstanding,Net Asset Value (per Share),'
+                   'ETF Net Asset Value (per Share) (Dividend-included)\n'
+                   '20250106,1000,100,10,10\n20250107,1100,110,10,10\n')
+            page.locator('#etf-files').set_input_files({'name': 'test-only.csv', 'mimeType': 'text/csv',
+                                                       'buffer': csv.encode()})
+            expect(page.get_by_role('table', name='ETF の推定流入率ランキング')).to_contain_text('10.00%')
+            expect(page.get_by_role('table', name='ETF 独立期間のモデル比較')).to_be_visible()
+            page.locator('#etf-play').tap()
+            expect(page.locator('#etf-day')).to_have_js_property('value', '2025-01-07')
             assert not errors, errors
             context.close()
             print(f'iPhone 13 WebKit {orientation}: passed')
