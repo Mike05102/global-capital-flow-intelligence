@@ -9,15 +9,42 @@
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
   <script type="module" src="./etf-ui.mjs"></script>
+  <script type="module" src="./open-etf.mjs"></script>
 </head>
 <body>
   <header class="masthead">
     <a href="#overview" class="brand"><span class="mark" aria-hidden="true">↗</span> GCFI <span class="brand-name">GLOBAL CAPITAL FLOW INTELLIGENCE</span></a>
     <nav aria-label="メインナビゲーション">
-      <a href="#etf">ETF リサーチ</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
+      <a href="#world-etf">世界 ETF</a><a href="#etf">ETF 検証</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
     </nav>
   </header>
   <main>
+    <section id="world-etf">
+      <div class="section-head"><div><p class="eyebrow">ETF CAPITAL FLOWS</p><h1>世界の ETF 資金フロー</h1></div><span class="badge amber">NO TRADE</span></div>
+      <p class="muted" id="open-state" role="status">ETF フローを読み込み中…</p>
+      <div id="open-market" hidden>
+        <div class="summary" id="open-summary"></div>
+        <article class="panel">
+          <div class="section-head panel-head"><h2>個別ファンドの推定純設定</h2><span class="badge amber">口数と NAV から推定</span></div>
+          <div class="time-control"><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" aria-live="polite"></output></div>
+          <canvas id="open-network" aria-hidden="true"></canvas>
+          <p class="note">絞り込んだ銘柄のうち、純流入・純流出とも上位6件を描画します。線幅は読み込み期間内で共通です。起点は設定・交換の集計を表し、ファンド間の直接経路は未確認です。</p>
+        </article>
+        <article class="panel">
+          <div class="filters">
+            <label>銘柄・運用会社<input id="open-search" type="search" placeholder="例　SOXX"></label>
+            <label>分類<select id="open-group"></select></label>
+            <label>順位<select id="open-order"><option value="absolute">金額の絶対値</option><option value="in">純流入</option><option value="out">純流出</option><option value="rate">流入率</option></select></label>
+          </div>
+          <p class="note" id="open-filter-note"></p>
+          <div class="table-scroll" id="open-results"></div>
+          <div class="pagination"><button id="open-prev">前へ</button><span id="open-page"></span><button id="open-next">次へ</button></div>
+        </article>
+        <article class="panel" id="open-detail" hidden></article>
+      </div>
+      <p class="note">データ提供 <a href="https://etfiq.com/flows/">ETFIQ</a> · <a href="https://etfiq.com/data/flows/daily/latest.json">日次原表</a> · <a href="https://etfiq.com/license/">利用条件</a> · <a href="https://etfiq.com/methodology/flows">算出方法</a></p>
+      <p class="note">米国上場 ETF が対象です。海外市場の分類は投資対象地域。日本の証券会社での取扱と取引価格はこの画面では未検証です。</p>
+    </section>
     <section id="etf">
       <div class="section-head"><div><p class="eyebrow">ETF FLOW RESEARCH</p><h2>個別 ETF のフローと検証</h2></div><span class="badge amber">NO TRADE</span></div>
       <div class="panel etf-panel">
@@ -42,7 +69,7 @@
       </div>
     </section>
     <section id="overview">
-      <div class="section-head"><div><p class="eyebrow">MARKET TERMINAL</p><h1>グローバル資金フロー</h1></div><span class="badge amber" id="trade">判定待ち</span></div>
+      <div class="section-head"><div><p class="eyebrow">MARKET TERMINAL</p><h2>グローバル資金フロー</h2></div><span class="badge amber" id="trade">判定待ち</span></div>
       <p class="muted" id="build-status" role="status">公表データを読み込み中…</p>
       <div id="summary" class="summary"></div>
       <div class="grid">

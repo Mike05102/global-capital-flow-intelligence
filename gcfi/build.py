@@ -10,6 +10,7 @@ from urllib.error import URLError
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
 from gcfi.liquidity import LIQUIDITY
+from gcfi.open_etf import collect_open
 from gcfi.mmf import STATS, archived_mmf, collect_mmf, rotation
 
 MISSING = [
@@ -56,6 +57,7 @@ def build(output):
     if stage.exists():
         shutil.rmtree(stage)
     shutil.copytree(Path('web'), stage)
+    collect_open(today, stage)
     detail = stage / 'series'
     detail.mkdir()
     catalog = []

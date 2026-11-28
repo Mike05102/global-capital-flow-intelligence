@@ -1,0 +1,207 @@
+"""ETFIQ-computed data only, with credited, bounded point-in-time snapshots."""
+import json
+import math
+import re
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+
+from gcfi.data import download, utc_now
+
+ORIGIN = 'https://etfiq.com'
+LICENSE = ORIGIN + '/license/'
+METHOD = ORIGIN + '/methodology/flows'
+ARCHIVE = ORIGIN + '/data/flows/daily/'
+LIVE = ('https://mike05102.github.io/global-capital-flow-intelligence/'
+        'etf-open.json')
+CREDIT = {'name': 'ETFIQ', 'page': ORIGIN + '/flows/', 'license': LICENSE, 'method': METHOD}
+TICKER = re.compile(r'[A-Z0-9][A-Z0-9.-]{0,11}')
+KEEP = 45
+BACKFILL = 6
+PROFILES = ('SPY', 'QQQ', 'SOXX', 'XLF', 'XLE', 'XLV', 'GLD', 'TLT', 'IBIT', 'EWJ', 'EWT', 'INDA')
+COUNTRIES = {
+    'EWJ': '日本', 'DXJ': '日本', 'FLJP': '日本', 'BBJP': '日本',
+    'MCHI': '中国', 'FXI': '中国', 'KWEB': '中国', 'ASHR': '中国',
+    'EWT': '台湾', 'FLTW': '台湾', 'INDA': 'インド', 'INDY': 'インド', 'FLIN': 'インド',
+    'VGK': '欧州', 'IEV': '欧州', 'FEZ': 'ユーロ圏', 'EZU': 'ユーロ圏',
+    'EEM': '新興国', 'IEMG': '新興国', 'VWO': '新興国', 'SPEM': '新興国',
+    'SPY': '米国', 'VOO': '米国', 'IVV': '米国', 'VTI': '米国', 'RSP': '米国',
+    'EWZ': 'ブラジル', 'EWW': 'メキシコ', 'EWY': '韓国', 'EWC': 'カナダ',
+}
+KNOWN_THEMES = {
+    'XLF': 'finance', 'KBE': 'banks', 'KRE': 'banks', 'KIE': 'insurance',
+    'XLU': 'utilities', 'VPU': 'utilities', 'XLE': 'energy', 'XOP': 'oil-gas',
+    'XLB': 'materials', 'XLV': 'health', 'IHI': 'medical-devices',
+    'BOTZ': 'robotics', 'ROBO': 'robotics', 'ITA': 'defense', 'PPA': 'defense',
+    'GLD': 'gold', 'IAU': 'gold', 'SLV': 'silver', 'IBIT': 'bitcoin', 'FBTC': 'bitcoin',
+    'ETHA': 'ether', 'TLT': 'treasury', 'IEF': 'treasury', 'HYG': 'high-yield',
+    'LQD': 'investment-grade', 'BND': 'aggregate-bonds', 'AGG': 'aggregate-bonds',
+}
+
+
+def computed(doc):
+    citation = doc.get('cite', {})
+    if (citation.get('publisher'), citation.get('class'), citation.get('license')) != (
+            'ETFIQ', 'ETFIQ-computed', LICENSE):
+        raise ValueError('ETFIQ attribution or classification changed')
+
+
+def finite(value):
+    if type(value) not in (int, float) or not math.isfinite(value):
+        return None
+    return value
+
+
+def daily_snapshot(doc, source, retrieved, today):
+    computed(doc)
+    day = date.fromisoformat(doc['asOf'])
+    ts = datetime.fromisoformat(retrieved)
+    if day > today or ts.tzinfo is None or doc.get('basis') != 'daily' or doc.get('window', {}).get('days') != 1:
+        raise ValueError('Unexpected ETFIQ observation period')
+    output, labels = {}, {}
+    for raw in doc['funds']:
+        ticker = raw['ticker']
+        if not TICKER.fullmatch(ticker) or ticker in output or raw.get('basis') != 'daily':
+            raise ValueError(f'Invalid or duplicate ETF ticker {ticker}')
+        status = raw.get('status')
+        flow, rate = finite(raw.get('flowUsd')), finite(raw.get('flowPctOfStartNetAssets'))
+        reversal = finite(raw.get('roundTripUsd'))
+        if raw.get('held') or status == 'held':
+            status, flow, rate, reversal = 'held', None, None, None
+        elif status == 'spans-sessions':
+            status, flow, rate, reversal = 'multi', None, None, None
+        elif status != 'ok' or flow is None:
+            status, flow, rate, reversal = 'missing', None, None, None
+        # Keep only fields ETFIQ identifies as its calculations or labels. In
+        # particular do not store source NAV, holdings, or reported net assets.
+        output[ticker] = [flow, rate, status, reversal]
+        labels[ticker] = {
+            'name': str(raw.get('name') or ticker)[:200],
+            'issuer': str(raw.get('issuer') or '')[:100],
+            'category': str(raw.get('category') or '')[:55],
+            'theme': str(KNOWN_THEMES.get(ticker) or raw.get('theme') or '')[:55],
+            'region': COUNTRIES.get(ticker),
+        }
+    if len(output) < 300:
+        raise ValueError('Unexpected reduction in ETFIQ coverage')
+    return {'date': day.isoformat(), 'first_seen': retrieved, 'retrieved_at': retrieved, 'source': source,
+            'funds': output}, labels
+
+
+def fund_profile(doc, ticker, retrieved):
+    computed(doc)
+    if doc.get('ticker') != ticker:
+        raise ValueError('ETF profile ticker mismatch')
+    daily = []
+    for raw in doc.get('daily', []):
+        day = date.fromisoformat(raw['d']).isoformat()
+        flow = finite(raw.get('flow'))
+        if flow is not None:
+            daily.append([day, flow])
+    monthly = []
+    for raw in doc.get('monthly', []):
+        accession = raw.get('accession', '')
+        month, filed, flow = raw['m'], raw.get('filed'), finite(raw.get('flow'))
+        if (raw.get('src') == 'nport' and raw.get('scope') == 'fund' and flow is not None
+                and re.fullmatch(r'\d{4}-\d{2}', month) and re.fullmatch(r'\d{10}-\d{2}-\d{6}', accession or '')
+                and filed and date.fromisoformat(filed).isoformat() >= month + '-01'):
+            monthly.append([month, flow, filed, accession])
+    return {'ticker': ticker, 'retrieved_at': retrieved, 'source': profile_url(ticker),
+            'daily': sorted(daily)[-400:], 'monthly': sorted(monthly)[-96:]}
+
+
+def profile_url(ticker):
+    return f'{ORIGIN}/data/flows/funds/{ticker.lower()}.json'
+
+
+def previous_state():
+    # Never overwrite a published history if GitHub Pages cannot supply it.
+    try:
+        raw, _ = download(LIVE, 0)
+    except HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return {'sessions': [], 'labels': {}, 'profiles': {}}
+    saved = json.loads(raw)
+    if saved.get('schema') != 1 or not isinstance(saved.get('sessions'), list):
+        raise ValueError('The published ETF history schema is invalid')
+    return saved
+
+
+def merge_snapshot(sessions, edition):
+    key = edition['date']
+    if key in sessions:
+        previous = sessions[key]
+        if previous['funds'] == edition['funds']:
+            return
+        edition['first_seen'] = previous['first_seen']
+        original = previous.get('first_values', {}).copy()
+        old = previous['funds']
+        new = edition['funds']
+        for ticker in old.keys() | new.keys():
+            if old.get(ticker) != new.get(ticker) and ticker not in original:
+                original[ticker] = old.get(ticker)
+        edition['first_values'] = original
+        edition['revised'] = True
+    sessions[key] = edition
+
+
+def collect_open(today, output):
+    saved = previous_state()
+    sessions = {edition['date']: edition for edition in saved['sessions']}
+    labels = saved['labels']
+    profiles = saved['profiles']
+    state = 'ok'
+    try:
+        body, retrieved = download(ARCHIVE + 'latest.json', 1800, stale_on_error=3 * 86400)
+        current, current_labels = daily_snapshot(json.loads(body), ARCHIVE + 'latest.json', retrieved, today)
+        if sessions and current['date'] < max(sessions):
+            raise ValueError('ETFIQ latest moved backwards')
+        merge_snapshot(sessions, current)
+        labels.update(current_labels)
+        archive, _ = download(ARCHIVE, 6 * 3600)
+        dates = set(re.findall(r'/data/flows/daily/(\d{4}-\d{2}-\d{2})\.json', archive.decode()))
+        cutoff = (today - timedelta(days=75)).isoformat()
+        missing = sorted((day for day in dates - sessions.keys() if cutoff <= day < current['date']),
+                         reverse=True)[:BACKFILL]
+        for day in missing:
+            time.sleep(.3)
+            source = ARCHIVE + day + '.json'
+            try:
+                payload, received = download(source, 7 * 86400)
+                edition, editions_labels = daily_snapshot(json.loads(payload), source, received, today)
+                if edition['date'] != day:
+                    raise ValueError('Archive date does not match publication path')
+                merge_snapshot(sessions, edition)
+                for ticker, metadata in editions_labels.items():
+                    labels.setdefault(ticker, metadata)
+            except (URLError, OSError, ValueError, KeyError) as exc:
+                print(f'ETFIQ archive {day} unavailable: {exc}')
+                state = 'partial'
+        # Profiles update round-robin, oldest acquisition first. New editions do
+        # not cause a request for every one of the thousands of listed funds.
+        due = [ticker for ticker in PROFILES if ticker not in profiles or
+               datetime.now(timezone.utc) - datetime.fromisoformat(profiles[ticker]['retrieved_at']) > timedelta(days=2)]
+        due.sort(key=lambda ticker: profiles.get(ticker, {}).get('retrieved_at', ''))
+        for ticker in due[:4]:
+            time.sleep(.3)
+            try:
+                payload, received = download(profile_url(ticker), 86400)
+                profiles[ticker] = fund_profile(json.loads(payload), ticker, received)
+            except (URLError, OSError, ValueError, KeyError) as exc:
+                print(f'ETFIQ profile {ticker} unavailable: {exc}')
+                state = 'partial'
+    except (URLError, OSError, ValueError, KeyError) as exc:
+        print(f'ETFIQ unavailable: {exc}')
+        state = 'stale' if sessions else 'missing'
+    editions = [sessions[day] for day in sorted(sessions)[-KEEP:]]
+    used = {ticker for edition in editions for ticker in edition['funds']}
+    result = {'schema': 1, 'credit': CREDIT, 'state': state, 'checked_at': utc_now(), 'sessions': editions,
+              'labels': {ticker: labels[ticker] for ticker in sorted(used)},
+              'profiles': profiles, 'trade_status': 'NO TRADE'}
+    encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    if len(encoded.encode()) > 11 * 1024 * 1024:
+        raise ValueError('ETF history exceeds size budget')
+    (Path(output) / 'etf-open.json').write_text(encoded)
+    print(f'ETFIQ {state}: {len(editions)} editions, {len(used)} distinct tickers, {len(profiles)} profiles')

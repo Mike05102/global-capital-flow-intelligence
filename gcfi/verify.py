@@ -46,6 +46,20 @@ def verify(output):
         expected.add('liquidity')
     if kinds != expected:
         raise ValueError('Missing expected source types')
+    etfs = json.loads((output / 'etf-open.json').read_text())
+    sessions = etfs['sessions']
+    days = [session['date'] for session in sessions]
+    if etfs['credit']['name'] != 'ETFIQ' or days != sorted(set(days)) or len(days) > 45:
+        raise ValueError('Invalid ETF attribution or snapshot chronology')
+    for session in sessions:
+        if len(session['funds']) < 300 or not session['first_seen']:
+            raise ValueError('Invalid ETF daily coverage or acquisition time')
+        for ticker, (flow, rate, status, _) in session['funds'].items():
+            if ticker not in etfs['labels'] or (flow is None) != (status != 'ok'):
+                raise ValueError(f'Invalid ETF snapshot for {ticker}')
+            if status != 'ok' and rate is not None:
+                raise ValueError(f'An excluded ETF has a flow rate: {ticker}')
+    print(f'Verified ETF history: {len(sessions)} editions, {len(etfs["labels"]):,} tickers')
     print(f'Verified {len(data["catalog"]):,} series, {total:,} observations, {size / 1024**2:.1f} MiB')
 
 

@@ -74,6 +74,17 @@ def check(base_url):
             expect(page.get_by_role('table', name='ETF 独立期間のモデル比較')).to_be_visible()
             page.locator('#etf-play').tap()
             expect(page.locator('#etf-day')).to_have_js_property('value', '2025-01-07')
+            if page.get_by_role('table', name='世界 ETF フローランキング').count():
+                page.locator('#open-search').fill('SOXX')
+                expect(page.get_by_role('table', name='世界 ETF フローランキング')).to_contain_text('SOXX')
+                page.get_by_role('button', name='SOXX', exact=True).tap()
+                expect(page.get_by_role('table', name='ファンドの収録履歴')).to_be_visible()
+                page.locator('#open-close').tap()
+                await_days = page.locator('#open-time').get_attribute('max')
+                if await_days and int(await_days) > 0:
+                    newest = page.locator('#open-day').evaluate('(node) => node.value')
+                    page.locator('#open-play').tap()
+                    expect(page.locator('#open-day')).not_to_have_js_property('value', newest)
             assert not errors, errors
             context.close()
             print(f'iPhone 13 WebKit {orientation}: passed')

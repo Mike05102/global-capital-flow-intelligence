@@ -16,3 +16,7 @@
 .etf-heat{display:block;min-width:5.5rem;padding:.18rem .4rem;border-radius:4px;text-align:right;background:rgba(160,180,220,.04)}
 .etf-heat.positive{background:rgba(52,217,164,calc(var(--shade) * .23 + .04))}
 .etf-heat.negative{background:rgba(255,110,135,calc(var(--shade) * .23 + .04))}
+#open-network{display:block;width:100%;height:325px}
+#open-time{accent-color:var(--cyan);width:clamp(8rem,44vw,32rem);vertical-align:middle}
+#open-detail-title:focus{outline:0}
+#open-summary .metric strong{white-space:normal;overflow-wrap:anywhere}
