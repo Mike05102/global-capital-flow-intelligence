@@ -210,7 +210,9 @@ function moneyFunds(data) {
     return;
   }
   const latest = items[0].latest;
-  get('mmf-period').innerHTML = `${safe(latest.period_start)} ～ ${safe(latest.period_end)} · ${url(items[0].source_page, 'SEC 純設定・解約統計')}`;
+  const archiveNote = data.mmf_status === 'archive'
+    ? ` · <span class="badge amber">保存済み公表値</span> 自動取得失敗 · 取得 ${safe(clock.format(new Date(latest.retrieved_at)))} JST` : '';
+  get('mmf-period').innerHTML = `${safe(latest.period_start)} ～ ${safe(latest.period_end)} · ${url(items[0].source_page, 'SEC 純設定・解約統計')}${archiveNote}`;
   get('mmf-data').innerHTML = table(
     ['分類', '純設定額', '純資産', '対前月末純資産'],
     items.map((item) => [link(item), `<span class="${tone(item.latest.net_flow)}">${dollars(item.latest.net_flow)}</span>`,

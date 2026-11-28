@@ -8,7 +8,7 @@ from urllib.error import URLError
 
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
-from gcfi.mmf import STATS, collect_mmf, rotation
+from gcfi.mmf import STATS, archived_mmf, collect_mmf, rotation
 
 MISSING = [
     '国別・地域別 ETF／ファンド純流入と純資産', 'セクター・サブセクター別の ETF フロー',
@@ -27,7 +27,9 @@ def build(output):
         items.update(collect_mmf(today))
     except (URLError, TimeoutError, ValueError, KeyError, StopIteration) as exc:
         print(f'SEC MMF unavailable: {exc}')
-        mmf_status = 'missing'
+        archived = archived_mmf(today)
+        items.update(archived)
+        mmf_status = 'archive' if archived else 'missing'
     stage = output.parent / f'.{output.name}-staging'
     if stage.exists():
         shutil.rmtree(stage)
@@ -78,7 +80,7 @@ def build(output):
          'terms': 'https://fred.stlouisfed.org/legal/',
          'note': 'FRB H.10 / H.15 に由来する観測値。為替は約定価格の代用にはできません。'},
     ]
-    if mmf_status == 'observed':
+    if mmf_status != 'missing':
         sources.append({'name': 'SEC MMF', 'cadence': '月次', 'kind': 'mmf', 'terms': STATS,
                         'note': 'SEC Form N-MFP 公表集計。純設定額は申込額から解約額を控除。流入率は前月末純資産を分母として計算。'})
     summary = {'version': 1, 'built_at': utc_now(), 'catalog': catalog, 'sources': sources,

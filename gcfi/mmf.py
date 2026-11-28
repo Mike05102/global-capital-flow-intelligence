@@ -3,7 +3,8 @@ import calendar
 import json
 import math
 import re
-from datetime import date
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from gcfi.data import download, observation
 
@@ -89,6 +90,15 @@ def collect_mmf(today):
     flow_data, flow_at = download(flow_url, 24 * 3600)
     asset_data, asset_at = download(asset_url, 24 * 3600)
     return parse(flow_data, asset_data, flow_url, asset_url, (flow_at, asset_at), today)
+
+
+def archived_mmf(today):
+    stored = json.loads(Path('data/sec-mmf.json').read_text())
+    if today - datetime.fromisoformat(stored['retrieved'][0]).date() > timedelta(days=120):
+        return {}
+    return parse(json.dumps({'Section.3_Flows_Table.3.9': stored['flow']}),
+                 json.dumps({'Section.2_Assets_and_Liabilities_Table.2.1': stored['asset']}),
+                 stored['flow_url'], stored['asset_url'], stored['retrieved'], today)
 
 
 def rotation(items):

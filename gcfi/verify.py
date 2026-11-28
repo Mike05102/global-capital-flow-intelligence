@@ -40,7 +40,7 @@ def verify(output):
         kinds.add(item['kind'])
         total += len(rows)
     expected = {'flow', 'tic', 'position', 'fx', 'rate'}
-    if data['mmf_status'] == 'observed':
+    if data['mmf_status'] in {'archive', 'observed'}:
         expected.add('mmf')
     if kinds != expected:
         raise ValueError('Missing expected source types')
