@@ -63,7 +63,7 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
-def download(url, ttl=0, cache=Path('.cache/http')):
+def download(url, ttl=0, cache=Path('.cache/http'), *, stale_on_error=0):
     cache.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(url.encode()).hexdigest()
     path = cache / key
@@ -76,6 +76,14 @@ def download(url, ttl=0, cache=Path('.cache/http')):
         headers['If-None-Match'] = meta['etag']
     if meta.get('last_modified'):
         headers['If-Modified-Since'] = meta['last_modified']
+    def recover(error):
+        if meta and stale_on_error:
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(meta['retrieved_at'])
+            if age.total_seconds() <= stale_on_error:
+                print(f'Reusing validated cache from {meta["retrieved_at"]} after {type(error).__name__}: {url}')
+                return path.read_bytes(), meta['retrieved_at']
+        raise error
+
     for attempt in range(3):
         try:
             with urlopen(Request(url, headers=headers), timeout=35) as response:
@@ -93,15 +101,17 @@ def download(url, ttl=0, cache=Path('.cache/http')):
             if exc.code == 304 and meta:
                 path.touch()
                 return path.read_bytes(), meta['retrieved_at']
-            if exc.code not in {408, 429, 500, 502, 503, 504} or attempt == 2:
+            if exc.code not in {408, 429, 500, 502, 503, 504}:
                 raise
+            if attempt == 2:
+                return recover(exc)
             retry_after = exc.headers.get('Retry-After')
             if retry_after:
                 # Let the next scheduled run retry rather than ignoring the server.
-                raise
-        except (TimeoutError, URLError):
+                return recover(exc)
+        except (TimeoutError, URLError) as exc:
             if attempt == 2:
-                raise
+                return recover(exc)
         time.sleep(2 ** (attempt + 1))
 
 
@@ -301,8 +311,26 @@ def collect(today, years=10):
             raise ValueError(f'Incomplete TIC table {table}')
         series.update(tic)
     url = FRED + ','.join(RATES) + '&cosd=' + cutoff
-    body, retrieved = download(url, 3600)
-    fred = parse_fred(body, retrieved, cutoff)
+    try:
+        body, retrieved = download(url, 3600, stale_on_error=7 * 86400)
+        fred = parse_fred(body, retrieved, cutoff)
+    except (TimeoutError, URLError):
+        # A rolling cutoff changes the request URL each day. Reuse an actual
+        # prior CSV only if the old snapshot still covers every expected series.
+        for days in range(1, 8):
+            previous = (date.fromisoformat(cutoff) - timedelta(days=days)).isoformat()
+            candidate = url.removesuffix(cutoff) + previous
+            key = hashlib.sha256(candidate.encode()).hexdigest()
+            cache = Path('.cache/http') / key
+            metadata = cache.with_suffix('.json')
+            if cache.exists() and metadata.exists():
+                retrieved = json.loads(metadata.read_text())['retrieved_at']
+                if datetime.now(timezone.utc) - datetime.fromisoformat(retrieved) <= timedelta(days=7):
+                    fred = parse_fred(cache.read_bytes(), retrieved, cutoff)
+                    print(f'Reusing FRED CSV retrieved at {retrieved}')
+                    break
+        else:
+            raise
     for key, (name, unit, kind) in RATES.items():
         series[key] = {'id': key, 'name': name, 'group': '為替' if kind == 'fx' else '金利',
                        'kind': kind, 'unit': unit, 'source': 'FRB / FRED',

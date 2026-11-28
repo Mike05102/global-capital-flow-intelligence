@@ -203,6 +203,97 @@ function network(flows) {
   document.addEventListener('visibilitychange', refresh);
 }
 
+function moneyFunds(data) {
+  const items = catalog.filter((item) => item.kind === 'mmf');
+  if (!items.length) {
+    get('mmf-period').textContent = 'SEC MMF データを取得できませんでした。';
+    return;
+  }
+  const latest = items[0].latest;
+  get('mmf-period').innerHTML = `${safe(latest.period_start)} ～ ${safe(latest.period_end)} · ${url(items[0].source_page, 'SEC 純設定・解約統計')}`;
+  get('mmf-data').innerHTML = table(
+    ['分類', '純設定額', '純資産', '対前月末純資産'],
+    items.map((item) => [link(item), `<span class="${tone(item.latest.net_flow)}">${dollars(item.latest.net_flow)}</span>`,
+      item.latest.aum == null ? '欠測' : `${fmt.format(item.latest.aum / 1e6)} 百万 USD`, pct(item.latest.flow_rate)]),
+    '米国 MMF の月次純設定額と純資産');
+  const paths = data.mmf_rotation;
+  if (!paths?.length) return;
+  get('mmf-rotation').hidden = false;
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  get('rotation-data').innerHTML = table(['流出分類', '流入分類', '配分額（推定）'],
+    [...paths].sort((a, b) => b.amount - a.amount).map((path) =>
+      [link(itemById.get(path.from)), link(itemById.get(path.to)), dollars(path.amount)]), '推定ローテーション内訳');
+  drawRotations(paths, itemById);
+}
+
+function drawRotations(paths, items) {
+  const canvas = get('rotation-canvas');
+  const left = [...new Set(paths.map((path) => path.from))];
+  const right = [...new Set(paths.map((path) => path.to))];
+  const maximum = Math.max(...paths.map((path) => path.amount));
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let bounds;
+  let frame;
+  let visible = false;
+
+  function draw(time) {
+    const { ctx, width, height } = bounds;
+    ctx.clearRect(0, 0, width, height);
+    const x0 = width * .31;
+    const x1 = width * .69;
+    const y = (ids, id) => height * (ids.indexOf(id) + 1) / (ids.length + 1);
+    for (const path of paths) {
+      const y0 = y(left, path.from);
+      const y1 = y(right, path.to);
+      const fraction = path.amount / maximum;
+      const midpoint = (x0 + x1) / 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.bezierCurveTo(midpoint, y0, midpoint, y1, x1, y1);
+      ctx.strokeStyle = '#ffd186a8';
+      ctx.lineWidth = Math.max(1, 9 * fraction);
+      ctx.shadowColor = '#ffbc6277';
+      ctx.shadowBlur = 8;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
+      const t = motion.matches ? .52 : (time * (.00012 + .00024 * fraction) + fraction) % 1;
+      const u = 1 - t;
+      const x = u ** 3 * x0 + 3 * u * t * midpoint + t ** 3 * x1;
+      const py = (u ** 3 + 3 * u * u * t) * y0 + (3 * u * t * t + t ** 3) * y1;
+      ctx.beginPath();
+      ctx.fillStyle = '#ffe2b2';
+      ctx.arc(x, py, 2 + fraction, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#eaf3ff';
+    ctx.font = '600 12px system-ui';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    left.forEach((id) => ctx.fillText(items.get(id).name, x0 - 8, y(left, id), x0 - 10));
+    ctx.textAlign = 'left';
+    right.forEach((id) => ctx.fillText(items.get(id).name, x1 + 8, y(right, id), width - x1 - 10));
+  }
+
+  function loop(time) {
+    draw(time);
+    frame = requestAnimationFrame(loop);
+  }
+
+  function refresh() {
+    cancelAnimationFrame(frame);
+    bounds = context(canvas);
+    draw(0);
+    if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(loop);
+  }
+
+  new ResizeObserver(refresh).observe(canvas);
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; refresh(); }).observe(canvas);
+  motion.addEventListener('change', refresh);
+  document.addEventListener('visibilitychange', refresh);
+}
+
 function monitor() {
   const kind = get('kind').value;
   const query = get('search').value.normalize('NFKC').toLocaleLowerCase().trim().split(/\s+/);
@@ -291,16 +382,18 @@ async function detail(id) {
     const latest = item.latest;
     const stats = item.statistics;
     const value = (row) => {
-      if (item.kind === 'flow' || item.kind === 'tic') {
+      if (['flow', 'tic', 'mmf'].includes(item.kind)) {
         return row.net_flow == null ? null : row.net_flow / (item.kind === 'flow' ? 1e8 : 1e6);
       }
       return row.price ?? row.value;
     };
-    const displayUnit = item.kind === 'flow' ? '億円' : item.kind === 'tic' ? '百万 USD' : item.unit;
+    const displayUnit = item.kind === 'flow' ? '億円' : ['tic', 'mmf'].includes(item.kind) ? '百万 USD' : item.unit;
     const statsText = item.kind === 'flow'
       ? `<p class="note">Z スコア ${dec(stats.zscore)} ｜ 前週からの増減 ${yen(stats.acceleration)} ｜ 連続流出入 ${stats.streak == null ? '欠測' : signed(stats.streak, integer) + '週'} ｜ 収録期間累積 ${yen(stats.cumulative)}</p>`
       : item.kind === 'position' ? `<p class="note">ネット建玉／総建玉 ${pct(stats.net_share)} ｜ 買い ${dec(latest.positions?.long)} 枚 ｜ 売り ${dec(latest.positions?.short)} 枚</p>`
-      : item.kind === 'tic' ? `<p class="note">同月の保有残高 ${dollars(latest.holding_value)}。Form SLT の比較可能な純取引額は2023年2月以降です。</p>` : '';
+      : item.kind === 'tic' ? `<p class="note">同月の保有残高 ${dollars(latest.holding_value)}。Form SLT の比較可能な純取引額は2023年2月以降です。</p>`
+      : item.kind === 'mmf' ? `<p class="note">純資産 ${dollars(latest.aum)} ｜ 対前月末純資産 ${pct(latest.flow_rate)}
+        ｜ ${url(latest.aum_source_url, 'SEC 純資産原データ')}</p>` : '';
     const latestObserved = [...rows].reverse().find((row) => value(row) != null);
     get('detail-body').innerHTML = `<p class="muted">${safe(item.group)} · ${safe(item.id)}</p>
       <div class="metadata"><span>対象 ${safe(latest.period_start)} ～ ${safe(latest.period_end)}</span><span>公表日 ${safe(latest.published_date ?? '不明')}</span>
@@ -310,7 +403,7 @@ async function detail(id) {
       <canvas id="history-chart" class="detail-chart" role="img" aria-label="実測値の時系列グラフ"></canvas>
       <div class="table-scroll">${table(['対象日', `値（${safe(displayUnit)}）`, '区分'], rows.slice(-10).reverse().map((row) =>
         [safe(row.period_end), value(row) == null ? '欠測' : fmt.format(value(row)), row.status === 'observed' ? '実測' : '欠測']), '直近10件の観測値')}</div>
-      <p class="note">出典 ${url(item.source_page, item.source)} · ${url(latest.source_url, '原データ')} ／ 純資産・流入率は欠測</p>`;
+      <p class="note">出典 ${url(item.source_page, item.source)} · ${url(latest.source_url, '原データ')}${item.kind === 'mmf' ? '' : ' ／ 純資産・流入率は欠測'}</p>`;
     const canvas = get('history-chart');
     const draw = () => {
       const count = Number(get('history-size').value);
@@ -408,6 +501,7 @@ async function init() {
     headline(flows, catalog.length);
     ranking(flows);
     ticRanking();
+    moneyFunds(data);
     ['tic-direction', 'tic-asset', 'tic-geography', 'tic-order'].forEach((id) => get(id).addEventListener('change', ticRanking));
     network(flows);
     sources(data);

@@ -8,6 +8,8 @@ import numpy as np
 from gcfi.analysis import flow_statistics, holm, make_samples, metrics, position_statistics, research
 from gcfi.data import dedupe, number, observation, parse_mof, parse_tic
 
+from gcfi.mmf import rotation
+
 STAMP = '2026-01-11T00:00:00+00:00'
 SOURCE = 'https://example.invalid/statistics'
 
@@ -76,6 +78,19 @@ class FlowTest(unittest.TestCase):
                 observation('2025-01-14', STAMP, SOURCE, value=5, open_interest=100)]
         self.assertEqual(position_statistics(rows), {'change': 8, 'net_share': .05})
         self.assertIsNone(rows[-1]['net_flow'])
+
+
+class MoneyFundsTest(unittest.TestCase):
+    def test_estimated_rotation_caps_both_sides_and_excludes_aggregates(self):
+        def item(key, flow, leaf=True, end='2026-01-31'):
+            return {'id': key, 'leaf': leaf, 'latest': {'net_flow': flow, 'period_end': end}}
+        items = [item('a', -80), item('b', -20), item('c', 40), item('d', 30), item('aggregate', 500, False)]
+        links = rotation(items)
+        self.assertEqual(len(links), 4)
+        self.assertAlmostEqual(sum(edge['amount'] for edge in links), 70)
+        self.assertAlmostEqual(sum(edge['amount'] for edge in links if edge['to'] == 'c'), 40)
+        self.assertTrue(all(edge['status'] == 'estimated' for edge in links))
+        self.assertEqual(rotation([*items, item('different', 2, end='2025-12-31')]), [])
 
 
 class AnalysisTest(unittest.TestCase):

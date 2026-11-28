@@ -31,7 +31,7 @@ def verify(output):
             source_url, retrieved = doc['imports'][row['source']]
             if row['status'] not in {'observed', 'missing'} or not source_url.startswith('https://') or not retrieved:
                 raise ValueError(f'Invalid provenance: {item["id"]}')
-            value = row.get('net_flow') if item['kind'] in {'flow', 'tic'} else row.get('price') if item['kind'] == 'fx' else row.get('value')
+            value = row.get('net_flow') if item['kind'] in {'flow', 'tic', 'mmf'} else row.get('price') if item['kind'] == 'fx' else row.get('value')
             if (value is None) != (row['status'] == 'missing'):
                 raise ValueError(f'Missingness disagrees with value: {item["id"]}')
             observed += value is not None
@@ -39,7 +39,10 @@ def verify(output):
             raise ValueError(f'Observation count differs: {item["id"]}')
         kinds.add(item['kind'])
         total += len(rows)
-    if kinds != {'flow', 'tic', 'position', 'fx', 'rate'}:
+    expected = {'flow', 'tic', 'position', 'fx', 'rate'}
+    if data['mmf_status'] == 'observed':
+        expected.add('mmf')
+    if kinds != expected:
         raise ValueError('Missing expected source types')
     print(f'Verified {len(data["catalog"]):,} series, {total:,} observations, {size / 1024**2:.1f} MiB')
 

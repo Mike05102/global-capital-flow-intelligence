@@ -4,13 +4,15 @@ import json
 import shutil
 from datetime import date, timezone, datetime
 from pathlib import Path
+from urllib.error import URLError
 
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
+from gcfi.mmf import STATS, collect_mmf, rotation
 
 MISSING = [
     '国別・地域別 ETF／ファンド純流入と純資産', 'セクター・サブセクター別の ETF フロー',
-    '個別株・ETF の価格／売買代金・組入比率', 'MMF の個人・機関・政府・Prime 内訳',
+    '個別株・ETF の価格／売買代金・組入比率', 'MMF の個別ファンド級データ',
     'JPX 投資部門別売買・空売り・信用残', 'SEC 13F 保有と個別ヘッジファンド売買',
     '暗号資産・暗号資産 ETF、商品現物価格', 'VIX・信用スプレッド',
     '企業業績・決算・IR', '国内証券会社・暗号資産取引所の商品取扱情報',
@@ -20,6 +22,12 @@ MISSING = [
 def build(output):
     today = datetime.now(timezone.utc).date()
     items = collect(today)
+    mmf_status = 'observed'
+    try:
+        items.update(collect_mmf(today))
+    except (URLError, TimeoutError, ValueError, KeyError, StopIteration) as exc:
+        print(f'SEC MMF unavailable: {exc}')
+        mmf_status = 'missing'
     stage = output.parent / f'.{output.name}-staging'
     if stage.exists():
         shutil.rmtree(stage)
@@ -70,7 +78,11 @@ def build(output):
          'terms': 'https://fred.stlouisfed.org/legal/',
          'note': 'FRB H.10 / H.15 に由来する観測値。為替は約定価格の代用にはできません。'},
     ]
+    if mmf_status == 'observed':
+        sources.append({'name': 'SEC MMF', 'cadence': '月次', 'kind': 'mmf', 'terms': STATS,
+                        'note': 'SEC Form N-MFP 公表集計。純設定額は申込額から解約額を控除。流入率は前月末純資産を分母として計算。'})
     summary = {'version': 1, 'built_at': utc_now(), 'catalog': catalog, 'sources': sources,
+               'mmf_status': mmf_status, 'mmf_rotation': rotation(catalog),
                'missing': MISSING, 'trade_status': 'NO TRADE'}
     (stage / 'snapshot.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
     if output.exists():

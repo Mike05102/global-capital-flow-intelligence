@@ -3,3 +3,7 @@
 @media(max-width:850px){.brand-name{display:none}.grid{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:460px){main{padding:1.25rem .68rem 0}.masthead{padding:.4rem .68rem;gap:.5rem}nav{gap:.45rem;font-size:.73rem}.brand{gap:.35rem}.brand .mark{width:1.55rem;height:1.55rem}.panel{padding:.73rem}.metric{padding:.65rem}.missing{grid-template-columns:1fr}.flow-chart canvas{height:250px}.flow-chart{min-height:250px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+#rotation-canvas{width:100%;height:215px;display:block}
+#mmf-data,.rotation #heat{margin-top:.6rem}
+#mmf-data tbody tr:first-child{background:#172940}
+@media(max-width:460px){nav{gap:.32rem;font-size:.72rem}}

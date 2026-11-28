@@ -44,6 +44,11 @@ def check(base_url):
             page.locator('#tic-ranked button').first.tap()
             expect(page.get_by_role('dialog')).to_contain_text('同月の保有残高')
             page.get_by_role('button', name='閉じる').tap()
+            if page.get_by_role('table', name='米国 MMF の月次純設定額と純資産').count():
+                expect(page.locator('#mmf-data')).to_contain_text('Prime 機関')
+                page.locator('#mmf-data button').first.tap()
+                expect(page.get_by_role('dialog')).to_contain_text('SEC 純資産原データ')
+                page.get_by_role('button', name='閉じる').tap()
             page.locator('#kind').select_option('fx')
             page.locator('#search').fill('DEXJPUS')
             expect(page.locator('#monitor-results')).to_contain_text('米ドル／円')
