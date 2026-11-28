@@ -23,6 +23,7 @@ KEEP = 64
 BACKFILL = 6
 LEVERAGE = ORIGIN + '/data/leverage.json'
 BOOKS = ORIGIN + '/data/books/index.json'
+TAXONOMY = ORIGIN + '/data/categories.json'
 PROFILES = (
     'SPY', 'QQQ', 'SOXX', 'XLF', 'XLE', 'XLV', 'GLD', 'TLT', 'IBIT', 'EWJ', 'EWT', 'INDA',
     'VOO', 'IVV', 'SPYM', 'QQQM', 'IWM', 'VTWO', 'VTI', 'VGK', 'FEZ', 'MCHI', 'FXI',
@@ -189,6 +190,7 @@ def collect_open(today, output):
     labels = saved['labels']
     profiles = saved['profiles']
     leverage = saved.get('leverage', {})
+    taxonomy = saved.get('taxonomy', {})
     published_dates = saved.get('published_dates', [])
     state = 'ok'
     try:
@@ -244,12 +246,22 @@ def collect_open(today, output):
         print(f'ETFIQ metadata unavailable: {exc}')
         if state == 'ok':
             state = 'partial'
+    try:
+        body, _ = download(TAXONOMY, 24 * 3600, stale_on_error=14 * 86400)
+        doc = json.loads(body)
+        computed(doc)
+        taxonomy = {ticker: {field: row.get(field) for field in ('category', 'group', 'segment', 'status')}
+                    for ticker, row in doc['funds'].items() if ticker in labels}
+    except (URLError, OSError, ValueError, KeyError) as exc:
+        print(f'ETFIQ taxonomy unavailable: {exc}')
+        if state == 'ok':
+            state = 'partial'
     editions = [sessions[day] for day in sorted(sessions)[-KEEP:]]
-    classify(labels, profiles, leverage)
+    classify(labels, profiles, leverage, taxonomy)
     used = {ticker for edition in editions for ticker in edition['funds']}
     result = {'schema': 1, 'credit': CREDIT, 'state': state, 'checked_at': utc_now(), 'sessions': editions,
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
-              'profiles': profiles, 'leverage': leverage, 'published_dates': published_dates,
+              'profiles': profiles, 'leverage': leverage, 'taxonomy': taxonomy, 'published_dates': published_dates,
               'metrics': flow_metrics(labels, editions, profiles),
               'offsets': same_index_offsets(labels, editions[-1]['funds']) if editions else [],
               'lookthrough': lookthrough(editions[-1] if editions else None, archived_filings()),

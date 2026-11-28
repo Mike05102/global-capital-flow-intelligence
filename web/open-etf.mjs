@@ -8,6 +8,8 @@ const tones = (v) => v > 0 ? 'positive' : v < 0 ? 'negative' : '';
 const labels = {
   Stocks: '株式', Bonds: '債券', Commodities: '商品', Allocation: '複合資産',
   equity: '株式', bond: '債券', commodity: '商品', crypto: '暗号資産',
+  stocks: '株式', bonds: '債券', commodities: '商品', allocation: '複合資産',
+  'us-stocks': '米国株', 'sector-stocks': '業種株', 'international-stocks': '国際株',
   core: 'コア', themes: 'テーマ', leverage: 'レバレッジ', buffer: '下値保護型', income: 'インカム',
   semis: '半導体', ai: 'AI', 'ai-infra': 'AI インフラ', robotics: 'ロボット', banks: '銀行',
   finance: '金融', insurance: '保険', utilities: '公益・電力', energy: 'エネルギー',
@@ -119,7 +121,7 @@ function render() {
   const group = $('open-group').value;
   const order = $('open-order').value;
   const matched = all.map(([ticker, row]) => ({ ticker, row, metadata: meta[ticker] })).filter(({ ticker, metadata }) =>
-    (!group || [metadata.category, metadata.theme, metadata.region, metadata.asset, metadata.sector].filter(Boolean).map(groupName).includes(group))
+    (!group || [metadata.category, metadata.theme, metadata.region, metadata.asset, metadata.sector, metadata.segment, metadata.strategy].filter(Boolean).map(groupName).includes(group))
     && `${ticker} ${metadata.name} ${metadata.issuer}`.toLowerCase().includes(query));
   const magnitude = ({ row }) => row[0] == null ? -Infinity : order === 'rate' ? row[1] ?? -Infinity
     : order === 'in' ? row[0] : order === 'out' ? -row[0] : Math.abs(row[0]);
@@ -207,13 +209,13 @@ function showFund(ticker) {
   const link = `https://etfiq.com/funds/${encodeURIComponent(ticker.toLowerCase())}`;
   const metrics = data.metrics?.[ticker];
   const japan = japanMappings[ticker];
-  const attributes = [info.region, info.asset, info.sector, info.theme, info.strategy, info.index,
+  const attributes = [info.region, info.asset, info.sector, info.theme, info.strategy, info.segment, info.index,
     info.leverage == null ? null : `${info.leverage}×`].filter(Boolean).map(groupName).map(safe).join(' · ');
   const panel = $('open-detail');
   panel.hidden = false;
   panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(ticker)} · ${safe(info.name)}</h2>
     <button type="button" id="open-close">閉じる</button></div>
-    <p class="note">${attributes || '分類未確認'}</p>
+    <p class="note">${attributes || '分類未確認'} · <a href="https://etfiq.com/data/categories.json">分類資料</a></p>
     ${metrics ? `<h3>最新日の集計</h3><div class="table-scroll">${table('推定フローの集計', ['1 日', '5 日', '20 日', '60 日', '連続符号', '流入率前日差', '20日 Z'],
       [[...['1', '5', '20', '60'].map((days) => usd(metrics.windows[days])),
         `${metrics.streak} 日`, metrics.acceleration == null ? '—' : `${fmt.format(metrics.acceleration)} pt`,
@@ -252,7 +254,7 @@ async function init() {
     const quality = data.state === 'stale' ? ' · 取得失敗、前回データを表示'
       : data.state === 'partial' ? ' · 一部の履歴を未取得' : '';
     $('open-state').textContent = `最新対象日 ${latest.date} ｜ 取得 ${timeFormat.format(new Date(latest.retrieved_at))} JST${quality}${age > 4 ? ' ｜ 更新遅延' : ''}`;
-    const keys = [...new Set(Object.values(data.labels).flatMap((item) => [item.category, item.theme, item.region, item.sector, item.asset]).filter(Boolean).map(groupName))];
+    const keys = [...new Set(Object.values(data.labels).flatMap((item) => [item.category, item.theme, item.region, item.sector, item.asset, item.segment, item.strategy]).filter(Boolean).map(groupName))];
     keys.sort((a, b) => groupName(a).localeCompare(groupName(b), 'ja'));
     $('open-group').innerHTML = '<option value="">全分類</option>' +
       keys.map((key) => `<option value="${safe(key)}">${safe(groupName(key))}</option>`).join('');

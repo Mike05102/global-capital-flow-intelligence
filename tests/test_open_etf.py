@@ -70,3 +70,14 @@ class FundAnalysisTest(unittest.TestCase):
                       'holdings': [{'name': 'Example', 'cusip': '000000000', 'weight_pct': 25}]}
         result = lookthrough(session, [historical, {**historical, 'ticker': 'B', 'accepted': '2026-11-25T18:00:00Z'}])
         self.assertEqual(result['rows'], [{'name': 'Example', 'cusip': '000000000', 'estimated': 50.0, 'funds': ['A']}])
+
+    def test_taxonomy_preserves_explicit_country_and_keeps_unknown_leverage_missing(self):
+        from gcfi.etf_metrics import classify
+
+        labels = {'EWT': {'region': '台湾'}, 'IBIT': {}, 'XYZ': {}}
+        taxonomy = {'EWT': {'category': 'stocks', 'group': 'international-stocks', 'segment': 'china-region'},
+                    'IBIT': {'category': 'crypto', 'status': 'desk'}}
+        classify(labels, {}, {}, taxonomy)
+        self.assertEqual(labels['EWT']['region'], '台湾')
+        self.assertEqual(labels['IBIT']['strategy'], 'crypto')
+        self.assertIsNone(labels['XYZ']['leverage'])

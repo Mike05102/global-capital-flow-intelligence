@@ -25,15 +25,42 @@ SECTOR_FUNDS = {
 }
 
 
-def classify(labels, profiles, leverage):
+REGIONS = {
+    'japan': '日本', 'india': 'インド', 'europe': '欧州', 'china-region': '中国地域',
+    'pacific-asia': 'アジア太平洋', 'asia-ex-japan': '日本除くアジア太平洋',
+    'latin-america': '中南米', 'emerging-markets': '新興国',
+}
+SECTORS = {
+    'sector-communications': '通信', 'sector-consumer-cyclical': '一般消費財',
+    'sector-consumer-defensive': '生活必需品', 'sector-energy': 'エネルギー',
+    'sector-financial': '金融', 'sector-health': '医療', 'sector-industrials': '資本財',
+    'sector-materials': '素材', 'sector-real-estate': '不動産', 'sector-real-estate-global': '不動産',
+    'sector-technology': '情報技術', 'sector-utilities': '公益',
+}
+
+
+def classify(labels, profiles, leverage, taxonomy):
     for ticker, item in labels.items():
         profile = profiles.get(ticker, {})
         leveraged = leverage.get(ticker, {})
+        placement = taxonomy.get(ticker, {})
+        segment = placement.get('segment')
+        group = placement.get('group')
+        category = placement.get('category')
+        region = item.get('region') or REGIONS.get(segment)
+        if group == 'us-stocks':
+            region = region or '米国'
+        elif segment and segment.startswith('global-'):
+            region = region or 'グローバル'
         item.update(
-            sector=SECTOR_FUNDS.get(ticker, THEME_SECTORS.get(item.get('theme'))),
+            region=region,
+            sector=SECTOR_FUNDS.get(ticker) or THEME_SECTORS.get(item.get('theme')) or SECTORS.get(segment),
+            segment=segment,
+            classification_status=placement.get('status'),
             index=INDEX_GROUPS.get(ticker) or profile.get('index'),
-            strategy=leveraged.get('strategy') or profile.get('strategy'),
-            asset=profile.get('asset') or item.get('category') or None,
+            strategy=leveraged.get('strategy') or profile.get('strategy') or (category if placement.get('status') == 'desk' else group),
+            asset=category if category in {'stocks', 'bonds', 'commodities', 'allocation', 'crypto'}
+            else profile.get('asset') or item.get('category') or None,
             leverage=leveraged.get('factor'),
         )
 
