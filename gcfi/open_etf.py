@@ -163,8 +163,8 @@ def collect_open(today, output):
         archive, _ = download(ARCHIVE, 6 * 3600)
         dates = set(re.findall(r'/data/flows/daily/(\d{4}-\d{2}-\d{2})\.json', archive.decode()))
         cutoff = (today - timedelta(days=75)).isoformat()
-        missing = sorted((day for day in dates - sessions.keys() if cutoff <= day < current['date']),
-                         reverse=True)[:BACKFILL]
+        eligible = set(sorted(sessions.keys() | {day for day in dates if cutoff <= day < current['date']})[-KEEP:])
+        missing = sorted(eligible - sessions.keys(), reverse=True)[:BACKFILL]
         for day in missing:
             time.sleep(.3)
             source = ARCHIVE + day + '.json'
