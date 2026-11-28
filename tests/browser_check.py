@@ -75,10 +75,16 @@ def check(base_url):
             page.locator('#etf-play').tap()
             expect(page.locator('#etf-day')).to_have_js_property('value', '2025-01-07')
             if page.get_by_role('table', name='世界 ETF フローランキング').count():
+                page.locator('#open-mode').select_option('sector')
+                expect(page.locator('#open-mode')).to_have_value('sector')
+                expect(page.get_by_role('heading', name='半導体株への潜在的な配分')).to_be_visible()
+                page.locator('#open-mode').select_option('region')
+                expect(page.locator('#open-mode')).to_have_value('region')
                 page.locator('#open-search').fill('SOXX')
                 expect(page.get_by_role('table', name='世界 ETF フローランキング')).to_contain_text('SOXX')
                 page.get_by_role('button', name='SOXX', exact=True).tap()
                 expect(page.get_by_role('table', name='ファンドの収録履歴')).to_be_visible()
+                expect(page.get_by_role('table', name='推定フローの集計')).to_be_visible()
                 page.locator('#open-close').tap()
                 await_days = page.locator('#open-time').get_attribute('max')
                 if await_days and int(await_days) > 0:

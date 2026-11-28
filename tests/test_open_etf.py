@@ -36,3 +36,37 @@ class OpenETFTest(unittest.TestCase):
             merge_snapshot(editions, {'date': day, 'first_seen': 'later', 'funds': {'X': [amount], 'Y': [4]}})
         self.assertEqual(editions[day]['first_values'], {'X': [1], 'Y': None})
         self.assertEqual(editions[day]['first_seen'], STAMP)
+
+
+class FundAnalysisTest(unittest.TestCase):
+    def test_windows_use_reported_calendar_and_exclude_held_rows(self):
+        from gcfi.etf_metrics import flow_metrics
+
+        old = [['2026-11-24', 30], ['2026-11-25', 40], ['2026-11-26', 50]]
+        profiles = {'SPY': {'daily': old}}
+        sessions = [
+            {'date': '2026-11-25', 'funds': {'SPY': [None, None, 'held', None]}},
+            {'date': '2026-11-26', 'funds': {'SPY': [50, .5, 'ok', 0]}},
+        ]
+        item = flow_metrics({'SPY': {}}, sessions, profiles)['SPY']
+        self.assertEqual(item['windows'], {'1': 50})
+        self.assertEqual(item['streak'], 1)
+        self.assertIsNone(item['acceleration'])
+
+    def test_same_index_excludes_unconfirmed_and_separates_opposite_signs(self):
+        from gcfi.etf_metrics import same_index_offsets
+
+        labels = {ticker: {'index': 'S&P 500'} for ticker in ('SPY', 'IVV', 'SSO')}
+        funds = {'SPY': [80, None, 'ok', 0], 'IVV': [-30, None, 'ok', 0], 'SSO': [100, None, 'ok', 0]}
+        self.assertEqual(same_index_offsets(labels, funds),
+                         [{'index': 'S&P 500', 'in': 80, 'out': 30, 'funds': 2, 'overlap': 30}])
+
+    def test_equity_allocation_only_uses_filings_available_before_session(self):
+        from gcfi.etf_holdings import lookthrough
+
+        session = {'date': '2026-11-25', 'funds': {'A': [200, None, 'ok', 0], 'B': [100, None, 'ok', 0]}}
+        historical = {'ticker': 'A', 'as_of': '2026-09-30', 'accepted': '2026-11-24T18:00:00Z',
+                      'retrieved_at': STAMP, 'source': 'archive',
+                      'holdings': [{'name': 'Example', 'cusip': '000000000', 'weight_pct': 25}]}
+        result = lookthrough(session, [historical, {**historical, 'ticker': 'B', 'accepted': '2026-11-25T18:00:00Z'}])
+        self.assertEqual(result['rows'], [{'name': 'Example', 'cusip': '000000000', 'estimated': 50.0, 'funds': ['A']}])

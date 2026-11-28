@@ -49,7 +49,7 @@ def verify(output):
     etfs = json.loads((output / 'etf-open.json').read_text())
     sessions = etfs['sessions']
     days = [session['date'] for session in sessions]
-    if etfs['credit']['name'] != 'ETFIQ' or days != sorted(set(days)) or len(days) > 45:
+    if etfs['credit']['name'] != 'ETFIQ' or days != sorted(set(days)) or len(days) > 64:
         raise ValueError('Invalid ETF attribution or snapshot chronology')
     for session in sessions:
         if len(session['funds']) < 300 or not session['first_seen']:

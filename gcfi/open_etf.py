@@ -8,6 +8,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 
 from gcfi.data import download, utc_now
+from gcfi.etf_holdings import archived_filings, lookthrough
+from gcfi.etf_metrics import classify, flow_metrics, same_index_offsets
 
 ORIGIN = 'https://etfiq.com'
 LICENSE = ORIGIN + '/license/'
@@ -17,9 +19,16 @@ LIVE = ('https://mike05102.github.io/global-capital-flow-intelligence/'
         'etf-open.json')
 CREDIT = {'name': 'ETFIQ', 'page': ORIGIN + '/flows/', 'license': LICENSE, 'method': METHOD}
 TICKER = re.compile(r'[A-Z0-9][A-Z0-9.-]{0,11}')
-KEEP = 45
+KEEP = 64
 BACKFILL = 6
-PROFILES = ('SPY', 'QQQ', 'SOXX', 'XLF', 'XLE', 'XLV', 'GLD', 'TLT', 'IBIT', 'EWJ', 'EWT', 'INDA')
+LEVERAGE = ORIGIN + '/data/leverage.json'
+BOOKS = ORIGIN + '/data/books/index.json'
+PROFILES = (
+    'SPY', 'QQQ', 'SOXX', 'XLF', 'XLE', 'XLV', 'GLD', 'TLT', 'IBIT', 'EWJ', 'EWT', 'INDA',
+    'VOO', 'IVV', 'SPYM', 'QQQM', 'IWM', 'VTWO', 'VTI', 'VGK', 'FEZ', 'MCHI', 'FXI',
+    'EWY', 'EEM', 'IEMG', 'VWO', 'KBE', 'KRE', 'KIE', 'XLU', 'BOTZ', 'ITA', 'XLB',
+    'IHI', 'AGG', 'BND', 'HYG', 'LQD', 'SLV', 'ETHA', 'SMH', 'SOXL', 'SGOV',
+)
 COUNTRIES = {
     'EWJ': '日本', 'DXJ': '日本', 'FLJP': '日本', 'BBJP': '日本',
     'MCHI': '中国', 'FXI': '中国', 'KWEB': '中国', 'ASHR': '中国',
@@ -93,12 +102,14 @@ def fund_profile(doc, ticker, retrieved):
     computed(doc)
     if doc.get('ticker') != ticker:
         raise ValueError('ETF profile ticker mismatch')
-    daily = []
+    daily = {}
     for raw in doc.get('daily', []):
         day = date.fromisoformat(raw['d']).isoformat()
         flow = finite(raw.get('flow'))
-        if flow is not None:
-            daily.append([day, flow])
+        if flow is not None and raw.get('src') in {'history', 'capture'}:
+            if day in daily and daily[day] != flow:
+                raise ValueError(f'Conflicting historical flows for {ticker} on {day}')
+            daily[day] = flow
     monthly = []
     for raw in doc.get('monthly', []):
         accession = raw.get('accession', '')
@@ -108,7 +119,10 @@ def fund_profile(doc, ticker, retrieved):
                 and filed and date.fromisoformat(filed).isoformat() >= month + '-01'):
             monthly.append([month, flow, filed, accession])
     return {'ticker': ticker, 'retrieved_at': retrieved, 'source': profile_url(ticker),
-            'daily': sorted(daily)[-400:], 'monthly': sorted(monthly)[-96:]}
+            'daily': sorted(daily.items())[-400:], 'monthly': sorted(monthly)[-96:],
+            'index': str(doc.get('index') or '')[:120] or None,
+            'strategy': str(doc.get('desk') or '')[:60] or None,
+            'asset': str(doc.get('category') or '')[:60] or None}
 
 
 def profile_url(ticker):
@@ -147,11 +161,35 @@ def merge_snapshot(sessions, edition):
     sessions[key] = edition
 
 
+def licensed_catalog(url, expected, ttl):
+    body, _ = download(url, ttl, stale_on_error=14 * 86400)
+    doc = json.loads(body)
+    cite = doc['cite']
+    if cite['publisher'] != 'ETFIQ' or cite['class'] != 'mixed' or cite['license'] != LICENSE:
+        raise ValueError('Unexpected metadata attribution')
+    if not set(expected).issubset(cite.get('etfiq_fields', [])):
+        raise ValueError('Metadata licence field list changed')
+    return doc
+
+
+def leverage_labels():
+    doc = licensed_catalog(LEVERAGE, ('kind', 'subkind', 'group'), 24 * 3600)
+    result = {}
+    for raw in doc['funds']:
+        group = raw.get('group')
+        match = re.search(r'\|([+-]\d+(?:\.\d+)?)$', group or '')
+        if match:
+            result[raw['ticker']] = {'factor': float(match[1]), 'strategy': raw.get('subkind') or raw.get('kind')}
+    return result
+
+
 def collect_open(today, output):
     saved = previous_state()
     sessions = {edition['date']: edition for edition in saved['sessions']}
     labels = saved['labels']
     profiles = saved['profiles']
+    leverage = saved.get('leverage', {})
+    published_dates = saved.get('published_dates', [])
     state = 'ok'
     try:
         body, retrieved = download(ARCHIVE + 'latest.json', 1800, stale_on_error=3 * 86400)
@@ -162,6 +200,7 @@ def collect_open(today, output):
         labels.update(current_labels)
         archive, _ = download(ARCHIVE, 6 * 3600)
         dates = set(re.findall(r'/data/flows/daily/(\d{4}-\d{2}-\d{2})\.json', archive.decode()))
+        published_dates = sorted(dates)
         cutoff = (today - timedelta(days=75)).isoformat()
         eligible = set(sorted(sessions.keys() | {day for day in dates if cutoff <= day < current['date']})[-KEEP:])
         missing = sorted(eligible - sessions.keys(), reverse=True)[:BACKFILL]
@@ -181,10 +220,10 @@ def collect_open(today, output):
                 state = 'partial'
         # Profiles update round-robin, oldest acquisition first. New editions do
         # not cause a request for every one of the thousands of listed funds.
-        due = [ticker for ticker in PROFILES if ticker not in profiles or
+        due = [ticker for ticker in PROFILES if ticker not in profiles or 'strategy' not in profiles[ticker] or
                datetime.now(timezone.utc) - datetime.fromisoformat(profiles[ticker]['retrieved_at']) > timedelta(days=2)]
         due.sort(key=lambda ticker: profiles.get(ticker, {}).get('retrieved_at', ''))
-        for ticker in due[:4]:
+        for ticker in due[:8]:
             time.sleep(.3)
             try:
                 payload, received = download(profile_url(ticker), 86400)
@@ -195,11 +234,26 @@ def collect_open(today, output):
     except (URLError, OSError, ValueError, KeyError) as exc:
         print(f'ETFIQ unavailable: {exc}')
         state = 'stale' if sessions else 'missing'
+    try:
+        leverage = leverage_labels()
+        kinds = licensed_catalog(BOOKS, ('kind',), 24 * 3600)['books']
+        for ticker, metadata in labels.items():
+            if ticker in kinds and not metadata.get('category'):
+                metadata['category'] = kinds[ticker].get('kind', '')
+    except (URLError, OSError, ValueError, KeyError) as exc:
+        print(f'ETFIQ metadata unavailable: {exc}')
+        if state == 'ok':
+            state = 'partial'
     editions = [sessions[day] for day in sorted(sessions)[-KEEP:]]
+    classify(labels, profiles, leverage)
     used = {ticker for edition in editions for ticker in edition['funds']}
     result = {'schema': 1, 'credit': CREDIT, 'state': state, 'checked_at': utc_now(), 'sessions': editions,
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
-              'profiles': profiles, 'trade_status': 'NO TRADE'}
+              'profiles': profiles, 'leverage': leverage, 'published_dates': published_dates,
+              'metrics': flow_metrics(labels, editions, profiles),
+              'offsets': same_index_offsets(labels, editions[-1]['funds']) if editions else [],
+              'lookthrough': lookthrough(editions[-1] if editions else None, archived_filings()),
+              'trade_status': 'NO TRADE'}
     encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     if len(encoded.encode()) > 11 * 1024 * 1024:
         raise ValueError('ETF history exceeds size budget')
