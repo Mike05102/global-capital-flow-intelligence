@@ -61,6 +61,9 @@ def build(output):
     sources = [
         {'name': '財務省', 'cadence': '週次', 'kind': 'flow', 'terms': MOF_LICENSE,
          'note': '対外及び対内証券売買契約等の状況（指定報告機関）。億円を円に換算。対外・対内は報告者の居住区分。国別経路は非公表。'},
+        {'name': '米財務省 TIC', 'cadence': '月次', 'kind': 'tic',
+         'terms': 'https://home.treasury.gov/data/treasury-international-capital-tic-system',
+         'note': 'Form SLT の長期証券取引・保有残高。百万ドルをドルに換算。対米は保有・取引報告の地域、対外は証券発行地域。地域集計を個別国と足し合わせません。'},
         {'name': 'CFTC', 'cadence': '週次', 'kind': 'position', 'terms': 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm',
          'note': 'Financial Futures / Disaggregated、先物のみ。買い建玉から売り建玉を差し引いた契約枚数。報告対象外に個人以外も含まれます。'},
         {'name': 'FRB / FRED', 'cadence': '為替は週次公表、金利は日次', 'kind': 'fx',

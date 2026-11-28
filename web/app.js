@@ -12,6 +12,7 @@ const pct = (value) => value == null ? '—' : `${fmt.format(value * 100)}%`;
 const dec = (value) => value == null ? '—' : fmt.format(value);
 const tone = (value) => value > 0 ? 'positive' : value < 0 ? 'negative' : '';
 const yen = (value) => value == null ? '欠測' : `${signed(value / 1e8, integer)} 億円`;
+const dollars = (value) => value == null ? '欠測' : `${signed(value / 1e6)} 百万 USD`;
 const detailsCache = new Map();
 let catalog = [];
 let activePositionDate;
@@ -51,7 +52,7 @@ function headline(flows, count) {
   });
   get('summary').innerHTML = cards.join('') +
     `<div class="metric"><span>公表日</span><strong>${safe(first.published_date ?? '不明')}</strong><span>財務省の最新版</span></div>
-    <div class="metric"><span>収録系列</span><strong>${integer.format(count)}</strong><span>CFTC は契約市場 × 投資主体</span></div>`;
+    <div class="metric"><span>収録系列</span><strong>${integer.format(count)}</strong><span>公的統計の観測系列</span></div>`;
   get('flow-period').textContent = `${first.period_start} ～ ${first.period_end} ｜ 円換算`;
 }
 
@@ -64,6 +65,31 @@ function ranking(flows) {
     `<button class="rank-item" data-id="${safe(item.id)}"><span>${safe(item.name)}</span>
     <strong class="${tone(value)}">${yen(value)}</strong><span class="track">
     <i class="${tone(value)}" style="width:${100 * Math.abs(value ?? 0) / max}%"></i></span></button>`).join('');
+}
+
+function ticRanking() {
+  const direction = Number(get('tic-direction').value);
+  const assetChoices = direction === 1
+    ? { total: '合計', treas: '米国債', agcy: '米政府機関債', corp: '米社債など', eqty: '米株式' }
+    : { total: '合計', govt_bond: '外国政府債', corp_bond: '外国社債', eqty: '外国株式' };
+  const asset = Object.hasOwn(assetChoices, get('tic-asset').value) ? get('tic-asset').value : 'total';
+  get('tic-asset').innerHTML = Object.entries(assetChoices).map(([id, label]) =>
+    `<option value="${id}"${id === asset ? ' selected' : ''}>${label}</option>`).join('');
+  const geography = get('tic-geography').value;
+  const order = get('tic-order').value;
+  const group = catalog.filter((item) => item.kind === 'tic' && item.table === direction &&
+    item.asset === asset && item.geography === geography);
+  const month = group.map((item) => item.latest.period_end).sort().at(-1);
+  const measure = (value) => order === 'absolute' ? Math.abs(value) : order === 'in' ? value : -value;
+  const ranking = group.filter(({ latest }) => latest.period_end === month && latest.net_flow != null)
+    .filter(({ latest }) => order === 'absolute' || measure(latest.net_flow) > 0)
+    .sort((a, b) => measure(b.latest.net_flow) - measure(a.latest.net_flow)).slice(0, 10);
+  const max = Math.max(1, ...ranking.map((item) => Math.abs(item.latest.net_flow)));
+  get('tic-note').textContent = month ? `${month.slice(0, 7)} 対象 · 単位は百万米ドル` : '該当する観測がありません。';
+  get('tic-ranked').innerHTML = ranking.length ? ranking.map((item) => `<button class="rank-item" data-id="${safe(item.id)}">
+    <span>${safe(item.name)}</span><strong class="${tone(item.latest.net_flow)}">${dollars(item.latest.net_flow)}</strong>
+    <span class="track"><i class="${tone(item.latest.net_flow)}" style="width:${100 * Math.abs(item.latest.net_flow) / max}%"></i></span></button>`).join('')
+    : '<p class="note">表示できる取引額がありません。</p>';
 }
 
 async function heatmap(flows) {
@@ -195,6 +221,7 @@ function monitor() {
     fx: 'FRB の日次参考値は週単位で公表されます。最新観測日の欠測は「欠測」と表示します。',
     rate: 'FRB による観測値。単位は年率 %。',
     flow: '財務省による指定報告機関の週次純取引額。',
+    tic: '米財務省 TIC の月次純取引額。国・地域集計を合算しません。',
   }[kind];
   const perPage = 18;
   const totalPages = Math.max(1, Math.ceil(matches.length / perPage));
@@ -204,7 +231,7 @@ function monitor() {
   get('next').disabled = currentPage >= totalPages - 1;
   const rows = matches.slice(currentPage * perPage, (currentPage + 1) * perPage).map((item) => {
     const latest = item.latest;
-    const outcome = kind === 'flow' ? yen(latest.net_flow) : kind === 'position'
+    const outcome = kind === 'flow' ? yen(latest.net_flow) : kind === 'tic' ? dollars(latest.net_flow) : kind === 'position'
       ? `${signed(latest.value, integer)} 枚` : dec(latest.price ?? latest.value);
     const extra = kind === 'position' ? signed(item.statistics.change, integer) : safe(item.unit);
     return [link(item), safe(item.group), outcome, extra, safe(latest.period_end)];
@@ -263,11 +290,17 @@ async function detail(id) {
     if (request !== detailRequest || !get('detail').open) return;
     const latest = item.latest;
     const stats = item.statistics;
-    const value = (row) => item.kind === 'flow' ? row.net_flow == null ? null : row.net_flow / 1e8 : row.price ?? row.value;
-    const displayUnit = item.kind === 'flow' ? '億円' : item.unit;
+    const value = (row) => {
+      if (item.kind === 'flow' || item.kind === 'tic') {
+        return row.net_flow == null ? null : row.net_flow / (item.kind === 'flow' ? 1e8 : 1e6);
+      }
+      return row.price ?? row.value;
+    };
+    const displayUnit = item.kind === 'flow' ? '億円' : item.kind === 'tic' ? '百万 USD' : item.unit;
     const statsText = item.kind === 'flow'
       ? `<p class="note">Z スコア ${dec(stats.zscore)} ｜ 前週からの増減 ${yen(stats.acceleration)} ｜ 連続流出入 ${stats.streak == null ? '欠測' : signed(stats.streak, integer) + '週'} ｜ 収録期間累積 ${yen(stats.cumulative)}</p>`
-      : item.kind === 'position' ? `<p class="note">ネット建玉／総建玉 ${pct(stats.net_share)} ｜ 買い ${dec(latest.positions?.long)} 枚 ｜ 売り ${dec(latest.positions?.short)} 枚</p>` : '';
+      : item.kind === 'position' ? `<p class="note">ネット建玉／総建玉 ${pct(stats.net_share)} ｜ 買い ${dec(latest.positions?.long)} 枚 ｜ 売り ${dec(latest.positions?.short)} 枚</p>`
+      : item.kind === 'tic' ? `<p class="note">同月の保有残高 ${dollars(latest.holding_value)}。Form SLT の比較可能な純取引額は2023年2月以降です。</p>` : '';
     const latestObserved = [...rows].reverse().find((row) => value(row) != null);
     get('detail-body').innerHTML = `<p class="muted">${safe(item.group)} · ${safe(item.id)}</p>
       <div class="metadata"><span>対象 ${safe(latest.period_start)} ～ ${safe(latest.period_end)}</span><span>公表日 ${safe(latest.published_date ?? '不明')}</span>
@@ -374,6 +407,8 @@ async function init() {
     get('trade').textContent = data.trade_status;
     headline(flows, catalog.length);
     ranking(flows);
+    ticRanking();
+    ['tic-direction', 'tic-asset', 'tic-geography', 'tic-order'].forEach((id) => get(id).addEventListener('change', ticRanking));
     network(flows);
     sources(data);
     monitor();

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import numpy as np
 
 from gcfi.analysis import flow_statistics, holm, make_samples, metrics, position_statistics, research
-from gcfi.data import dedupe, number, observation, parse_mof
+from gcfi.data import dedupe, number, observation, parse_mof, parse_tic
 
 STAMP = '2026-01-11T00:00:00+00:00'
 SOURCE = 'https://example.invalid/statistics'
@@ -52,6 +52,24 @@ class FlowTest(unittest.TestCase):
             dedupe([row, dict(row, value=2)])
         self.assertIsNone(number('NaN'))
         self.assertEqual(number('−１２３'), -123)
+
+    def test_tic_uses_comparable_months_and_preserves_holdings(self):
+        header = ['country', 'country_code', 'date']
+        header += [f'us_lt_{asset}_{field}' for asset in ('total', 'govt_bond', 'corp_bond', 'eqty')
+                   for field in ('pos', 'net')]
+        rows = [
+            ['Japan', '58800', '2023-01', '17', '4', '', '', '', '', '', ''],
+            ['Japan', '58800', '2024-02', '20', '-3', '', '', '', '', '', ''],
+        ]
+        body = 'Millions of dollars\n' + '\n'.join('\t'.join(row) for row in [header, *rows])
+        item = parse_tic(body.encode(), STAMP, 2, '2020-01-01')['tic-2-58800-total']
+        first, second = item['rows']
+        self.assertEqual(item['geography'], 'country')
+        self.assertEqual(first['holding_value'], 17_000_000)
+        self.assertIsNone(first['net_flow'])
+        self.assertEqual(first['holding_status'], 'observed')
+        self.assertEqual(second['period_end'], '2024-02-29')
+        self.assertEqual(second['net_flow'], -3_000_000)
 
     def test_positions_use_contracts(self):
         rows = [observation('2025-01-07', STAMP, SOURCE, value=-3, open_interest=100),

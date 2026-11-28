@@ -34,12 +34,23 @@
         </article>
       </div>
       <article class="panel rotation"><div class="section-head panel-head"><div><p class="eyebrow">WEEKLY NET TRANSACTIONS</p><h2>資産別フローヒートマップ</h2></div><span class="muted">億円</span></div><div class="table-scroll" id="heat"></div></article>
+      <article class="panel">
+        <div class="section-head panel-head"><div><p class="eyebrow">U.S. TREASURY · TIC</p><h2>米国の国・地域別フロー</h2></div><span class="badge cyan">実測 · 月次</span></div>
+        <div class="filters">
+          <label>方向<select id="tic-direction"><option value="2">米国から対外</option><option value="1">対米</option></select></label>
+          <label>証券種別<select id="tic-asset"></select></label>
+          <label>地理区分<select id="tic-geography"><option value="country">国・個別地域</option><option value="aggregate">地域集計・内訳</option></select></label>
+          <label>順位<select id="tic-order"><option value="absolute">金額の絶対値</option><option value="in">純取得</option><option value="out">純処分</option></select></label>
+        </div>
+        <p id="tic-note" class="note"></p><div id="tic-ranked"></div>
+        <p class="note">対外は発行地域、対米は報告上の相手地域。保管機関などが介在し、最終投資家の所在地や個々の資金経路は特定できません。集計同士にも重複があり、順位の値は合算していません。</p>
+      </article>
     </section>
     <section id="monitor">
       <div class="section-head"><div><p class="eyebrow">MARKET MONITOR</p><h2>市場監視</h2></div></div>
       <div class="panel">
         <div class="filters">
-          <label>データ種別<select id="kind"><option value="position">CFTC 先物建玉</option><option value="fx">為替</option><option value="rate">米国金利</option><option value="flow">国際証券投資</option></select></label>
+          <label>データ種別<select id="kind"><option value="position">CFTC 先物建玉</option><option value="fx">為替</option><option value="rate">米国金利</option><option value="flow">日本の国際証券投資</option><option value="tic">米国 TIC</option></select></label>
           <label>銘柄・投資主体を検索<input type="search" id="search" placeholder="例　NASDAQ、金、資産運用会社"></label>
           <label id="active-label" class="checkbox"><input type="checkbox" id="active" checked> 最新報告の系列</label>
         </div>

@@ -7,10 +7,11 @@ GCFI は、日本語で公的統計を閲覧・分析できる金融ダッシュ
 | 出典 | 収録内容 | 公表頻度 |
 | --- | --- | --- |
 | [財務省](https://www.mof.go.jp/english/policy/international_policy/reference/itn_transactions_in_securities/index.htm) | 指定報告機関による対外・対内の株式・ファンド持分、中長期債、短期債の純取引額。億円から円に換算 | 週次 |
+| [米財務省 TIC](https://home.treasury.gov/data/treasury-international-capital-tic-system) | 米国と諸地域の長期証券の純取引額と保有残高。取引は SLT の2023年2月以降 | 月次 |
 | [CFTC](https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalCompressed/index.htm) | TFF・Disaggregated の先物のみ。市場・報告主体別の買い、売り、ネット、総建玉 | 週次 |
 | [FRB / FRED](https://fred.stlouisfed.org/) | H.10 為替参考値 7 系列、H.15 米国金利 4 系列 | 為替は週次公表、金利は日次 |
 
-直近約10年を収録します。市場監視の系列数には同一 CFTC 契約の主体別系列と過去のみの系列が含まれます。ETF やファンドのフローは欠測として表示します。図の日本／海外は財務省の報告区分で、経由国や追跡可能な送金を示すものではありません。CFTC の建玉は枚数であり、資金額に換算しません。
+財務省、CFTC、FRB は直近約10年を収録します。TIC は旧 Form S との系列断絶をまたいで接続せず、国・地域集計の重複を避けるため合算しません。市場監視の系列数には同一 CFTC 契約の主体別系列と過去のみの系列が含まれます。ETF やファンドのフローは欠測として表示します。図の日本／海外は財務省の報告区分で、経由国や追跡可能な送金を示すものではありません。CFTC の建玉は枚数であり、資金額に換算しません。
 
 財務省の統計は [PDL 1.0 の省別注記](https://www.mof.go.jp/english/about_mof/notice/index.html) に従い出典を表示し、表示単位への換算を明記します。為替・金利には FRB が作成した系列のみを用い、[FRED の利用条件](https://fred.stlouisfed.org/legal/) と各系列へのリンクを表示します。データごとの出典、対象日、取得日、確認できた公表日を保持します。未確認の公表時刻や純資産・流入率は空欄です。
 

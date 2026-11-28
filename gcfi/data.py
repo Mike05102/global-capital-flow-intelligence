@@ -1,4 +1,5 @@
 """Bounded ingestion of official public data. Missing source fields stay null."""
+import calendar
 import csv
 import hashlib
 import io
@@ -17,6 +18,15 @@ MOF = 'https://www.mof.go.jp/policy/international_policy/reference/itn_transacti
 MOF_RELEASE = 'https://www.mof.go.jp/english/policy/international_policy/reference/itn_transactions_in_securities/index.htm'
 MOF_LICENSE = 'https://www.mof.go.jp/english/about_mof/notice/index.html'
 CFTC_RELEASE = 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalCompressed/index.htm'
+TIC_TABLE = 'https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table{}.txt'
+TIC_RELEASE = ('https://home.treasury.gov/data/treasury-international-capital-tic-system-home-page/'
+               'tic-forms-instructions/securities-a-us-transactions-with-foreign-residents-in-long-term-securities')
+TIC_TYPES = {
+    1: ('対米', 'for_lt', {'total': '合計', 'treas': '米国債', 'agcy': '米政府機関債',
+                            'corp': '米社債など', 'eqty': '米株式'}),
+    2: ('米国から対外', 'us_lt', {'total': '合計', 'govt_bond': '外国政府債',
+                                  'corp_bond': '外国社債', 'eqty': '外国株式'}),
+}
 FRED = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='
 RATES = {
     'DEXJPUS': ('米ドル／円', 'JPY/USD', 'fx'),
@@ -104,12 +114,14 @@ def number(raw):
 
 
 def observation(end, retrieved, source, *, start=None, release=None, currency=None,
-                flow=None, price=None, value=None, open_interest=None, holdings=None):
+                flow=None, price=None, value=None, open_interest=None, holdings=None, holding_value=None):
     measured = any(field is not None for field in (flow, price, value))
     return {'period_start': start or end, 'period_end': end, 'published_date': release,
             'published_at': None, 'retrieved_at': retrieved, 'source_url': source,
             'currency': currency, 'aum': None, 'net_flow': flow, 'flow_rate': None,
             'price': price, 'value': value, 'open_interest': open_interest, 'positions': holdings,
+            'holding_value': holding_value,
+            'holding_status': 'observed' if holding_value is not None else None,
             'status': 'observed' if measured else 'missing'}
 
 
@@ -185,6 +197,52 @@ def add_cftc(series, family, body, retrieved, url, cutoff):
                                             holdings={'long': long, 'short': short}))
 
 
+def parse_tic(body, retrieved, table, cutoff):
+    direction, prefix, types = TIC_TYPES[table]
+    lines = body.decode('utf-8-sig').splitlines()
+    if not any('Millions of dollars' in line for line in lines[:7]):
+        raise ValueError('Unexpected TIC reporting unit')
+    header = next(i for i, line in enumerate(lines[:12]) if line.startswith('country\t'))
+    rows = csv.DictReader(lines[header:], delimiter='\t')
+    expected = {'country', 'country_code', 'date'}
+    expected.update(f'{prefix}_{kind}_{field}' for kind in types for field in ('pos', 'net'))
+    if not expected.issubset(rows.fieldnames or []):
+        raise ValueError('Unexpected TIC columns')
+    result = {}
+
+    def millions(raw):
+        value = number(raw)
+        return round(value * 1_000_000) if value is not None else None
+
+    for row in rows:
+        month = row.get('date', '')
+        if not re.fullmatch(r'\d{4}-\d{2}', month or ''):
+            continue
+        year, month_number = map(int, month.split('-'))
+        end = date(year, month_number, calendar.monthrange(year, month_number)[1]).isoformat()
+        if end < cutoff:
+            continue
+        code = row['country_code'].strip()
+        if not re.fullmatch(r'\d{5}', code):
+            raise ValueError(f'Invalid TIC country code: {code!r}')
+        country = row['country'].strip()
+        group = ('aggregate' if country.startswith(('Total ', 'Memo:', 'Of Which: '))
+                 or country in {'All Countries', 'Grand Total', 'International'} else 'country')
+        for kind, name in types.items():
+            key = f'tic-{table}-{code}-{kind}'
+            item = result.setdefault(key, {'id': key, 'name': country, 'group': f'{direction} · {name}',
+                                            'kind': 'tic', 'unit': 'USD', 'source': '米財務省 TIC',
+                                            'source_page': TIC_RELEASE, 'table': table, 'asset': kind,
+                                            'geography': group, 'rows': []})
+            # No splice with the discontinued Form S. Holdings precede the first
+            # comparable transactions in this source.
+            flow = millions(row[f'{prefix}_{kind}_net']) if month >= '2023-02' else None
+            holding = millions(row[f'{prefix}_{kind}_pos'])
+            item['rows'].append(observation(end, retrieved, TIC_TABLE.format(table),
+                                            start=month + '-01', currency='USD', flow=flow, holding_value=holding))
+    return result
+
+
 def parse_fred(body, retrieved, cutoff):
     reader = csv.DictReader(io.StringIO(body.decode('utf-8-sig')))
     if not {'observation_date', *RATES}.issubset(reader.fieldnames or []):
@@ -236,6 +294,12 @@ def collect(today, years=10):
                     continue
                 raise
             add_cftc(series, family, body, retrieved, url, cutoff)
+    for table in TIC_TYPES:
+        body, retrieved = download(TIC_TABLE.format(table), 6 * 3600)
+        tic = parse_tic(body, retrieved, table, cutoff)
+        if len(tic) < 200 or not any(r['net_flow'] is not None for item in tic.values() for r in item['rows']):
+            raise ValueError(f'Incomplete TIC table {table}')
+        series.update(tic)
     url = FRED + ','.join(RATES) + '&cosd=' + cutoff
     body, retrieved = download(url, 3600)
     fred = parse_fred(body, retrieved, cutoff)
