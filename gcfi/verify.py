@@ -1,0 +1,48 @@
+"""Validate the generated artifact before replacing the published snapshot."""
+import json
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+
+def verify(output):
+    limit = 250 * 1024 * 1024
+    size = sum(path.stat().st_size for path in output.rglob('*') if path.is_file())
+    if size > limit:
+        raise ValueError(f'Artifact {size:,} bytes exceeds its {limit:,}-byte cap')
+    data = json.loads((output / 'snapshot.json').read_text())
+    if data['trade_status'] != 'NO TRADE' or not (output / 'index.html').exists():
+        raise ValueError('Invalid dashboard artifact')
+    now = datetime.now(timezone.utc).date()
+    total = 0
+    kinds = set()
+    for item in data['catalog']:
+        doc = json.loads((output / 'series' / (item['id'] + '.json')).read_text())
+        rows = doc['rows']
+        if doc['item'] != item or len(rows) != item['observations']:
+            raise ValueError(f'Detail and catalog disagree: {item["id"]}')
+        periods = [row['period_end'] for row in rows]
+        if periods != sorted(set(periods)) or date.fromisoformat(periods[-1]) > now:
+            raise ValueError(f'Invalid time series: {item["id"]}')
+        if rows[-1]['period_end'] != item['latest']['period_end']:
+            raise ValueError(f'Latest detail and catalog disagree: {item["id"]}')
+        observed = 0
+        for row in rows:
+            source_url, retrieved = doc['imports'][row['source']]
+            if row['status'] not in {'observed', 'missing'} or not source_url.startswith('https://') or not retrieved:
+                raise ValueError(f'Invalid provenance: {item["id"]}')
+            value = row.get('net_flow') if item['kind'] == 'flow' else row.get('price') if item['kind'] == 'fx' else row.get('value')
+            if (value is None) != (row['status'] == 'missing'):
+                raise ValueError(f'Missingness disagrees with value: {item["id"]}')
+            observed += value is not None
+        if item['observed'] != observed:
+            raise ValueError(f'Observation count differs: {item["id"]}')
+        kinds.add(item['kind'])
+        total += len(rows)
+    if kinds != {'flow', 'position', 'fx', 'rate'}:
+        raise ValueError('Missing expected source types')
+    print(f'Verified {len(data["catalog"]):,} series, {total:,} observations, {size / 1024**2:.1f} MiB')
+
+
+if __name__ == '__main__':
+    verify(Path(sys.argv[1]))

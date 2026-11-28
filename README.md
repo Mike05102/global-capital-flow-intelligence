@@ -1,2 +1,41 @@
-# global-capital-flow-intelligence
-Global capital flow and quantitative investment intelligence
+# Global Capital Flow Intelligence
+
+GCFI は、日本語で公的統計を閲覧・分析できる金融ダッシュボードです。静的な HTML・JavaScript と Python の更新処理で構成し、DB、課金 API、秘密情報、売買機能を使用しません。
+
+## 現在の収録範囲
+
+| 出典 | 収録内容 | 公表頻度 |
+| --- | --- | --- |
+| [財務省](https://www.mof.go.jp/english/policy/international_policy/reference/itn_transactions_in_securities/index.htm) | 指定報告機関による対外・対内の株式・ファンド持分、中長期債、短期債の純取引額。億円から円に換算 | 週次 |
+| [CFTC](https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalCompressed/index.htm) | TFF・Disaggregated の先物のみ。市場・報告主体別の買い、売り、ネット、総建玉 | 週次 |
+| [FRB / FRED](https://fred.stlouisfed.org/) | H.10 為替参考値 7 系列、H.15 米国金利 4 系列 | 為替は週次公表、金利は日次 |
+
+直近約10年を収録します。市場監視の系列数には同一 CFTC 契約の主体別系列と過去のみの系列が含まれます。ETF やファンドのフローは欠測として表示します。図の日本／海外は財務省の報告区分で、経由国や追跡可能な送金を示すものではありません。CFTC の建玉は枚数であり、資金額に換算しません。
+
+財務省の統計は [PDL 1.0 の省別注記](https://www.mof.go.jp/english/about_mof/notice/index.html) に従い出典を表示し、表示単位への換算を明記します。為替・金利には FRB が作成した系列のみを用い、[FRED の利用条件](https://fred.stlouisfed.org/legal/) と各系列へのリンクを表示します。データごとの出典、対象日、取得日、確認できた公表日を保持します。未確認の公表時刻や純資産・流入率は空欄です。
+
+## 検証方法と売買判定
+
+米ドル／円の探索では、14暦日以上遅らせた参照値から特徴量を計算し、1、3、5、10、20、60観測日の前方リターンを比較します。ロジスティック回帰、決定木、Random Forest、Gradient Boosting、平均アンサンブルを比較します。期間内でラベルを重複させず、評価境界以後に終了する学習ラベルを除外します。前方分割で開発し、最後の20%を独立評価します。モデルと予測期間で Holm 補正を適用し、Wilson 区間と往復10 bps 仮定の損益を表示します。
+
+条件の閾値は開発区間で探索し、固定した条件を独立区間で集計します。過去の初回公表時刻、改定履歴、実際の約定やスワップは確認できていません。モデル結果は探索用途で、全体の判定は NO TRADE です。売買可能性の確認、現在の予測、ETF 保有明細を用いた需要推定、真の point-in-time 検証は未実装です。
+
+## ローカル実行
+
+Python 3.12 を使用します。
+
+```sh
+python -m pip install -r requirements.txt
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m unittest discover -s tests -v
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m gcfi.build
+python -m gcfi.verify dist
+python -m http.server --directory dist 8000
+```
+
+ビルドは実データを取得します。HTTP キャッシュ、条件付きリクエスト、容量制限、タイムアウト、再試行、重複検査を備えます。取得または整合性検査に失敗した更新は公開されません。生成物の `dist/` と HTTP キャッシュは Git にコミットしません。
+
+## 公開と iPhone からの管理
+
+対象リポジトリの **Settings → Pages → Build and deployment → Source** で **GitHub Actions** を選択します。次に **Actions → GCFI データ更新と公開 → Run workflow** を実行します。既定ブランチへの push と1日4回のスケジュールでも起動します。GitHub の cron は遅延することがあり、公開リポジトリに60日間活動がなければスケジュールが自動停止することがあります。停止時は Actions 画面で再有効化します。実際のデータ公表周期は取得試行とは別に表示します。
+
+GitHub Free の公開リポジトリ用 Pages と標準 GitHub-hosted runner のみを使用します。後者に有料の大型ランナーは指定していません。秘密情報や外部サービスの契約設定は不要です。

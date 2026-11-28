@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="財務省の証券投資統計・CFTC建玉・FRBの為替金利データを分析する日本語金融端末">
+  <title>GCFI | Global Capital Flow Intelligence</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a href="#overview" class="brand"><span class="mark" aria-hidden="true">↗</span> GCFI <span class="brand-name">GLOBAL CAPITAL FLOW INTELLIGENCE</span></a>
+    <nav aria-label="メインナビゲーション">
+      <a href="#overview">資金フロー</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
+    </nav>
+  </header>
+  <main>
+    <section id="overview">
+      <div class="section-head"><div><p class="eyebrow">MARKET TERMINAL</p><h1>グローバル資金フロー</h1></div><span class="badge amber" id="trade">判定待ち</span></div>
+      <p class="muted" id="build-status" role="status">公表データを読み込み中…</p>
+      <div id="summary" class="summary"></div>
+      <div class="grid">
+        <article class="panel flow-panel">
+          <div class="section-head panel-head"><div><p class="eyebrow">CROSS-BORDER · JAPAN</p><h2>日本の国際証券投資</h2></div><span class="badge cyan">実測 · 週次</span></div>
+          <p id="flow-period" class="muted"></p>
+          <div id="flow-chart" class="flow-chart"><canvas id="flow-canvas" aria-hidden="true"></canvas><div id="flow-key" class="flow-key"></div></div>
+          <p class="note">線幅と粒子速度は純取引額の絶対値に対応します。財務省の居住区分ごとの集計で、海外の相手国や個々の資金経路は不明です。</p>
+        </article>
+        <article class="panel ranking">
+          <div class="section-head panel-head"><h2>純取引額ランキング</h2><label><span class="sr">期間</span><select id="window"><option value="1w">1週間</option><option value="4w">4週間</option><option value="13w">13週間</option><option value="52w">52週間</option><option value="1d">1日</option></select></label></div>
+          <div id="ranking"></div>
+        </article>
+      </div>
+      <article class="panel rotation"><div class="section-head panel-head"><div><p class="eyebrow">WEEKLY NET TRANSACTIONS</p><h2>資産別フローヒートマップ</h2></div><span class="muted">億円</span></div><div class="table-scroll" id="heat"></div></article>
+    </section>
+    <section id="monitor">
+      <div class="section-head"><div><p class="eyebrow">MARKET MONITOR</p><h2>市場監視</h2></div></div>
+      <div class="panel">
+        <div class="filters">
+          <label>データ種別<select id="kind"><option value="position">CFTC 先物建玉</option><option value="fx">為替</option><option value="rate">米国金利</option><option value="flow">国際証券投資</option></select></label>
+          <label>銘柄・投資主体を検索<input type="search" id="search" placeholder="例　NASDAQ、金、資産運用会社"></label>
+          <label id="active-label" class="checkbox"><input type="checkbox" id="active" checked> 最新報告の系列</label>
+        </div>
+        <p class="note" id="monitor-note"></p>
+        <div class="table-scroll" id="monitor-results"></div>
+        <div class="pagination"><button id="prev">前へ</button><span id="page-number" aria-live="polite"></span><button id="next">次へ</button></div>
+      </div>
+    </section>
+    <section id="quant">
+      <div class="section-head"><div><p class="eyebrow">QUANT RESEARCH</p><h2>クオンツ検証</h2></div><span class="badge amber">NO TRADE</span></div>
+      <article class="panel"><div class="section-head panel-head"><div><h3>米ドル／円 · 参考値による探索</h3><p class="muted" id="research-reason"></p></div><label>予測期間<select id="horizon"><option>1</option><option>3</option><option>5</option><option>10</option><option>20</option><option>60</option></select></label></div>
+      <div id="research" role="region" aria-label="検証結果"></div></article>
+      <article class="panel"><h3>国内取扱・投資候補</h3><p class="muted">現在は NO TRADE。国内での取扱と売買可能価格が確認された検証済み候補はありません。</p></article>
+    </section>
+    <section id="sources">
+      <div class="section-head"><div><p class="eyebrow">DATA LINEAGE</p><h2>データ鮮度と出典</h2></div></div>
+      <div class="panel" id="source-list"></div>
+      <div class="panel"><h3>欠測・未接続のデータ</h3><ul class="missing" id="missing"></ul></div>
+      <details class="panel"><summary>金融用語</summary><dl><dt>純取引額</dt><dd>取得額から処分額を差し引いた金額。</dd><dt>建玉</dt><dd>清算されていない先物契約。ネット建玉は買い枚数から売り枚数を引いた値。</dd><dt>Z スコア</dt><dd>最新週の純取引額が過去52週の平均から標準偏差何個分離れているかを示す値。</dd><dt>独立検証</dt><dd>学習期間より後ろの観測値で評価する手法。ここでは最後の20%を使用。</dd></dl></details>
+    </section>
+  </main>
+  <footer>GCFI <span>公開統計を使用 · 自動売買なし</span><a href="https://github.com/Mike05102/global-capital-flow-intelligence">GitHub</a></footer>
+  <dialog id="detail"><div class="dialog-head"><h2 id="detail-title">系列詳細</h2><form method="dialog"><button aria-label="閉じる">✕</button></form></div><div id="detail-body"></div></dialog>
+</body>
+</html>
