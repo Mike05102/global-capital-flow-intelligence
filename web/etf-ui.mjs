@@ -159,7 +159,7 @@ $('etf-files').addEventListener('change', async (event) => {
   const files = [...event.target.files];
   event.target.value = '';
   stopPlayback();
-  if (files.length + loaded.size > 20 || files.some((file) => file.size > 2_000_000)) {
+  if (files.length > 20 || files.some((file) => file.size > 2_000_000)) {
     $('etf-status').textContent = '20銘柄まで、最大2 MBの CSV を選んでください。';
     return;
   }
