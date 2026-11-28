@@ -1,6 +1,7 @@
 """Build the static site after validating all sources."""
 import argparse
 import json
+import os
 import shutil
 from datetime import date, timezone, datetime
 from pathlib import Path
@@ -8,6 +9,7 @@ from urllib.error import URLError
 
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
+from gcfi.liquidity import LIQUIDITY
 from gcfi.mmf import STATS, archived_mmf, collect_mmf, rotation
 
 MISSING = [
@@ -30,6 +32,26 @@ def build(output):
         archived = archived_mmf(today)
         items.update(archived)
         mmf_status = 'archive' if archived else 'missing'
+    liquidity = []
+    for key, source, name, page, cadence, limit, loader, note in LIQUIDITY:
+        metadata = {'name': source, 'cadence': cadence, 'kind': 'liquidity', 'terms': page,
+                    'stale_after_days': limit, 'note': note}
+        try:
+            rows = loader(today)
+            items[key] = {'id': key, 'name': name, 'group': '米ドル流動性', 'kind': 'liquidity',
+                          'unit': 'USD', 'source': source, 'source_page': page, 'rows': rows}
+        except (URLError, TimeoutError, ValueError, KeyError) as exc:
+            print(f'{source} unavailable: {exc}')
+            metadata['unavailable'] = True
+        liquidity.append(metadata)
+    stages = {}
+    for item in items.values():
+        if item.get('leaf'):
+            for row in item['rows']:
+                stages.setdefault(row['period_end'], []).append({'id': item['id'], 'leaf': True, 'latest': row})
+    expected_leaves = sum(1 for item in items.values() if item.get('leaf'))
+    history = {day: rotation(parts) for day, parts in sorted(stages.items())
+               if len(parts) == expected_leaves}
     stage = output.parent / f'.{output.name}-staging'
     if stage.exists():
         shutil.rmtree(stage)
@@ -42,6 +64,8 @@ def build(output):
         entry = {**item, 'latest': rows[-1], 'observations': len(rows),
                  'observed': sum(row['status'] == 'observed' for row in rows),
                  'first_period': rows[0]['period_end'],
+                 'latest_observed_period': next((row['period_end'] for row in reversed(rows)
+                                                  if row['status'] == 'observed'), None),
                  'age_days': (today - date.fromisoformat(rows[-1]['period_end'])).days}
         if item['kind'] == 'flow':
             entry['statistics'] = flow_statistics(rows)
@@ -69,22 +93,26 @@ def build(output):
             document['research'] = research(rows)
         (detail / f'{key}.json').write_text(json.dumps(document, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
     sources = [
-        {'name': '財務省', 'cadence': '週次', 'kind': 'flow', 'terms': MOF_LICENSE,
+        {'name': '財務省', 'cadence': '週次', 'kind': 'flow', 'stale_after_days': 15, 'terms': MOF_LICENSE,
          'note': '対外及び対内証券売買契約等の状況（指定報告機関）。億円を円に換算。対外・対内は報告者の居住区分。国別経路は非公表。'},
-        {'name': '米財務省 TIC', 'cadence': '月次', 'kind': 'tic',
+        {'name': '米財務省 TIC', 'cadence': '月次', 'kind': 'tic', 'stale_after_days': 80,
          'terms': 'https://home.treasury.gov/data/treasury-international-capital-tic-system',
          'note': 'Form SLT の長期証券取引・保有残高。百万ドルをドルに換算。対米は保有・取引報告の地域、対外は証券発行地域。地域集計を個別国と足し合わせません。'},
-        {'name': 'CFTC', 'cadence': '週次', 'kind': 'position', 'terms': 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm',
+        {'name': 'CFTC', 'cadence': '週次', 'kind': 'position', 'stale_after_days': 20, 'terms': 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm',
          'note': 'Financial Futures / Disaggregated、先物のみ。買い建玉から売り建玉を差し引いた契約枚数。報告対象外に個人以外も含まれます。'},
-        {'name': 'FRB / FRED', 'cadence': '為替は週次公表、金利は日次', 'kind': 'fx',
+        {'name': 'FRB / FRED', 'cadence': '為替・週次公表', 'kind': 'fx', 'stale_after_days': 15,
          'terms': 'https://fred.stlouisfed.org/legal/',
-         'note': 'FRB H.10 / H.15 に由来する観測値。為替は約定価格の代用にはできません。'},
+         'note': 'FRB H.10 の日次参考値を週次公表。為替は約定価格の代用にはできません。'},
+        {'name': 'FRB / FRED', 'cadence': '金利・営業日', 'kind': 'rate', 'stale_after_days': 7,
+         'terms': 'https://fred.stlouisfed.org/legal/',
+         'note': 'FRB H.15 の米国債金利。'},
     ]
+    sources.extend(liquidity)
     if mmf_status != 'missing':
-        sources.append({'name': 'SEC MMF', 'cadence': '月次', 'kind': 'mmf', 'terms': STATS,
+        sources.append({'name': 'SEC MMF', 'cadence': '月次', 'kind': 'mmf', 'terms': STATS, 'archived': mmf_status == 'archive',
                         'note': 'SEC Form N-MFP 公表集計。純設定額は申込額から解約額を控除。流入率は前月末純資産を分母として計算。'})
-    summary = {'version': 1, 'built_at': utc_now(), 'catalog': catalog, 'sources': sources,
-               'mmf_status': mmf_status, 'mmf_rotation': rotation(catalog),
+    summary = {'version': 1, 'revision': os.getenv('GITHUB_SHA'), 'built_at': utc_now(), 'catalog': catalog, 'sources': sources,
+               'mmf_status': mmf_status, 'mmf_rotation': rotation(catalog), 'mmf_rotation_history': history,
                'missing': MISSING, 'trade_status': 'NO TRADE'}
     (stage / 'snapshot.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
     if output.exists():

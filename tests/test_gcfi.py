@@ -8,6 +8,7 @@ import numpy as np
 from gcfi.analysis import flow_statistics, holm, make_samples, metrics, position_statistics, research
 from gcfi.data import dedupe, number, observation, parse_mof, parse_tic
 
+from gcfi.liquidity import parse_rrp
 from gcfi.mmf import rotation
 
 STAMP = '2026-01-11T00:00:00+00:00'
@@ -78,6 +79,21 @@ class FlowTest(unittest.TestCase):
                 observation('2025-01-14', STAMP, SOURCE, value=5, open_interest=100)]
         self.assertEqual(position_statistics(rows), {'change': 8, 'net_share': .05})
         self.assertIsNone(rows[-1]['net_flow'])
+
+
+class LiquidityTest(unittest.TestCase):
+    def test_rrp_aggregates_distinct_operations_without_inventing_fund_flows(self):
+        import json
+        sample = [{'operationType': 'Reverse Repo', 'operationDate': '2025-01-02',
+                   'operationId': str(index), 'totalAmtAccepted': 1_000_000}
+                  for index in range(100)]
+        body = json.dumps({'repo': {'operations': sample}})
+        rows = parse_rrp(body, STAMP, SOURCE, date(2025, 1, 3))
+        self.assertEqual(rows[0]['value'], 100_000_000)
+        self.assertIsNone(rows[0]['net_flow'])
+        with self.assertRaises(ValueError):
+            parse_rrp(json.dumps({'repo': {'operations': [*sample, sample[-1]]}}),
+                      STAMP, SOURCE, date(2025, 1, 3))
 
 
 class MoneyFundsTest(unittest.TestCase):

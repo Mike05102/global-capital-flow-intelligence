@@ -116,12 +116,11 @@ function context(canvas) {
   return { ctx, width, height };
 }
 
-function network(flows) {
+function network(flows, scale) {
   const canvas = get('flow-canvas');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const palette = ['#50d8fb', '#4ee3ad', '#ffd186'];
-  const active = flows.filter((item) => item.latest.net_flow);
-  const max = Math.max(1, ...active.map((item) => Math.abs(item.latest.net_flow)));
+  const max = scale ?? Math.max(1, ...flows.map((item) => Math.abs(item.latest.net_flow ?? 0)));
   get('flow-key').innerHTML = flows.map((item, index) => {
     const value = item.latest.net_flow;
     return `<button class="nowrap" data-id="${safe(item.id)}"><span class="dot" style="color:${palette[index % 3]}"></span>${safe(item.name)} <strong class="${tone(value)}">${yen(value)}</strong></button>`;
@@ -159,10 +158,13 @@ function network(flows) {
       ctx.moveTo(left, y0);
       ctx.bezierCurveTo(left + .45 * delta, y0, left + .55 * delta, y1, right, y1);
       ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 6;
       ctx.globalAlpha = .56;
       ctx.lineWidth = Math.max(1.25, 18 * strength);
       ctx.stroke();
       ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
       const toJapan = item.id.startsWith('in-') === (value > 0);
       const count = reduced.matches ? 1 : 4;
       for (let i = 0; i < count; i++) {
@@ -197,10 +199,58 @@ function network(flows) {
     if (!reduced.matches && !document.hidden && canvas.getBoundingClientRect().bottom > 0 &&
         canvas.getBoundingClientRect().top < innerHeight) frame = requestAnimationFrame(loop);
   };
-  new ResizeObserver(refresh).observe(canvas);
-  new IntersectionObserver(refresh).observe(canvas);
-  reduced.addEventListener('change', refresh);
-  document.addEventListener('visibilitychange', refresh);
+  return observeNetwork(canvas, reduced, refresh, () => cancelAnimationFrame(frame));
+}
+
+function observeNetwork(canvas, motion, refresh, cancel, onIntersection = refresh) {
+  let stopped = false;
+  const update = () => { if (!stopped) refresh(); };
+  const size = new ResizeObserver(update);
+  const viewport = new IntersectionObserver((entries) => { if (!stopped) onIntersection(entries); });
+  size.observe(canvas);
+  viewport.observe(canvas);
+  motion.addEventListener('change', update);
+  document.addEventListener('visibilitychange', update);
+  return () => {
+    stopped = true;
+    cancel();
+    size.disconnect();
+    viewport.disconnect();
+    motion.removeEventListener('change', update);
+    document.removeEventListener('visibilitychange', update);
+  };
+}
+
+async function weeklyTimeline(flows) {
+  let stop = network(flows);
+  const histories = await Promise.all(flows.map((item) => series(item.id)));
+  const indexes = histories.map(({ rows }) => new Map(rows.map((row) => [row.period_end, row])));
+  const days = [...indexes[0].keys()].filter((day) => indexes.every((index) => index.has(day))).reverse();
+  const select = get('flow-week');
+  select.innerHTML = days.map((day) => `<option>${safe(day)}</option>`).join('');
+  select.disabled = !days.length;
+  const maximum = Math.max(1, ...histories.flatMap(({ rows }) => rows.map((row) => Math.abs(row.net_flow ?? 0))));
+  const render = () => {
+    const selected = flows.map((item, index) => ({ ...item, latest: indexes[index].get(select.value) }));
+    const row = selected[0].latest;
+    get('flow-period').textContent = `${row.period_start ?? row.period_end} ～ ${row.period_end} ｜ 全期間共通の線幅スケール`;
+    stop();
+    stop = network(selected, maximum);
+  };
+  select.addEventListener('change', render);
+  if (days.length) render();
+}
+
+function liquidity(data) {
+  const sources = data.sources.filter((source) => source.kind === 'liquidity');
+  const items = new Map(catalog.filter((item) => item.kind === 'liquidity').map((item) => [item.source, item]));
+  get('liquidity').innerHTML = table(['指標', '公表周期', '対象日', '米ドル', '公表版'],
+    sources.map((source) => {
+      const item = items.get(source.name);
+      return [item ? link(item) : safe(source.name), safe(source.cadence), safe(item?.latest.period_end ?? '欠測'),
+        item?.latest.value == null ? '欠測' : `${fmt.format(item.latest.value / 1e6)} 百万 USD`,
+        safe(item?.latest.published_date ?? '—')];
+    }), '米ドル流動性指標') + '<p class="note">月平均残高と営業日のオペ落札額。いずれも純設定額の集計には含めません。</p>';
 }
 
 function moneyFunds(data) {
@@ -218,21 +268,33 @@ function moneyFunds(data) {
     items.map((item) => [link(item), `<span class="${tone(item.latest.net_flow)}">${dollars(item.latest.net_flow)}</span>`,
       item.latest.aum == null ? '欠測' : `${fmt.format(item.latest.aum / 1e6)} 百万 USD`, pct(item.latest.flow_rate)]),
     '米国 MMF の月次純設定額と純資産');
-  const paths = data.mmf_rotation;
-  if (!paths?.length) return;
+  const history = data.mmf_rotation_history ?? {};
+  const months = Object.keys(history).reverse();
+  if (!months.length) return;
+  const selector = get('rotation-month');
+  selector.innerHTML = months.map((day) => `<option value="${safe(day)}">${safe(day.slice(0, 7))}</option>`).join('');
   get('mmf-rotation').hidden = false;
   const itemById = new Map(items.map((item) => [item.id, item]));
-  get('rotation-data').innerHTML = table(['流出分類', '流入分類', '配分額（推定）'],
-    [...paths].sort((a, b) => b.amount - a.amount).map((path) =>
-      [link(itemById.get(path.from)), link(itemById.get(path.to)), dollars(path.amount)]), '推定ローテーション内訳');
-  drawRotations(paths, itemById);
+  const maximum = Math.max(1, ...Object.values(history).flat().map((path) => path.amount));
+  let stop = () => {};
+  const render = () => {
+    stop();
+    const paths = history[selector.value];
+    get('rotation-canvas').hidden = !paths.length;
+    get('rotation-data').innerHTML = paths.length
+      ? table(['流出分類', '流入分類', '配分額（推定）'], [...paths].sort((a, b) => b.amount - a.amount)
+        .map((path) => [link(itemById.get(path.from)), link(itemById.get(path.to)), dollars(path.amount)]), '推定ローテーション内訳')
+      : '<p class="note">この月は有効な流出入の組み合わせがありません。</p>';
+    if (paths.length) stop = drawRotations(paths, itemById, maximum);
+  };
+  selector.addEventListener('change', render);
+  render();
 }
 
-function drawRotations(paths, items) {
+function drawRotations(paths, items, maximum) {
   const canvas = get('rotation-canvas');
   const left = [...new Set(paths.map((path) => path.from))];
   const right = [...new Set(paths.map((path) => path.to))];
-  const maximum = Math.max(...paths.map((path) => path.amount));
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let bounds;
   let frame;
@@ -290,10 +352,8 @@ function drawRotations(paths, items) {
     if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(loop);
   }
 
-  new ResizeObserver(refresh).observe(canvas);
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; refresh(); }).observe(canvas);
-  motion.addEventListener('change', refresh);
-  document.addEventListener('visibilitychange', refresh);
+  return observeNetwork(canvas, motion, refresh, () => cancelAnimationFrame(frame),
+    ([entry]) => { visible = entry.isIntersecting; refresh(); });
 }
 
 function monitor() {
@@ -439,13 +499,19 @@ async function detail(id) {
 
 function sources(data) {
   get('source-list').innerHTML = data.sources.map((source) => {
-    const items = catalog.filter((item) => item.source === source.name);
-    const newest = items.map((item) => item.latest.period_end).sort().at(-1);
+    const items = catalog.filter((item) => item.source === source.name && item.kind === source.kind);
+    if (source.unavailable || !items.length) {
+      return `<article class="source"><h3>${safe(source.name)} <span class="badge amber">取得失敗</span></h3>
+      <p>${safe(source.note)}</p>${url(source.terms, '公表元')}</article>`;
+    }
+    const newest = items.map((item) => item.latest_observed_period).filter(Boolean).sort().at(-1);
     const dates = [...new Set(items.map((item) => item.latest.retrieved_at))].sort();
     const latest = dates.at(-1);
-    const age = Math.max(0, Math.floor((Date.now() - Date.parse(newest)) / 86400000));
-    return `<article class="source"><h3>${safe(source.name)} <span class="badge cyan">${safe(source.cadence)}</span></h3>
-    <p class="muted">最新対象日 ${safe(newest)}（${age}日前） · 最終取得 ${safe(clock.format(new Date(latest)))} JST</p>
+    const age = newest ? Math.max(0, Math.floor((Date.now() - Date.parse(newest)) / 86400000)) : null;
+    const freshness = age == null ? '欠測' : source.archived ? '保存済み公表値' : age > (source.stale_after_days ?? 65) ? '公表対象日の経過に注意' : '';
+    const badge = freshness ? ` <span class="badge amber">${freshness}</span>` : '';
+    return `<article class="source"><h3>${safe(source.name)} <span class="badge cyan">${safe(source.cadence)}</span>${badge}</h3>
+    <p class="muted">最新対象日 ${safe(newest ?? "欠測")}${age == null ? "" : `（${age}日前）`} · 最終取得 ${safe(clock.format(new Date(latest)))} JST</p>
     <p>${safe(source.note)}</p><div>${url(items[0].source_page, '統計公開元')} · ${url(source.terms, '利用条件・資料')}</div></article>`;
   }).join('');
   get('missing').innerHTML = data.missing.map((item) => `<li>${safe(item)}</li>`).join('');
@@ -504,8 +570,8 @@ async function init() {
     ranking(flows);
     ticRanking();
     moneyFunds(data);
+    liquidity(data);
     ['tic-direction', 'tic-asset', 'tic-geography', 'tic-order'].forEach((id) => get(id).addEventListener('change', ticRanking));
-    network(flows);
     sources(data);
     monitor();
     get('window').addEventListener('change', () => ranking(flows));
@@ -521,7 +587,7 @@ async function init() {
       const button = event.target.closest('button[data-id]');
       if (button) detail(button.dataset.id);
     });
-    const results = await Promise.allSettled([heatmap(flows), initResearch()]);
+    const results = await Promise.allSettled([heatmap(flows), initResearch(), weeklyTimeline(flows)]);
     ['heat', 'research'].forEach((id, i) => {
       if (results[i].status === 'rejected') get(id).innerHTML = '<p class="note">データの読み込みに失敗しました。ページを再読み込みしてください。</p>';
     });

@@ -1,0 +1,33 @@
+"""Check that the revision and data assets are served by GitHub Pages."""
+import json
+import os
+import time
+from urllib.error import URLError
+from urllib.parse import urljoin
+from urllib.request import urlopen
+
+
+def verify_live(base, revision):
+    def fetch(path):
+        url = urljoin(base.rstrip('/') + '/', path) + f'?revision={revision}'
+        with urlopen(url, timeout=10) as response:
+            return response.read()
+
+    for attempt in range(8):
+        try:
+            data = json.loads(fetch('snapshot.json'))
+            if data['revision'] != revision:
+                raise ValueError('Pages is still serving an earlier revision')
+            flow = json.loads(fetch('series/out-equity.json'))
+            if not flow['rows'] or b'GCFI' not in fetch(''):
+                raise ValueError('Published data or page is incomplete')
+            print(f'Published {revision} with {len(data["catalog"])} series at {base}')
+            return
+        except (URLError, OSError, ValueError, KeyError):
+            if attempt == 7:
+                raise
+            time.sleep(8)
+
+
+if __name__ == '__main__':
+    verify_live(os.environ['PAGE_URL'], os.environ['GITHUB_SHA'])

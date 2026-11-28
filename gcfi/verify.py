@@ -42,6 +42,8 @@ def verify(output):
     expected = {'flow', 'tic', 'position', 'fx', 'rate'}
     if data['mmf_status'] in {'archive', 'observed'}:
         expected.add('mmf')
+    if any(item['kind'] == 'liquidity' for item in data['catalog']):
+        expected.add('liquidity')
     if kinds != expected:
         raise ValueError('Missing expected source types')
     print(f'Verified {len(data["catalog"]):,} series, {total:,} observations, {size / 1024**2:.1f} MiB')

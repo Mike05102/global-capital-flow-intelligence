@@ -31,6 +31,11 @@ def check(base_url):
             expect(page.locator('#trade')).to_have_text('NO TRADE')
             expect(page.get_by_role('table', name='資産別フローヒートマップ')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), orientation
+            expect(page.locator('#flow-week')).to_be_enabled()
+            before = page.locator('#flow-period').inner_text()
+            page.locator('#flow-week').select_option(index=1)
+            expect(page.locator('#flow-period')).not_to_have_text(before)
+            expect(page.get_by_role('table', name='米ドル流動性指標')).to_be_visible()
             page.locator('#window').select_option('1d')
             expect(page.locator('#ranking')).to_contain_text('欠測')
             page.locator('#window').select_option('4w')
@@ -46,6 +51,9 @@ def check(base_url):
             page.get_by_role('button', name='閉じる').tap()
             if page.get_by_role('table', name='米国 MMF の月次純設定額と純資産').count():
                 expect(page.locator('#mmf-data')).to_contain_text('Prime 機関')
+                expect(page.locator('#rotation-month')).to_be_visible()
+                page.locator('#rotation-month').select_option(index=1)
+                expect(page.locator('#rotation-data')).not_to_be_empty()
                 page.locator('#mmf-data button').first.tap()
                 expect(page.get_by_role('dialog')).to_contain_text('SEC 純資産原データ')
                 page.get_by_role('button', name='閉じる').tap()

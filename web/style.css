@@ -7,3 +7,6 @@
 #mmf-data,.rotation #heat{margin-top:.6rem}
 #mmf-data tbody tr:first-child{background:#172940}
 @media(max-width:460px){nav{gap:.32rem;font-size:.72rem}}
+.time-control{display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--muted);font-size:.83rem}
+.time-control select{margin-left:.35rem}
+#rotation-canvas[hidden]{display:none}

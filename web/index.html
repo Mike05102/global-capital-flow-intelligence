@@ -24,7 +24,7 @@
       <div class="grid">
         <article class="panel flow-panel">
           <div class="section-head panel-head"><div><p class="eyebrow">CROSS-BORDER · JAPAN</p><h2>日本の国際証券投資</h2></div><span class="badge cyan">実測 · 週次</span></div>
-          <p id="flow-period" class="muted"></p>
+          <div class="time-control"><p id="flow-period" class="muted" aria-live="polite"></p><label>表示週 <select id="flow-week" disabled></select></label></div>
           <div id="flow-chart" class="flow-chart"><canvas id="flow-canvas" aria-hidden="true"></canvas><div id="flow-key" class="flow-key"></div></div>
           <p class="note">線幅と粒子速度は純取引額の絶対値に対応します。財務省の居住区分ごとの集計で、海外の相手国や個々の資金経路は不明です。</p>
         </article>
@@ -52,9 +52,11 @@
         <p class="muted" id="mmf-period" role="status">SEC の統計を読み込み中…</p>
         <div class="table-scroll" id="mmf-data"></div>
       </article>
+      <article class="panel"><h3>米ドル流動性</h3><div id="liquidity" class="table-scroll"></div></article>
       <article class="panel" id="mmf-rotation" hidden>
-        <div class="section-head"><h3>同月の流出入から推定した組み合わせ</h3><span class="badge amber">推定</span></div>
+        <div class="section-head"><h3>同月の流出入から推定した組み合わせ</h3><span class="badge amber">仮説・比例配分</span></div>
         <p class="note">6つの重複しない内訳について、純流出額と純流入額をそれぞれの構成比で配分しています。線は仮の対応を示し、実際の資金移動経路は確認できていません。</p>
+        <label class="time-control">表示月 <select id="rotation-month"></select></label>
         <canvas id="rotation-canvas" aria-hidden="true"></canvas>
         <div class="table-scroll" id="rotation-data"></div>
       </article>
@@ -76,11 +78,17 @@
       <div class="section-head"><div><p class="eyebrow">QUANT RESEARCH</p><h2>クオンツ検証</h2></div><span class="badge amber">NO TRADE</span></div>
       <article class="panel"><div class="section-head panel-head"><div><h3>米ドル／円 · 参考値による探索</h3><p class="muted" id="research-reason"></p></div><label>予測期間<select id="horizon"><option>1</option><option>3</option><option>5</option><option>10</option><option>20</option><option>60</option></select></label></div>
       <div id="research" role="region" aria-label="検証結果"></div></article>
-      <article class="panel"><h3>国内取扱・投資候補</h3><p class="muted">現在は NO TRADE。国内での取扱と売買可能価格が確認された検証済み候補はありません。</p></article>
+      <article class="panel"><h3>国内取扱・投資候補</h3><p class="muted">判定は NO TRADE。東証上場を確認できた以下の銘柄を監視対象とします。個別銘柄の純流入・価格・期待収益は検証中です。</p>
+      <div class="table-scroll"><table aria-label="東証 ETF 監視対象"><thead><tr><th scope="col">コード</th><th scope="col">投資テーマ</th><th scope="col">上場確認</th><th scope="col">判定</th></tr></thead><tbody>
+      <tr><th scope="row">2558</th><td>S&amp;P 500 · MAXIS</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">JPX 外国株 ETF</a></td><td>監視</td></tr>
+      <tr><th scope="row">2563</th><td>S&amp;P 500 · iシェアーズ・為替ヘッジあり</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">JPX 外国株 ETF</a></td><td>監視</td></tr>
+      <tr><th scope="row">2620</th><td>米国債 1～3年 · iシェアーズ</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-09.html">JPX 債券 ETF</a></td><td>監視</td></tr>
+      <tr><th scope="row">2554</th><td>米国投資適格社債 · NEXT FUNDS・為替ヘッジあり</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-09.html">JPX 債券 ETF</a></td><td>監視</td></tr>
+      </tbody></table></div></article>
     </section>
     <section id="sources">
       <div class="section-head"><div><p class="eyebrow">DATA LINEAGE</p><h2>データ鮮度と出典</h2></div></div>
-      <div class="panel" id="source-list"></div>
+      <div class="panel" id="source-list"></div><p class="note">週次の米国MMF残高は <a href="https://www.ici.org/research/stats/mmf">ICIの公表元</a> を参照できます。</p>
       <div class="panel"><h3>欠測・未接続のデータ</h3><ul class="missing" id="missing"></ul></div>
       <details class="panel"><summary>金融用語</summary><dl><dt>純取引額</dt><dd>取得額から処分額を差し引いた金額。</dd><dt>建玉</dt><dd>清算されていない先物契約。ネット建玉は買い枚数から売り枚数を引いた値。</dd><dt>Z スコア</dt><dd>最新週の純取引額が過去52週の平均から標準偏差何個分離れているかを示す値。</dd><dt>独立検証</dt><dd>学習期間より後ろの観測値で評価する手法。ここでは最後の20%を使用。</dd></dl></details>
     </section>
