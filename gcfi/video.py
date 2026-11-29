@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 from math import pi
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -66,6 +67,8 @@ def write_wav(target, story, runtime, voice):
         for text, sound in phrases:
             if spoken > available:
                 sound = accelerate(sound, spoken/available)
+            if not np.isfinite(sound).all() or len(sound) < hz*.18 or np.sqrt(np.mean(sound**2)) < .014:
+                raise ValueError('Narration became invalid before encoding')
             begin = round(cursor*hz)
             end = begin + len(sound)
             if end > min(len(audio), round((start+interval-.07)*hz)):
@@ -236,8 +239,28 @@ def verify(media):
             raise ValueError('Published media assets do not match the manifest')
         if not (media/f'{key}.txt').read_text().strip():
             raise ValueError('Missing narration transcript')
+        verify_audio(media/f'{key}.mp4', (media/f'{key}.vtt').read_text())
     if not (media/'poster.jpg').read_bytes().startswith(b'\xff\xd8'):
         raise ValueError('Missing video poster')
+
+
+def decode_seconds(clock):
+    hour, minute, second = clock.split(':')
+    return int(hour)*3600+int(minute)*60+float(second)
+
+
+def verify_audio(path, captions):
+    command = ['ffmpeg','-v','error','-i',str(path),'-vn','-ac','1','-ar','48000','-f','f32le','pipe:1']
+    waveform = np.frombuffer(subprocess.check_output(command, timeout=40), dtype='<f4')
+    cues = re.findall(r'([\d:.]+) --> ([\d:.]+)', captions)
+    if not cues or not np.isfinite(waveform).all() or np.max(np.abs(waveform), initial=0.) >= .999:
+        raise ValueError(f'Missing or clipped audio in {path.name}')
+    previous = 0
+    for first,last in cues:
+        start, end = (round(decode_seconds(x)*48000) for x in (first,last))
+        if not previous <= start < end <= waveform.size or np.sqrt(np.mean(waveform[start:end]**2)) < .014:
+            raise ValueError(f'Inaudible or misaligned caption in {path.name} at {first}')
+        previous = end
 
 
 def build(output, *, try_reuse=True):
@@ -259,7 +282,7 @@ def build(output, *, try_reuse=True):
                          for key, size in PROFILES.items()}
                 manifest = {'status':'ready','as_of':brief['as_of'],'fingerprint':fingerprint,'files':files,
                             'source':brief['source'],'source_edition':brief['source_edition'],
-                            'voice':VOICE,
+                            'voice':VOICE, 'fallback_sentences':len(voice.fallback),
                             'voice_license':VOICE_LICENSE}
                 (temporary/'index.json').write_text(json.dumps(manifest, ensure_ascii=False))
                 verify(temporary)

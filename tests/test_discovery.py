@@ -2,9 +2,12 @@ from datetime import date, timedelta
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+
 from gcfi.discovery import Event, evaluate, peer_signs, split_events
 from gcfi.flow_history import distinct_filings
-from gcfi.narration import reading
+from gcfi.narration import clean, reading
+from gcfi.video import verify_audio
 from gcfi.video_scene import signed_rows
 from gcfi.video_story import archive
 
@@ -54,6 +57,19 @@ class DiscoveryTest(unittest.TestCase):
     def test_voice_replaces_tickers_and_decimal_without_editing_caption(self):
         caption = 'ETFのSOXXで、純資産比0.5％。N-PORTのNAVを確認。'
         self.assertEqual(reading(caption),'イーティーエフのソックスで、じゅんしさん比0てんごパーセント。エヌポートのきじゅんかがくを確認。')
+
+    def test_audio_qc_catches_invalid_speech_and_silent_caption_interval(self):
+        contaminated = np.ones(48000, dtype=np.float32)
+        contaminated[12000] = np.nan
+        with self.assertRaisesRegex(ValueError, 'non-finite'):
+            clean(contaminated)
+        audio = np.full(48000, .10, dtype='<f4')
+        audio[24000:] = 0
+        caption = 'WEBVTT\n\n00:00:00.600 --> 00:00:00.950\nSilent\n'
+        from pathlib import Path
+        with patch('gcfi.video.subprocess.check_output', return_value=audio.tobytes()):
+            with self.assertRaisesRegex(ValueError, 'Inaudible'):
+                verify_audio(Path('test.mp4'), caption)
 
 
 if __name__ == '__main__':

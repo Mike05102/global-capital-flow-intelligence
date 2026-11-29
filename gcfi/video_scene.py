@@ -223,7 +223,8 @@ def layout(width, height, chapter, brief, historic, at, peak, caption):
     credit = chapter.credit.removeprefix('https://')
     footer = f'{apply}   ·   ETFIQ {brief["as_of"]}   ·   {credit}'
     fit(draw,(pad,height-46),footer,width_track,12,fill=MUTED)
-    fit(draw,(pad,height-24),'音声 Kokoro-82M · Kumo / hexgrad · Apache 2.0',width_track,11,fill=MUTED)
+    fit(draw,(pad,height-24),'音声 Kokoro-82M / hexgrad · Apache 2.0   ·   予備 Mei / MMDAgent · CC BY 3.0',
+        width_track,11,fill=MUTED)
     return im, region, rows
 
 

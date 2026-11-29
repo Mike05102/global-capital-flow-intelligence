@@ -15,8 +15,8 @@ VOICE = 'Kokoro-82M · Kumo / hexgrad'
 VOICE_LICENSE = 'https://huggingface.co/hexgrad/Kokoro-82M/blob/main/LICENSE'
 ROOT = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/'
 ASSETS = {
-    'model.onnx': (ROOT+'onnx/model_quantized.onnx',
-                   'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478', 92_361_116),
+    'model.onnx': (ROOT+'onnx/model.onnx',
+                   '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb', 325_532_232),
     'jm_kumo.bin': (ROOT+'voices/jm_kumo.bin',
                     '09e959d239724c734d65661f06f14cdabcddfd476bfaaad905a937099ae9e64f', 522_240),
     'config.json': ('https://huggingface.co/hexgrad/Kokoro-82M/raw/f3ff3571791e39611d31c381e3a41a3af07b4987/config.json',
@@ -87,13 +87,13 @@ class Synthesizer:
         self.g2p = JAG2P()
         self.vocab = json.loads((root/'config.json').read_text())['vocab']
         self.styles = np.fromfile(root/'jm_kumo.bin', dtype='<f4').reshape(-1,256)
+        self.fallback = set()
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
         options.inter_op_num_threads = 1
         self.model = ort.InferenceSession(str(root/'model.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
 
-    @lru_cache(maxsize=48)
-    def speak(self, text, speed=.98):
+    def neural(self, text, speed):
         phonemes, _ = self.g2p(reading(text))
         ids = [self.vocab[ch] for ch in phonemes if ch in self.vocab]
         if not ids or len(ids) >= len(self.styles):
@@ -101,10 +101,28 @@ class Synthesizer:
         result, *_ = self.model.run(None, {'input_ids': np.array([[0,*ids,0]], dtype=np.int64),
                                            'style': self.styles[len(ids)][None,:],
                                            'speed': np.array([speed], dtype=np.float32)})
-        return clean(resample_poly(result.reshape(-1),2,1))
+        raw = result.reshape(-1)
+        if not np.isfinite(raw).all() or np.max(np.abs(raw), initial=0.) > 8:
+            raise ValueError('Neural model returned invalid samples')
+        return clean(resample_poly(raw,2,1))
+
+    @lru_cache(maxsize=48)
+    def speak(self, text, speed=.98):
+        try:
+            return self.neural(text, speed)
+        except ValueError as error:
+            print(f'Neural phrase required a fallback: {error}')
+        from pyopenjtalk import tts
+        sound, sample_rate = tts(reading(text), speed=1.)
+        if sample_rate != 48000:
+            raise ValueError('Unexpected backup sample rate')
+        self.fallback.add(text)
+        return clean(sound/32768.)
 
 
 def clean(sound):
+    if len(sound) < 12000 or not np.isfinite(sound).all():
+        raise ValueError('Voice segment is non-finite or too short')
     sound = sosfilt(butter(2, (70,10400), fs=48000, btype='bandpass', output='sos'), sound)
     span = np.flatnonzero(np.abs(sound) > max(.003, float(np.max(np.abs(sound)))*.015))
     if len(span) == 0:
@@ -112,7 +130,9 @@ def clean(sound):
     sound = sound[max(0,span[0]-1200):span[-1]+3600].astype(np.float32)
     rms = float(np.sqrt(np.mean(sound**2)))
     peak = float(np.max(np.abs(sound)))
-    gain = min(.76/peak, .126/max(rms, .00001))
+    if len(sound) < 12000 or not .003 < rms < 8:
+        raise ValueError('Voice segment has invalid speech energy')
+    gain = min(.68/peak, .126/rms)
     ramp = min(280, len(sound)//3)
     sound[:ramp] *= np.linspace(0,1,ramp)
     sound[-ramp:] *= np.linspace(1,0,ramp)

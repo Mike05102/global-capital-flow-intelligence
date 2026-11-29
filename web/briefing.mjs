@@ -67,7 +67,8 @@ async function assets() {
         $('film-download').href = player.src;
         $('film-transcript').href = `./media/${key}.txt`;
         const duration = video.duration >= 60 ? `${video.duration / 60}分` : `${video.duration}秒`;
-        $('film-status').textContent = `${data.as_of} 対象 · ${video.width}×${video.height} · ${video.fps} fps · ${duration} · ${number(video.bytes / 1e6)} MB`;
+        const audio = data.fallback_sentences ? ` · 予備音声 ${data.fallback_sentences}文` : '';
+        $('film-status').textContent = `${data.as_of} 対象 · ${video.width}×${video.height} · ${video.fps} fps · ${duration} · ${number(video.bytes / 1e6)} MB${audio}`;
       };
       select.addEventListener('change', choose);
       choose();

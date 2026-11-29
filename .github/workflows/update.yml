@@ -72,9 +72,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache/voice
-          key: gcfi-voice-kokoro-fbae9257
+          key: gcfi-voice-kokoro-8fbea51e
       - name: Generate and verify the video edition
-        timeout-minutes: 13
+        timeout-minutes: 15
         run: python -m gcfi.video dist
       - name: iPhone WebKit smoke test
         if: github.event_name != 'schedule'
@@ -116,7 +116,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .cache/voice
-          key: gcfi-voice-kokoro-fbae9257
+          key: gcfi-voice-kokoro-8fbea51e
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
