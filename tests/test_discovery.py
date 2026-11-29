@@ -7,9 +7,9 @@ import numpy as np
 from gcfi.discovery import Event, evaluate, peer_signs, split_events
 from gcfi.flow_history import distinct_filings
 from gcfi.narration import clean, reading
-from gcfi.video import verify_audio
-from gcfi.video_scene import signed_rows
-from gcfi.video_story import archive
+from gcfi.video import SCENES, caption_lines, verify_audio
+from gcfi.video_evidence import amount_ja, analogues, episode
+from gcfi.video_story import chapters
 
 
 class DiscoveryTest(unittest.TestCase):
@@ -33,13 +33,42 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(row['evaluation']['win_rate'], 0.)
         self.assertEqual(study['accepted'], 0)
 
-    def test_video_sides_use_signed_real_editions_without_inventing_routes(self):
-        sessions = [{'date':'2026-11-01','funds':{'X':[None,None,'missing']}},
-                    {'date':'2026-11-02','funds':{'X':[300,None,'ok'],'Y':[-400,None,'ok']}}]
-        frames = archive(sessions, {'X':{},'Y':{}})
-        self.assertEqual(len(frames),1)
-        chapter = type('Mode', (), {'mode':'replay'})()
-        self.assertEqual(signed_rows(frames[0], chapter, {}), [[['X',300]],[['Y',-400]]])
+    def test_video_subject_omits_unrelated_company_and_does_not_infer_receiving_fund(self):
+        day = '2026-11-02'
+        brief = {'as_of':day,'context':[],'source_edition':'https://etfiq.com/data/flows/daily/latest.json'}
+        etfs = {'sessions':[{'date':day,'funds':{'IHI':[-229758420,-5.78,'ok'],'XHE':[10,.2,'ok']}}],
+                'labels':{'IHI':{'name':'Medical-device ETF'}},'profiles':{}}
+        exposure = {'rows':[
+            {'name':'Unrelated','contributions':[{'ticker':'XLV','weight_pct':20.,'estimated':10000000}]},
+            {'name':'ABBOTT LABORATORIES','contributions':[{'ticker':'IHI','weight_pct':15.,'estimated':-450000}]},
+        ]}
+        story = episode(brief, etfs, exposure, 'IHI', {}, {})
+        self.assertEqual(story['counterparty'],'unverified')
+        self.assertEqual(story['peer']['fund'],'XHE')
+        self.assertEqual([(company['fund'],company['symbol']) for company in story['companies']],[('IHI','ABT')])
+        for detailed in (True,False):
+            scenes=chapters(story,detailed=detailed)
+            self.assertEqual(tuple(row.key for row in scenes),SCENES)
+            self.assertIn('相手先は確認できません',scenes[1].beats[0].caption)
+            self.assertNotIn('Unrelated',''.join(beat.caption for scene in scenes for beat in scene.beats))
+
+    def test_historical_scene_uses_only_same_sign_complete_cases_before_edition(self):
+        days = [(date(2024,1,1)+timedelta(days=i)).isoformat() for i in range(50)]
+        flow = {day:i%2 for i,day in enumerate(days)}
+        tri = {day:100+i for i,day in enumerate(days)}
+        flow[days[25]] = -20
+        flow[days[40]] = -100
+        cases = analogues('IHI',flow,tri,days[41],-1)
+        self.assertEqual([x['date'] for x in cases],[days[25]])
+        self.assertEqual(cases[0]['end'],days[30])
+        self.assertAlmostEqual(cases[0]['prices'][-1][1],4)
+
+    def test_yen_and_dollar_labels_use_japanese_units_without_splitting_amount(self):
+        label=amount_ja(229758420,rounded=True)
+        self.assertEqual(label,'2億3,000万米ドル')
+        self.assertEqual(amount_ja(36476447959,'円',rounded=True),'364億7,600万円')
+        lines=caption_lines(f'医療機器ETFから推定で約{label}が流出しました。')
+        self.assertTrue(any(label in line for line in lines))
 
     def test_same_day_peers_discard_stale_scope_and_multiday_rows(self):
         editions = [{'date':'2026-11-02', 'funds':{'SOXX':[12,None,'ok'],'SMH':[13,None,'ok'],

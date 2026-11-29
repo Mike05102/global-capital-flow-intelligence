@@ -93,8 +93,10 @@ jobs:
             --jq '.artifacts[] | select(.expired | not) | .size_in_bytes' | awk '{sum += $1} END {printf "%.0f", sum}')
           incoming=$(tar -C dist -cf - . | gzip -6c | wc -c)
           artifact_total=$((artifact_usage + incoming + 1048576))
-          echo "Artifacts: existing $artifact_usage, gzip estimate $incoming, budget 419430400 bytes"
-          if [ "$artifact_total" -gt 419430400 ]; then
+          # Keep a repository limit below the GitHub Free artifact allowance,
+          # separately from the requirement to run only on public standard runners.
+          echo "Artifacts: existing $artifact_usage, gzip estimate $incoming, budget 450000000 bytes"
+          if [ "$artifact_total" -gt 450000000 ]; then
             echo "::error::GCFI Pages publication deferred to stay within the artifact budget"
             exit 1
           fi

@@ -160,6 +160,18 @@ def verify(output):
                 or briefing['trade_status'] != 'NO TRADE' or len(briefing['patterns']) != 5
                 or briefing['files'] != FILES or any(row['status'] != '研究中' for row in briefing['patterns'])):
             raise ValueError('Published product references an unsupported ETF signal')
+        episode = briefing['episode']
+        actual = sessions[-1]['funds'][episode['fund']]
+        if (episode['date'] != days[-1] or episode['amount'] != actual[0] or actual[2] != 'ok'
+                or episode['classification'] != 'estimated' or episode['counterparty'] != 'unverified'
+                or any(x['fund'] != episode['fund'] for x in episode['companies'])):
+            raise ValueError('Published fund episode uses inconsistent claims')
+        recent_case = episode['historical']['most_recent']
+        if recent_case and (
+            recent_case['fund'] != episode['fund'] or recent_case['end'] > episode['date']
+            or recent_case['date'] >= episode['date'] or len(recent_case['prices']) != 6
+        ):
+            raise ValueError('Historical video example crosses the subject or time boundary')
         if not (reports / FILES['image']).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
             raise ValueError('Missing briefing graphic')
         for kind in ('daily', 'weekly'):

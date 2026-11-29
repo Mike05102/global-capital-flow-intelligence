@@ -10,7 +10,8 @@ from urllib.parse import urljoin
 from PIL import Image, ImageDraw, ImageFont
 
 from gcfi.data import download, utc_now
-from gcfi import discovery, flow_history
+from gcfi import discovery, flow_history, video_evidence
+from gcfi.open_etf import fund_profile, profile_url
 from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
 
@@ -343,6 +344,16 @@ def build_reports(output, today, market):
     directory = output / 'reports'
     directory.mkdir()
     if summary['status'] == 'ready':
+        subject = video_evidence.featured_fund(summary, etfs)
+        profile = etfs['profiles'].get(subject, {})
+        if not profile.get('daily_single_session'):
+            try:
+                payload, received = download(profile_url(subject), 86400, timeout=10, max_attempts=1)
+                profile = fund_profile(json.loads(payload), subject, received)
+            except (OSError, ValueError, KeyError) as error:
+                print(f'Video subject profile {subject}: {error}')
+        index = returns.get(subject) or indices(today, (subject,)).get(subject, {})
+        summary['episode'] = video_evidence.episode(summary, etfs, exposure, subject, profile, index)
         rates, coverage = flow_history.known_rates(etfs, returns, etfs['profiles'], today)
         study = discovery.evaluate(etfs['profiles'], returns, rates, discovery.peer_signs(etfs))
         study['flow_rate_coverage'] = coverage

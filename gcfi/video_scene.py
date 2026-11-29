@@ -1,14 +1,18 @@
-"""Animated projection of signed flow totals and ranked real observations."""
+"""One focus per spoken beat, with a labelled financial graphic for each scene."""
 from functools import lru_cache
 from math import cos, pi, sin
 from random import Random
 
 from PIL import Image, ImageDraw, ImageFont
 
-from gcfi.video_story import display_amount
+from gcfi.video_evidence import amount_ja, direction
+from gcfi.video_story import day_ja, rate_ja
 
-CYAN, CORAL = (61, 232, 217), (255, 115, 145)
-MUTED, WHITE = '#acbfd6', '#eff6fe'
+CYAN = (66, 235, 213)
+CORAL = (255, 126, 148)
+AMBER = (250, 205, 132)
+MUTED, WHITE = '#a9bdd7', '#f0f6ff'
+BORDER, PANEL = '#243954', '#0f1c30'
 
 
 @lru_cache(maxsize=64)
@@ -19,14 +23,18 @@ def font(size, bold=False):
 
 def fit(draw, at, value, width, size, fill=WHITE, bold=False):
     selected = font(size, bold)
-    if selected.getlength(value) > width:
-        size = max(11, int(size*width/selected.getlength(value)))
+    measured = selected.getlength(value)
+    if measured > width:
+        size = max(11, int(size*width/measured))
         selected = font(size, bold)
     if selected.getlength(value) > width:
-        original = value
-        value = next((original[:i] + '…' for i in range(len(original)-1, 0, -1)
-                      if selected.getlength(original[:i] + '…') <= width), '…')
+        value = next((value[:i]+'…' for i in range(len(value)-1, 0, -1)
+                      if selected.getlength(value[:i]+'…') <= width), '…')
     draw.text(at, value, font=selected, fill=fill)
+
+
+def dim(color, fraction):
+    return tuple(round(x*fraction) for x in color)
 
 
 def ease(x):
@@ -34,217 +42,305 @@ def ease(x):
     return x*x*(3.-2.*x)
 
 
-def mix(a, b, factor):
-    return tuple(x+(y-x)*factor for x, y in zip(a, b))
-
-
-@lru_cache(maxsize=12)
+@lru_cache(maxsize=8)
 def backdrop(width, height):
     plate = Image.new('RGB', (width, height))
     draw = ImageDraw.Draw(plate)
     for y in range(height):
-        amount = sin(y/height*pi)
-        draw.line((0,y,width,y), fill=(7+round(5*amount), 13+round(9*amount), 25+round(15*amount)))
+        glow = sin(y/height*pi)
+        draw.line((0,y,width,y), fill=(7+round(5*glow), 13+round(9*glow), 25+round(15*glow)))
     rng = Random(8071)
-    for _ in range(330):
-        x, y = rng.randrange(width), rng.randrange(height)
-        op = rng.randrange(16, 42)
-        draw.point((x,y), fill=(op//2, op, op+16))
+    for _ in range(230):
+        x,y = rng.randrange(width),rng.randrange(height)
+        light = rng.randrange(14,31)
+        draw.point((x,y), fill=(light//2,light,light+14))
     return plate
 
 
-def signed_rows(frame, chapter, brief):
-    if chapter.mode == 'equity':
-        rows = [(row['name'], row['amount_usd']) for row in brief['equities']]
-        return [sorted(((name, value) for name, value in rows if value*sign > 0),
-                       key=lambda row: -abs(row[1]))[:4] for sign in (1, -1)]
-    source = frame['groups']['fund' if chapter.mode == 'replay' else chapter.mode]
-    rows = [source['in'][:4], source['out'][:4]]
-    key = getattr(chapter, 'ticker', None)
-    if key and (top := brief.get('topic', {}).get('value')):
-        index = int(top < 0)
-        rows[index] = [(key, top), *(pair for pair in rows[index] if pair[0] != key)][:4]
-    return rows
+def bezier(t, start, ctrl1, ctrl2, end):
+    s = 1-t
+    return tuple(s**3*a+3*t*s*s*b+3*t*t*s*c+t**3*d for a,b,c,d in zip(start,ctrl1,ctrl2,end))
 
 
-def bezier(x, start, ctrl1, ctrl2, end):
-    y = 1-x
-    return tuple(y**3*p+3*x*y*y*q+3*x*x*y*r+x**3*s for p,q,r,s in zip(start, ctrl1, ctrl2, end))
-
-
-def network(draw, area, rows, scale, stamp, progress, zoom, focus, local):
-    left, top, width, height = area
-    half = width/2
-    pan = (zoom-.5)*.16
-    yaw = sin(stamp*.31)*.16 + pan
-    spacing = min(height*.17, width*.124)
-    distance = min(half*.77, height*.92)
-    depth = min(half*.33, height*.42)
-
-    def project(x, y, z):
-        turned = x*cos(yaw)-z*sin(yaw)
-        z = x*sin(yaw)+z*cos(yaw)
-        perspective = 1+z/max(width*.90, 1)
-        magnification = 1.02+.14*sin(progress*pi)**2 + (.12*(1-ease(local/3)) if focus else 0)
-        return (left+half+((turned-(zoom-.5)*width*.11)*magnification)/perspective,
-                top+height*.48+((y-z*.19)*magnification)/perspective)
-
-    for grid in range(-5, 6):
-        draw.line((project(grid*width/13, height*.4, -depth), project(grid*width/13, height*.4, depth)),
-                  fill='#182841', width=1)
-        draw.line((project(-width*.47,height*.40,grid*depth/5),project(width*.47,height*.40,grid*depth/5)),
-                  fill='#182841', width=1)
-    for col, side in enumerate(rows):
-        side_sign = -1 if col == 0 else 1
-        color = CYAN if col == 0 else CORAL
-        origin = project(side_sign*distance*.22, height*.06, depth*.33)
-        for ring in (15, 11, 7):
-            ox, oy = origin
-            draw.ellipse((ox-ring,oy-ring/2,ox+ring,oy+ring/2), outline=tuple(int(ch*.42) for ch in color))
-        for i, (ticker, value) in reversed(list(enumerate(side))):
-            v = min(1, abs(value)/scale)
-            location = ((i-(len(side)-1)/2)*spacing)
-            dest = project(side_sign*distance*(.85+.05*i), location, (i-1.5)*depth*.46)
-            control1 = project(side_sign*distance*.55, height*.03, -depth*.7)
-            control2 = project(side_sign*distance*.65, location, (i-1.5)*depth*.47)
-            path = (origin, control1, control2, dest)
-            pts = [bezier(j/24, *path) for j in range(25)]
-            line = max(1, round(11*v*min(1.,width/800)))
-            for extra, strength in ((13,.11),(7,.19),(0,.76)):
-                draw.line(pts, width=line+extra, fill=tuple(int(ch*strength) for ch in color))
-            for particle in range(12+round(v*24)):
-                f = (stamp*(.20+.42*v)+particle*.137+i*.17+col*.21) % 1.
-                x, y = bezier(f if col == 0 else 1-f, *path)
-                intensity = .62+.38*sin((f+.1)*pi)**2
-                radius = 1+v*.6+(particle%3==0)*.55
-                draw.ellipse((x-radius,y-radius,x+radius,y+radius), fill=tuple(int(ch*intensity) for ch in color))
-            x,y = dest
-            draw.ellipse((x-5,y-5,x+5,y+5), outline=color, width=1)
-            draw.ellipse((x-2,y-2,x+2,y+2), fill=color)
-            if ticker == focus:
-                for radius in (9, 14, 20):
-                    draw.ellipse((x-radius,y-radius*.56,x+radius,y+radius*.56),
-                                 outline=tuple(max(8, round(ch*(.65-radius*.018))) for ch in color))
-
-
-def allocations(draw, area, equities, stamp):
-    left, top, width, height = area
-    records = [(name, edge) for row in equities[:3] if (name := row['name'])
-               for edge in row.get('contributions', [])[:2] if edge['estimated']]
-    if not records:
-        draw.text((left+14,top+52),'ファンド別の寄与は欠測',font=font(16),fill=MUTED)
+def glow_path(draw, curve, color, at, *, weight=1., active=True, dashed=False):
+    intensity = 1. if active else .34
+    for i in range(24):
+        if dashed and i % 2:
+            continue
+        pts = [bezier(i/24, *curve), bezier((i+1)/24, *curve)]
+        for bump, alpha in ((7,.12),(3,.30),(0,.85)):
+            draw.line(pts, width=1+round(weight*3)+bump, fill=dim(color,alpha*intensity))
+    if not active:
         return
-    names = list(dict.fromkeys(name for name, _ in records))
-    funds = list(dict.fromkeys(edge['ticker'] for _, edge in records))
-    peak = max(abs(edge['estimated']) for _,edge in records)
-    a, b = left+width*.22, left+width*.69
-    draw.text((left+8,top+1),'ETF → 企業  推定寄与',font=font(14,True),fill=MUTED)
-    for name, edge in records:
-        y0 = top+height*(.22+.57*(funds.index(edge['ticker'])+.5)/len(funds))
-        y1 = top+height*(.22+.57*(names.index(name)+.5)/len(names))
-        value = abs(edge['estimated'])/peak
-        color = CYAN if edge['estimated'] > 0 else CORAL
-        curve = ((a,y0),(a+width*.19,y0-height*.09),(b-width*.14,y1+height*.08),(b,y1))
-        dark = tuple(round(ch*.27) for ch in color)
-        for point in range(0, 30, 2):
-            segment = [bezier((point+delta)/30,*curve) for delta in (0.,.82)]
-            draw.line(segment,fill=dark,width=4+round(6*value))
-            draw.line(segment,fill=color,width=max(1,round(3*value)))
-        for i in range(8+round(12*value)):
-            x,y = bezier((stamp*(.22+.36*value)+i*.11)%1,*curve)
-            draw.ellipse((x-1,y-1,x+1.5,y+1.5),fill=color)
-        fit(draw,(left+6,y0-9),edge['ticker'],width*.20,13,fill=WHITE,bold=True)
-        fit(draw,(b+8,y1-9),name,width*.28,13,fill=WHITE,bold=True)
+    for i in range(7+round(15*weight)):
+        p = (at*(.30+.25*weight)+i*.139)%1
+        x,y = bezier(p,*curve)
+        radius = 1.+weight*.6
+        draw.ellipse((x-radius,y-radius,x+radius,y+radius), fill=dim(color,.46+.54*sin(pi*p)))
 
 
-def layout(width, height, chapter, brief, historic, at, peak, caption):
-    im = backdrop(width,height).copy()
-    draw = ImageDraw.Draw(im)
-    is_vertical = height > width
-    pad = 30 if is_vertical else 36
-    draw.rectangle((pad, 31, pad+36, 33), fill=CYAN)
-    draw.text((pad+46, 23), 'GCFI   /   CAPITAL FLOW RESEARCH', font=font(13,True), fill=CYAN)
-    if not is_vertical:
-        draw.text((width-pad,23), 'JP   ·   MARKET DOCUMENTARY', font=font(13), fill=MUTED, anchor='ra')
-    fit(draw, (pad,52), chapter.title, width-2*pad, 26, bold=True)
-    fit(draw, (pad,76), chapter.headline, width-2*pad, 47 if is_vertical else 54, bold=True)
-    fit(draw, (pad,151 if not is_vertical else 147), chapter.fact, width-2*pad, 18, fill=MUTED)
+def floor(draw, x, y, w, h, at):
+    horizon = y+h*.43
+    vanishing = x+w*(.50+.023*sin(at*.9))
+    for i in range(-6,7):
+        draw.line((vanishing+i*9,horizon,x+w*.5+i*w*.085,y+h), fill='#192a43')
+    for level in (.53,.62,.73,.86,.98):
+        yy=y+level*h
+        use=(yy-horizon)/(y+h-horizon)
+        draw.line((x+w*.5-use*w*.5,yy,x+w*.5+use*w*.5,yy), fill='#182840')
 
-    active = historic[at]
-    rows = signed_rows(active, chapter, brief)
-    region = (pad, 190, width-2*pad, 295) if is_vertical else (pad, 180, width*.59-pad, 225)
-    if is_vertical:
-        lefts = (pad, width//2+8)
-        column_width = width//2-pad-12
-        box_top = 492
+
+def box(draw, area, active=False, color=CYAN):
+    draw.rounded_rectangle(area, radius=12, fill=PANEL, outline=dim(color,.59) if active else BORDER,
+                           width=2 if active else 1)
+
+
+def label_value(draw, area, label, value, *, color=CYAN, active=False, size=31):
+    x,y,w,h=area
+    box(draw,(x,y,x+w,y+h),active,color)
+    fit(draw,(x+14,y+10),label,w-28,15,fill=MUTED)
+    fit(draw,(x+14,y+32),value,w-28,size,fill=color if active else WHITE,bold=True)
+
+
+def hint(draw, x, y, w, content):
+    fit(draw,(x,y),content,w,15,fill=MUTED)
+
+
+def flow_graph(draw, area, data, focus, at, *, peer):
+    x,y,w,h=area
+    amount = data['amount']
+    color = CORAL if amount < 0 else CYAN
+    floor(draw,x,y,w,h*.93,at)
+    cw=round(w*.35)
+    flow_fund = ('流出元' if amount<0 else '流入先' if amount>0 else '対象')
+    unverified = '移動先' if amount<0 else '流出元' if amount>0 else '相手先'
+    split_y=y+min(36,round(h*.12))
+    xfund=x if amount<=0 else x+w-cw
+    xunknown=x+w-cw if amount<=0 else x
+    label_value(draw,(xfund,split_y,cw,82),flow_fund,data['fund'],
+                active=focus in {'fund','boundary'},color=color)
+    label_value(draw,(xunknown,split_y,cw,82),unverified,'未確認',active=focus=='boundary',color=AMBER,size=26)
+    yy=split_y+46
+    ahead=1 if amount<0 else -1
+    if amount:
+        f_x=xfund+cw+6 if ahead>0 else xfund-6
+        edge=x+w*.526 if ahead>0 else x+w*.474
+        start,stop=((f_x,yy),(edge,yy-6)) if amount<0 else ((edge,yy-6),(f_x,yy))
+        curve=(start,(start[0]+ahead*w*.04,yy+17),(stop[0]-ahead*w*.04,yy-20),stop)
+        glow_path(draw,curve,color,at,active=focus in {'fund','boundary'})
+        for i in range(0,55,5):
+            draw.line((edge+ahead*7, yy-29+i, edge+ahead*7, yy-27+i), fill='#8293aa')
+    if peer and data['peer']:
+        comparison=data['peer']
+        suffix=(direction(comparison['amount'])+' '+amount_ja(comparison['amount'],rounded=True)
+                if comparison['amount'] else '推定純設定ゼロ')
+        label_value(draw,(x,y+h-82,w,76),f'別枠で比較  {comparison["fund"]}  ·  {comparison["scope"]}',
+                    suffix,active=focus=='peer',size=24)
     else:
-        lefts = (int(width*.60), int(width*.60))
-        column_width = width-lefts[0]-pad
-        box_top = 173
-    for col, side in enumerate(rows):
-        color = CYAN if col == 0 else CORAL
-        x = lefts[col]
-        y = box_top + (0 if is_vertical else col*124)
-        panel_h = 145 if is_vertical else 116
-        draw.rounded_rectangle((x,y,x+column_width,y+panel_h), radius=7, fill='#0e1b30', outline='#263b55')
-        title = ('推定流入', '推定流出')[col]
-        if chapter.mode == 'equity':
-            title = ('推定配分 ＋', '推定配分 −')[col]
-        draw.text((x+10,y+5),title, font=font(15,True), fill=color)
-        n = 4 if is_vertical else 3
-        for i,(name,value) in enumerate(side[:n]):
-            line_y = y+32+ (24 if is_vertical else 23)*i
-            label = display_amount(value)
-            label_width = round(font(12).getlength(label))
-            fit(draw,(x+10,line_y),name,column_width-label_width-27,13,bold=True)
-            draw.text((x+column_width-9,line_y),label,font=font(12),fill=WHITE,anchor='ra')
-            line_width = max(1, round((column_width-20)*min(1,abs(value)/peak[chapter.mode])))
-            draw.line((x+10,line_y+18,x+10+line_width,line_y+18),fill=tuple(round(c*.72) for c in color),width=2)
-        if not side:
-            draw.text((x+10,y+39),'該当データなし',font=font(13),fill=MUTED)
-
-    y = 657 if is_vertical else 418
-    draw.text((pad,y),f'{active["date"]}   ·   収録 {at+1:02d} / {len(historic):02d}',font=font(13,True),fill=CYAN)
-    width_track = width-2*pad
-    draw.line((pad,y+26,pad+width_track,y+26), fill='#2c405b',width=2)
-    pos = pad+width_track*(at+1)/len(historic)
-    draw.line((pad,y+26,pos,y+26),fill=CYAN,width=2)
-    draw.ellipse((pos-3,y+23,pos+3,y+29),fill=CYAN)
-    if is_vertical and caption:
-        fit(draw,(pad,y+47),caption[0],width_track,17,fill=WHITE,bold=True)
-        if len(caption)>1:
-            fit(draw,(pad,y+72),caption[1],width_track,17,fill=WHITE,bold=True)
-    elif caption:
-        for i, line in enumerate(caption):
-            fit(draw,(pad,y+33+i*20),line,width_track,17,fill=WHITE,bold=True)
-    else:
-        fit(draw,(pad,y+(47 if is_vertical else 36)),chapter.interpretation,width_track,16,fill=WHITE,bold=True)
-    apply = '推定値／直接移動の確認なし'
-    credit = chapter.credit.removeprefix('https://')
-    footer = f'{apply}   ·   ETFIQ {brief["as_of"]}   ·   {credit}'
-    fit(draw,(pad,height-46),footer,width_track,12,fill=MUTED)
-    fit(draw,(pad,height-24),'音声 Kokoro-82M / hexgrad · Apache 2.0   ·   予備 Mei / MMDAgent · CC BY 3.0',
-        width_track,11,fill=MUTED)
-    return im, region, rows
+        hint(draw,x,y+h-40,w,'推定純設定額  ·  資金を受け取った主体は確認できない' if amount<0
+             else '推定純設定額  ·  資金を出した主体は確認できない')
 
 
-def renderer(width, height, brief, historic, peak):
+def baseline_graph(draw, area, data, focus, at):
+    x,y,w,h=area
+    baseline=data['baseline']
+    box(draw,(x,y,x+w,y+h))
+    if not baseline:
+        fit(draw,(x+18,y+34),'過去の日次フローは欠測',w-36,29,bold=True)
+        return
+    current=abs(data['amount'])
+    typical=baseline['typical_absolute']
+    peak=max(typical,current,1.)
+    for i,(key,name,value) in enumerate((('usual','普段  ·  直前20収録日の中央値',typical),
+                                          ('today','対象日  ·  流入・流出額の大きさ',current))):
+        xx,y0=x+18,y+13+i*(h*.36)
+        color=CORAL if i and data['amount']<0 else CYAN
+        active=focus==key
+        fit(draw,(xx,y0),name,w-36,15,fill=MUTED)
+        fit(draw,(xx,y0+25),amount_ja(value,rounded=True),w-36,27,
+            fill=color if active else WHITE,bold=True)
+        bar_y=y0+65
+        draw.rounded_rectangle((xx,bar_y,x+w-18,bar_y+7),radius=3,fill='#253954')
+        end=xx+max(2,(w-36)*value/peak)
+        draw.rounded_rectangle((xx,bar_y,end,bar_y+7),radius=3,fill=dim(color,.83 if active else .34))
+        if active and end>xx+6:
+            pos=xx+(end-xx)*(.15+.80*((at*.75)%1))
+            draw.ellipse((pos-3,bar_y-.5,pos+3,bar_y+7.5),fill=color)
+    note='同じ尺度で金額の大きさを比較'
+    if baseline['ratio'] is not None:
+        note=f'普段の約{baseline["ratio"]:.1f}倍  ·  金額の大きさを比較'
+    fit(draw,(x+18,y+h-37),note,w-36,18,fill=CYAN if focus=='today' else MUTED,bold=True)
+
+
+def company_graph(draw, area, data, chapter, focus, at):
+    x,y,w,h=area
+    holdings=data['companies'][:2 if any(beat.focus=='company:1' for beat in chapter.beats) else 1]
+    floor(draw,x,y,w,h,at)
+    if not holdings:
+        fit(draw,(x+12,y+35),'組入企業の明細が不足',w-24,30,bold=True)
+        return
+    source_x=x+12
+    source_y=y+h*.47
+    left_w=w*.25
+    right_x=x+w*.48
+    label_value(draw,(source_x,source_y-45,left_w,86),'推定配分元',data['fund'],active=False,size=27)
+    peak=max(abs(row['estimated']) for row in holdings)
+    for i,row in enumerate(holdings):
+        active=focus==f'company:{i}'
+        y0=y+h*.18+i*h*.36 if len(holdings)>1 else y+h*.32
+        color=CORAL if row['estimated']<0 else CYAN
+        start=(source_x+left_w+3,source_y)
+        end=(right_x-5,y0+43)
+        curve=(start,(start[0]+w*.09,source_y-20),(end[0]-w*.07,end[1]+14),end)
+        glow_path(draw,curve,color,at,weight=abs(row['estimated'])/peak,dashed=True,active=active)
+        rw=x+w-right_x
+        box(draw,(right_x,y0,right_x+rw,y0+100),active,color)
+        fit(draw,(right_x+10,y0+9),row['name'],rw-20,21,bold=True)
+        fit(draw,(right_x+10,y0+38),amount_ja(row['estimated'],rounded=True,signed=True),rw-20,25,
+            fill=color if active else WHITE,bold=True)
+        hint(draw,right_x+10,y0+72,rw-20,f'保有明細の比率  {row["weight"]:.1f}％')
+    hint(draw,x,y+h-27,w,'保有比率による推定配分  ·  個別企業の実際の売買額は未確認')
+
+
+def history_graph(draw, area, data, focus, at):
+    x,y,w,h=area
+    history=data['historical']
+    case=history['most_recent']
+    box(draw,(x,y,x+w,y+h),focus=='price',CYAN)
+    if not case:
+        fit(draw,(x+18,y+34),'比較できる過去事例なし',w-36,28,bold=True)
+        return
+    points=[value for _,value in case['prices']]
+    actual=points[-1]
+    chart_color=CYAN if actual>=0 else CORAL
+    fit(draw,(x+14,y+7),f'直近例 {case["date"]}  ·  当日の推定{direction(case["flow"])} {amount_ja(case["flow"],rounded=True)}',
+        w-28,15,fill=AMBER if focus=='example' else MUTED)
+    fit(draw,(x+14,y+31),f'5営業日後  {rate_ja(actual)}',w-28,29,fill=chart_color if focus=='price' else WHITE,bold=True)
+    left=(x+32)
+    right=x+w-29
+    top=y+91
+    bottom=y+h-57
+    margin=max(.08,(max(points)-min(points))*.16)
+    low,high=min(points)-margin,max(points)+margin
+
+    def plot(a,b):
+        return left+(right-left)*a/(len(points)-1),bottom-(bottom-top)*(b-low)/(high-low)
+
+    zero=plot(0,0)[1]
+    draw.line((left,zero,right,zero),fill='#344960',width=1)
+    for j in range(len(points)):
+        px,_=plot(j,0)
+        draw.line((px,top,px,bottom),fill='#23364e',width=1)
+    coords=[plot(j,k) for j,k in enumerate(points)]
+    draw.line(coords,fill=dim(chart_color,.25),width=7,joint='curve')
+    draw.line(coords,fill=chart_color if focus=='price' else dim(chart_color,.6),width=2,joint='curve')
+    for n,(a,b) in enumerate(coords):
+        rr=4 if n==len(coords)-1 else 2
+        draw.ellipse((a-rr,b-rr,a+rr,b+rr),fill=chart_color)
+    if focus=='price':
+        t=min(len(points)-1.0001,(at%3)*len(points)/2.8)
+        i=int(t)
+        if i<len(coords)-1:
+            px=coords[i][0]+(coords[i+1][0]-coords[i][0])*(t-i)
+            py=coords[i][1]+(coords[i+1][1]-coords[i][1])*(t-i)
+            draw.ellipse((px-5,py-5,px+5,py+5),outline=WHITE,width=2)
+    hint(draw,x+14,bottom+5,w-28,'当日を0％として比較  ·  分配金込みの総収益指数')
+    fit(draw,(x+14,y+h-28),f'類似 {history["count"]}件   上昇 {history["positive"]}・下落 {history["negative"]}',
+        w-28,15,fill=AMBER if focus=='sample' else MUTED)
+
+
+def watch_graph(draw, area, data, focus):
+    x,y,w,h=area
+    verb='流出' if data['amount']<0 else '流入' if data['amount']>0 else '資金移動'
+    label_value(draw,(x,y,w,min(round(h*.42),108)), 'フロー', f'{data["fund"]}の{verb}は続くか',
+                active=focus=='watch_flow',size=27)
+    label_value(draw,(x,y+h*.49,w,min(round(h*.42),108)), '価格','同じ方向に動くか',
+                active=focus=='watch_price',color=AMBER,size=27)
+
+
+def renderer(width, height, edition, story):
+    av=height>width
+    pad=31 if av else 36
+    active_width=width-2*pad
+    area_x,area_y=pad,287 if av else 158
+    area_h=343 if av else 243
+    area=(area_x,area_y,active_width,area_h)
+    steps={chapter.key:i for i, chapter in enumerate(story)}
+    color=CORAL if edition['amount']<0 else CYAN
+
     @lru_cache(maxsize=24)
-    def plate(chapter, at, caption):
-        return layout(width, height, chapter, brief, historic, at, peak, caption)
-
-    def render(chapter, stamp, progress, caption):
-        at = min(len(historic)-1, int(progress*len(historic))) if chapter.mode == 'replay' else len(historic)-1
-        base, region, rows = plate(chapter, at, caption)
-        image = base.copy()
-        draw = ImageDraw.Draw(image)
-        if chapter.mode == 'equity':
-            allocations(draw, region, brief['equities'], stamp)
+    def plate(chapter):
+        im=backdrop(width,height).copy()
+        draw=ImageDraw.Draw(im)
+        draw.rectangle((pad,30,pad+36,32),fill=CYAN)
+        fit(draw,(pad+47,20),'GCFI  /  CAPITAL FLOW RESEARCH',active_width-47,14,fill=CYAN,bold=True)
+        fit(draw,(pad,55),chapter.title,active_width,23,fill=MUTED,bold=True)
+        if chapter.key=='finding':
+            action=direction(edition['amount'])
+            key_line=f'{edition["name"]}で推定{action}' if edition['amount'] else f'{edition["name"]}の推定純設定'
+            fit(draw,(pad,91),key_line,active_width,44,bold=True)
+            amount=amount_ja(edition['amount'],rounded=True)
+            if av:
+                fit(draw,(pad,150),f'約{amount}',active_width,42,fill=color,bold=True)
+                x1,y1=pad,222
+            else:
+                sw=active_width*.47
+                fit(draw,(pad,149),f'約{amount}',sw,37,fill=color,bold=True)
+                x1,y1=pad,216
+            fx=edition['yen']
+            if fx:
+                rounded=int(abs(fx['value'])/1e8+.5)
+                hint(draw,x1,y1,active_width if av else sw,f'約{rounded:,}億円  ·  {day_ja(fx["date"])}の参考為替')
         else:
-            lean = (1 if brief['topic'].get('value',0) > 0 else -1) if chapter.ticker else 0
-            local = stamp if chapter.ticker else 4.
-            network(draw, region, rows, peak[chapter.mode], stamp, progress,
-                    .5+.25*lean*(1-ease(local/4))+.14*sin(stamp*.21), chapter.ticker, local)
-        return image
+            fit(draw,(pad,91),f'{edition["fund"]}  ·  {edition["name"]}',active_width,42,bold=True)
+
+        stepY=661 if av else 416
+        draw.line((pad,stepY,pad+active_width,stepY),fill='#2c405b',width=2)
+        for i in range(len(story)):
+            px=pad+active_width*i/(len(story)-1)
+            selected=i==steps[chapter.key]
+            r=4 if selected else 2
+            draw.ellipse((px-r,stepY-r,px+r,stepY+r),fill=CYAN if selected else '#527088')
+        foot_y=height-65 if av else 493
+        credit='ETFIQ推定'
+        if chapter.key=='companies':
+            credit='関連企業  N-PORT保有明細'
+        elif chapter.key=='history':
+            credit='価格推移  ETFIQの総収益指数'
+        fit(draw,(pad,foot_y),f'{edition["date"]}  ·  {credit}  ·  etfiq.com/funds/{edition["fund"].lower()}',
+            active_width,13,fill=MUTED)
+        fit(draw,(pad,foot_y+23),'音声 Kokoro-82M / hexgrad · Apache 2.0  ·  予備 Mei / MMDAgent · CC BY 3.0',
+            active_width,10,fill=MUTED)
+        return im
+
+    def render(chapter, stamp, focus, caption):
+        im=plate(chapter).copy()
+        draw=ImageDraw.Draw(im)
+        if chapter.key=='finding':
+            pos=(area_x,area_y,active_width,area_h) if av else (width*.52,163,width*.44,211)
+            flow_graph(draw,pos,edition,focus,stamp,peer=False)
+            if not av:
+                label_value(draw,(pad,259,width*.43,95),'流出入の規模  ·  ファンド資産に対する割合',rate_ja(edition['rate']),
+                            color=color,active=True,size=36)
+        elif chapter.key=='flow':
+            flow_graph(draw,area,edition,focus,stamp,peer=any(beat.focus=='peer' for beat in chapter.beats))
+        elif chapter.key=='baseline':
+            baseline_graph(draw,area,edition,focus,stamp)
+        elif chapter.key=='companies':
+            company_graph(draw,area,edition,chapter,focus,stamp)
+        elif chapter.key=='history':
+            history_graph(draw,area,edition,focus,stamp)
+        else:
+            watch_graph(draw,area,edition,focus)
+            hint(draw,pad,(641 if av else 388),active_width,'次の観測で確認する項目  ·  売買条件は研究中')
+
+        if caption:
+            y=691 if av else 432
+            h=65 if av else 56
+            draw.rounded_rectangle((pad,y,pad+active_width,y+h),radius=7,fill='#0a1425',outline='#2b4260')
+            for index,line in enumerate(caption):
+                fit(draw,(pad+11,y+3+(27 if av else 24)*index),line,active_width-22,19 if av else 19,
+                    bold=True)
+        return im
 
     return render

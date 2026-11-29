@@ -20,8 +20,8 @@ from PIL import Image
 
 from gcfi.reports import MARKET_LINK
 from gcfi.narration import VOICE, VOICE_LICENSE, Synthesizer, model_root, prepare
-from gcfi.video_scene import ease, renderer, signed_rows
-from gcfi.video_story import archive, chapters
+from gcfi.video_scene import ease, renderer
+from gcfi.video_story import chapters
 
 MANIFEST = 'media/index.json'
 MEDIA_BUDGET = 13 * 1024 * 1024
@@ -31,16 +31,17 @@ PROFILES = {
     'documentary': (1920, 1080, 960, 540, 180, 280),
 }
 FPS = 30
-Cue = namedtuple('Cue', 'start end text')
+Cue = namedtuple('Cue', 'start end text chapter focus')
+SCENES = ('finding', 'flow', 'baseline', 'companies', 'history', 'watch')
+STORY_PROTOCOL = 'single-fund-v1'
 
 
-def key_for(brief, frames, stories):
-    payload = {'date': brief['as_of'], 'source_edition': brief['source_edition'], 'equities': brief['equities'],
-               'frames': frames, 'profiles': PROFILES, 'fps': FPS,
+def key_for(episode, stories):
+    payload = {'episode': episode, 'protocol': STORY_PROTOCOL, 'profiles': PROFILES, 'fps': FPS,
                'stories': {key: [asdict(part) for part in story] for key, story in stories.items()}}
     generator = Path(__file__).parent
-    code = b''.join((generator/name).read_bytes() for name in ('video.py', 'video_scene.py', 'video_story.py',
-                                                              'narration.py'))
+    code = b''.join((generator/name).read_bytes() for name in ('video.py', 'video_scene.py', 'video_evidence.py',
+                                                              'video_story.py', 'narration.py'))
     return sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()+code).hexdigest()
 
 
@@ -59,12 +60,13 @@ def write_wav(target, story, runtime, voice):
     for number, chapter in enumerate(story):
         start = number*interval
         phrases = []
-        for text in chapter.narration:
-            phrases.append((text, voice.speak(text)))
+        for beat in chapter.beats:
+            spoken_text = beat.narration or re.sub(r'(?<=\d),(?=\d)', '', beat.caption)
+            phrases.append((beat, voice.speak(spoken_text)))
         spoken = sum(len(snd) for _, snd in phrases)/hz
         available = interval-.80-.28*(len(phrases)-1)
         cursor = start+.20
-        for text, sound in phrases:
+        for beat, sound in phrases:
             if spoken > available:
                 sound = accelerate(sound, spoken/available)
             if not np.isfinite(sound).all() or len(sound) < hz*.18 or np.sqrt(np.mean(sound**2)) < .014:
@@ -75,7 +77,7 @@ def write_wav(target, story, runtime, voice):
                 raise ValueError('Narration and chapter timestamps disagree')
             audio[begin:end] += sound
             finish = end/hz
-            cues.append(Cue(cursor, finish, text))
+            cues.append(Cue(cursor, finish, beat.caption, chapter.key, beat.focus))
             cursor = finish+.28
         t = np.arange(hz//3, dtype=np.float32)/hz
         effect = .017*np.exp(-13*t)*(np.sin(2*pi*220*t)+.32*np.sin(2*pi*440*t))
@@ -122,23 +124,22 @@ def caption_lines(text):
     if len(text) < 26:
         return (text,)
     pivot = len(text)//2
-    options = [i+1 for i,ch in enumerate(text) if ch in '、。' and abs(i-pivot) <= 12]
-    pivot = min(options, key=lambda i: abs(i-pivot)) if options else pivot
+    tokens = [m.span() for m in re.finditer(r'\d[\d,.]*(?:億[\d,]*)?(?:万)?(?:米ドル|円|％|件|収録日|営業日|倍)?', text)]
+    allowed = [i for i in range(1,len(text)) if all(not a<i<b for a,b in tokens)]
+    options = [i for i in allowed if text[i-1] in '、。' and abs(i-pivot) <= 11]
+    pivot = min(options or allowed, key=lambda i: abs(i-pivot), default=pivot)
     return text[:pivot], text[pivot:]
 
 
-def render_file(key, args, story, brief, frames, media, voice):
+def render_file(key, args, story, episode, media, voice):
     width, height, draw_width, draw_height, runtime, maxrate = args
-    peak = {mode: max(1, max((abs(value) for frame in frames
-                             for side in signed_rows(frame, part, brief) for _, value in side), default=1))
-            for mode, part in {part.mode: part for part in story}.items()}
-    render = renderer(draw_width, draw_height, brief, frames, peak)
+    render = renderer(draw_width, draw_height, episode, story)
     target = media / f'{key}.mp4'
     with TemporaryDirectory() as temp:
         audio = Path(temp) / 'narration.wav'
         cues = write_wav(audio, story, runtime, voice)
         (media / f'{key}.vtt').write_text(vtt(cues))
-        (media / f'{key}.txt').write_text('\n\n'.join(f"{part.title}\n"+'\n'.join(part.narration)
+        (media / f'{key}.txt').write_text('\n\n'.join(f"{part.title}\n"+'\n'.join(beat.caption for beat in part.beats)
                                                        for part in story) + '\n')
         length = runtime/len(story)
         command = ['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_threads','2',
@@ -154,16 +155,20 @@ def render_file(key, args, story, brief, frames, media, voice):
                 part = min(len(story)-1, int(at/length))
                 while cue_at < len(cues) and at >= cues[cue_at].end:
                     cue_at += 1
-                caption = (caption_lines(cues[cue_at].text) if cue_at < len(cues) and at >= cues[cue_at].start else ())
+                speaking = cues[cue_at] if cue_at < len(cues) and cues[cue_at].start <= at else None
+                prior = cues[cue_at-1] if cue_at else None
+                section = story[part]
+                focus = speaking.focus if speaking else prior.focus if prior and prior.chapter==section.key else section.beats[0].focus
+                caption = caption_lines(speaking.text) if speaking else ()
                 elapsed = at-part*length
-                image = render(story[part], at, elapsed/length, caption)
+                image = render(section, at, focus, caption)
                 if part and elapsed < .30:
-                    previous = render(story[part-1], at, 1., ())
+                    previous = render(story[part-1], at, story[part-1].beats[-1].focus, ())
                     image = Image.blend(previous, image, ease(elapsed/.30))
                 if key == 'x-video' and index == FPS:
                     image.save(media/'poster.jpg', quality=89, optimize=True)
                 stream.write(image.tobytes())
-    return probe(target, args)
+    return probe(target, args), [cue._asdict() for cue in cues]
 
 
 def probe(path, args):
@@ -217,6 +222,7 @@ def reuse(media, fingerprint):
                 name = f'{key}.{ext}'
                 (media/name).write_bytes(media_get(name, 30_000))
         (media/'poster.jpg').write_bytes(media_get('poster.jpg', 500_000))
+        (media/'story.json').write_bytes(media_get('story.json', 50_000))
         (media/'index.json').write_text(json.dumps(old, ensure_ascii=False))
         verify(media)
         return True
@@ -229,17 +235,25 @@ def verify(media):
     manifest = json.loads((media/'index.json').read_text())
     if manifest['status'] == 'missing':
         return
-    if set(manifest['files']) != set(PROFILES) or manifest['voice_license'] != VOICE_LICENSE:
+    if (set(manifest['files']) != set(PROFILES) or manifest['voice_license'] != VOICE_LICENSE
+            or manifest.get('story_protocol') != STORY_PROTOCOL):
         raise ValueError('Incomplete video product or narration attribution')
     if sum(path.stat().st_size for path in media.iterdir()) > MEDIA_BUDGET:
         raise ValueError('Public video budget exceeded')
+    storyboard = json.loads((media/'story.json').read_text())
+    if storyboard.get('fund') != manifest['subject'] or set(storyboard['tracks']) != set(PROFILES):
+        raise ValueError('Missing single-subject video storyboard')
     for key, profile in PROFILES.items():
         declared = manifest['files'][key]
-        if declared != probe(media/f'{key}.mp4', profile) or not (media/f'{key}.vtt').read_text().startswith('WEBVTT\n'):
+        captions = (media/f'{key}.vtt').read_text()
+        cues = [Cue(**item) for item in storyboard['tracks'][key]]
+        if (declared != probe(media/f'{key}.mp4', profile) or captions != vtt(cues)
+                or tuple(dict.fromkeys(cue.chapter for cue in cues)) != SCENES
+                or cues[0].focus != 'fund' or cues[0].start > .5):
             raise ValueError('Published media assets do not match the manifest')
         if not (media/f'{key}.txt').read_text().strip():
             raise ValueError('Missing narration transcript')
-        verify_audio(media/f'{key}.mp4', (media/f'{key}.vtt').read_text())
+        verify_audio(media/f'{key}.mp4', captions)
     if not (media/'poster.jpg').read_bytes().startswith(b'\xff\xd8'):
         raise ValueError('Missing video poster')
 
@@ -265,23 +279,25 @@ def verify_audio(path, captions):
 
 def build(output, *, try_reuse=True):
     brief = json.loads((output/'reports/index.json').read_text())
-    etfs = json.loads((output/'etf-open.json').read_text())
     media = output/'media'
     with TemporaryDirectory(dir=output) as directory:
         temporary = Path(directory)
         if brief['status'] != 'ready':
             (temporary/'index.json').write_text('{"status":"missing"}')
         else:
-            frames = archive(etfs['sessions'], etfs['labels'])
-            research = json.loads((output/'reports/research.json').read_text())
-            stories = {key: chapters(brief, frames, research, detailed=key == 'documentary') for key in PROFILES}
-            fingerprint = key_for(brief, frames, stories)
+            episode = brief['episode']
+            stories = {key: chapters(episode, detailed=key == 'documentary') for key in PROFILES}
+            fingerprint = key_for(episode, stories)
             if not (try_reuse and reuse(temporary, fingerprint)):
                 voice = Synthesizer(prepare(model_root()))
-                files = {key: render_file(key, size, stories[key], brief, frames, temporary, voice)
-                         for key, size in PROFILES.items()}
+                results = {key: render_file(key, size, stories[key], episode, temporary, voice)
+                           for key, size in PROFILES.items()}
+                files = {key:result[0] for key,result in results.items()}
+                (temporary/'story.json').write_text(json.dumps({'fund':episode['fund'], 'as_of':episode['date'],
+                    'tracks':{key:result[1] for key,result in results.items()}}, ensure_ascii=False))
                 manifest = {'status':'ready','as_of':brief['as_of'],'fingerprint':fingerprint,'files':files,
                             'source':brief['source'],'source_edition':brief['source_edition'],
+                            'story_protocol':STORY_PROTOCOL, 'subject':episode['fund'],
                             'voice':VOICE, 'fallback_sentences':len(voice.fallback),
                             'voice_license':VOICE_LICENSE}
                 (temporary/'index.json').write_text(json.dumps(manifest, ensure_ascii=False))

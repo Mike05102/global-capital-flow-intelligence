@@ -55,6 +55,11 @@ async function assets() {
     }),
     get('./media/index.json').then((data) => {
       if (data.status !== 'ready' || data.as_of !== report.as_of) throw new Error('edition mismatch');
+      if (report.episode && report.episode.fund === data.subject) {
+        const {fund, name, amount} = report.episode;
+        const direction = amount < 0 ? '推定流出' : amount > 0 ? '推定流入' : '推定純設定ゼロ';
+        $('film-finding').textContent = `${fund}  ·  ${name}の${direction}`;
+      }
       const select = $('film-format');
       const player = $('film-player');
       const choose = () => {

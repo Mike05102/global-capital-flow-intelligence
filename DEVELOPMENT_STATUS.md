@@ -137,3 +137,8 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - G08-01・G10-01。本番の量子化音声に数値異常があり、一部の文が無音になった。Kokoroの高精度モデルで再生成し、非有限値・異常出力には予備音声を使う。エンコード前後で字幕区間すべての音声レベルと時刻を検査し、無音・クリップのある素材の公開と再利用を拒否する。[初回版の障害ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46241274750)
 - 2026-11-29に公開版 `3562f1e` を照合。Python 50件、JavaScript 3件、iPhone 13相当のWebKit縦横に合格。3本は1080p・30 fpsで計12,107,811バイト。公開先から取得し、HTTP 206、チェックサム、字幕全28区間の音声、クリップの有無、モバイル相当の縦横での再生と保存リンクを確認。全区間をKokoro-82Mで生成し、予備音声の使用は0文。旧Open JTalkと同じ4文を合成し、オフライン音声認識でSPY、QQQ、N-PORTの識別が改善。ほかの金融用語に誤認識が残り、聴感とiPhone実機は未評価。[本番動画](https://mike05102.github.io/global-capital-flow-intelligence/#media) · [公開ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46242386021)
 - 公開分析は120候補中37候補を独立期間で評価、採用0件。SOXXの流入率385日、月次フロー84か月（2019年7月〜2026年6月）、異なる提出日28件。月次の初期検証は非重複5件で平均+4.58％、同じ評価区間の価格条件のみの平均+6.71％。日次の上昇＋流入条件は11月25日分を前向き照合済みで、日次の適格標本数は未達。今回の映像・日次記事はIHIの11月25日推定流出2.30億米ドルと直前20収録日比−5.15σを主題にした。[研究データ](https://mike05102.github.io/global-capital-flow-intelligence/reports/research.json)
+
+### 一つの発見を説明する動画の刷新
+
+- G08-01〜G08-04・G10-01。1本で一つのETFを扱う。結論、資金の出入り、普段との比較、関連企業、過去の値動き、次の確認点の6章に統一。音声と字幕から強調先を決定し、関係が確認できない資金の相手先までは粒子を接続しない。企業別は対象ETFの保有比率による推定配分。事例は同じETFの同方向の資金変動から選び、値動きは対象日までの収録分を利用する。金額は億・万で表示し、円は観測日を明示する。`gcfi/video_evidence.py`、`gcfi/video_story.py`、`gcfi/video_scene.py`、`gcfi/video.py`。
+- G11-01。対象公開リポジトリの標準ランナー条件、素材13 MiB上限、キャッシュ上限、旧成果物の期限を維持した。並行する更新履歴のため、対象リポジトリの一時成果物の運用上限を450,000,000バイトに設定し、GitHub Freeの500 MB枠内で照合する。予測に要する予約容量も公開前に加算する。[GitHub Actionsの利用枠](https://docs.github.com/en/actions/reference/limits) · [課金条件](https://docs.github.com/en/billing/concepts/product-billing/github-actions)

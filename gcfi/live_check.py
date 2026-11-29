@@ -30,11 +30,15 @@ def verify_live(base, revision):
                     or any(b'ETFIQ' not in fetch(file) for file in ('reports/note.md', 'reports/weekly.md'))):
                 raise ValueError('Published briefing or attribution disagrees')
             media = json.loads(fetch('media/index.json'))
+            storyboard = json.loads(fetch('media/story.json'))
             research = json.loads(fetch('reports/research.json'))
             if (media['status'] != 'ready' or media['as_of'] != briefing['as_of'] or research['accepted'] != 0
                     or 'Kokoro-82M' not in media.get('voice','') or len(research['candidates']) != 120
                     or b'NO TRADE' not in fetch('reports/research.md')):
                 raise ValueError('Published media or research disagrees with the briefing')
+            if (media['story_protocol'] != 'single-fund-v1' or media['subject'] != briefing['episode']['fund']
+                    or storyboard['fund'] != media['subject'] or storyboard['as_of'] != media['as_of']):
+                raise ValueError('Published video has an inconsistent editorial subject')
             for name in ('x-video', 'vertical', 'documentary'):
                 record = media['files'][name]
                 expected = (1080, 1920) if name == 'vertical' else (1920, 1080)
