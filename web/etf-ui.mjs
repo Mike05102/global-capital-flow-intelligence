@@ -21,8 +21,9 @@ const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 const table = (name, headings, rows) => `<table aria-label="${safe(name)}"><thead><tr>${headings.map((heading) =>
   `<th scope="col">${safe(heading)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) =>
   `<tr>${row.map((cell, index) => index === 0 ? `<th scope="row">${cell}</th>` : `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const description = (code) => `${code}（${funds[code]?.[1].replaceAll(' / ', '・') ?? '投資対象未確認'} ETF）`;
 const issuer = (code) => `https://nextfunds.jp/lineup/${code}/`;
-const source = (code) => `<a href="${issuer(code)}" target="_blank" rel="noopener noreferrer">${code} 公式情報</a>`;
+const source = (code) => `<a href="${issuer(code)}" target="_blank" rel="noopener noreferrer">${safe(description(code))} 公式情報</a>`;
 const loaded = new Map();
 const checks = new Map();
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -79,7 +80,7 @@ function renderDate() {
   const heat = (value) => value == null ? '—' : `<span class="etf-heat ${color(value)}" style="--shade:${Math.min(1, Math.abs(value) / .02)}">${percent(value)}</span>`;
   $('etf-ranking').innerHTML = table('ETF の推定流入率ランキング', ['コード', '対象', '推定純設定額',
     '流入率', '流入率の前日差', '分配込み NAV 前日比', '方向の乖離', '判定'], displayed.map(({ fund, row }) => [
-    `<button class="table-link" data-fund="${fund.code}">${fund.code}</button>`,
+    `<button class="table-link" data-fund="${fund.code}">${safe(description(fund.code))}</button>`,
     safe(funds[fund.code].join(' · ')), amount(row?.flow), heat(row?.rate), heat(row?.acceleration),
     heat(row?.navReturn),
     row?.rate == null || row.navReturn == null ? '—' : row.rate * row.navReturn < 0 ? '逆方向' : row.rate * row.navReturn > 0 ? '同方向' : '横ばいを含む',
@@ -133,7 +134,7 @@ function chart(time) {
     ctx.arc(u ** 3 * x0 + 3 * u * t * middle + t ** 3 * x1,
       (u ** 3 + 3 * u * u * t) * y0 + (3 * u * t * t + t ** 3) * y1, 2.4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillText(fund.code, x1 + 10, y1 + 4);
+    ctx.fillText(description(fund.code), x1 + 10, y1 + 4);
   }
   if (visible.length && !motion.matches && !document.hidden && rect.bottom > 0 && rect.top < innerHeight) {
     frame = requestAnimationFrame(chart);
@@ -186,7 +187,7 @@ $('etf-files').addEventListener('change', async (event) => {
   $('etf-time').max = days.length - 1;
   $('etf-time').value = days.length - 1;
   $('etf-fund').innerHTML = [...loaded.values()].map((fund) =>
-    `<option value="${fund.code}">${fund.code} · ${safe(funds[fund.code][1])}</option>`).join('');
+    `<option value="${fund.code}">${safe(description(fund.code))}</option>`).join('');
   $('etf-workspace').hidden = false;
   renderDate();
   renderReport();

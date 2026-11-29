@@ -61,6 +61,17 @@ def verify(output):
     days = [session['date'] for session in sessions]
     if etfs['credit']['name'] != 'ETFIQ' or days != sorted(set(days)) or len(days) > 64:
         raise ValueError('Invalid ETF attribution or snapshot chronology')
+    labels = etfs['labels']
+    if any(item.get('instrument_id') != f'US:ETF:{ticker}' or not item.get('ja') or not item.get('name')
+           or item.get('market') != '米国上場' for ticker,item in labels.items()):
+        raise ValueError('Fund naming or identity is missing')
+    charts = json.loads((output / 'etf-chart.json').read_text())['series']
+    for ticker, chart in charts.items():
+        if (ticker not in labels or chart['source'] != f'https://etfiq.com/funds/{ticker.lower()}'
+                or set(chart) != {'points','source'}
+                or any(not days[0] <= day <= days[-1] or not math.isfinite(value) or value <= 0
+                       for day,value in chart['points'].items())):
+            raise ValueError('Invalid public total-return chart')
     for session in sessions:
         if len(session['funds']) < 300 or not session['first_seen']:
             raise ValueError('Invalid ETF daily coverage or acquisition time')
@@ -164,6 +175,7 @@ def verify(output):
         actual = sessions[-1]['funds'][episode['fund']]
         if (episode['date'] != days[-1] or episode['amount'] != actual[0] or actual[2] != 'ok'
                 or episode['classification'] != 'estimated' or episode['counterparty'] != 'unverified'
+                or episode.get('display') != f"{episode['fund']}（{labels[episode['fund']]['ja']}）"
                 or any(x['fund'] != episode['fund'] for x in episode['companies'])):
             raise ValueError('Published fund episode uses inconsistent claims')
         recent_case = episode['historical']['most_recent']

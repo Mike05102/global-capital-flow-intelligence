@@ -12,17 +12,77 @@
   <script type="module" src="./taiwan.mjs"></script>
   <script type="module" src="./briefing.mjs"></script>
   <script type="module" src="./open-etf.mjs"></script>
+  <script type="module" src="./navigation.mjs"></script>
 </head>
 <body>
   <header class="masthead">
-    <a href="#overview" class="brand"><span class="mark" aria-hidden="true">↗</span> GCFI <span class="brand-name">GLOBAL CAPITAL FLOW INTELLIGENCE</span></a>
+    <a href="#world-etf" class="brand"><span class="mark" aria-hidden="true">↗</span> GCFI <span class="brand-name">GLOBAL CAPITAL FLOW INTELLIGENCE</span></a>
     <nav aria-label="メインナビゲーション">
-      <a href="#briefing">フロー通信</a><a href="#media">動画</a><a href="#world-etf">世界 ETF</a><a href="#etf">ETF 検証</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
+      <a href="#world-etf">フローマップ</a><a href="#flow-ranking">ランキング</a><a href="#flow-trends">時系列</a><a href="#flow-heatmap">ヒートマップ</a><a href="#detail-analysis">詳細分析</a>
     </nav>
   </header>
   <main>
+    <section id="world-etf" class="flow-home">
+      <div class="section-head"><div><p class="eyebrow">ETF CAPITAL FLOWS</p><h1>世界の資金フロー</h1></div><span class="badge cyan">米国上場ETF</span></div>
+      <p class="muted" id="open-state" role="status">ETF フローを読み込み中…</p>
+      <div id="open-market" hidden>
+        <article class="panel home-map">
+          <div class="section-head panel-head"><h2>動的資金フローマップ</h2><span class="badge amber">日次推定</span></div>
+          <div class="time-control"><label>表示 <select id="open-mode"><option value="fund">ファンドマップ</option><option value="sankey">流入・流出サンキー</option><option value="sector">業種</option><option value="region">国・地域</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" for="open-time" aria-live="polite"></output></div>
+          <div id="fund-map">
+            <canvas id="fund-map-canvas" aria-hidden="true"></canvas>
+            <div id="fund-map-nodes" aria-label="ファンドマップの銘柄"></div>
+            <span id="map-pool">仮想資金プール</span>
+            <span id="map-left">最新・流出上位</span><span id="map-right">最新・流入上位</span>
+          </div>
+          <canvas id="open-network" aria-hidden="true" hidden></canvas>
+          <div id="map-alternative-key" class="flow-key" hidden aria-label="マップ内の表示項目"></div>
+          <p class="note" id="map-caption">破線は仮想資金プールと各ファンドの間の模式図です。直接の移動先は未確認です。円の面積は起点純資産（AUM）の概算に比例し、色付きの輪はフロー分の増減を示します。小さな点はAUM欠測です。</p>
+        </article>
+        <article class="panel" id="flow-summary">
+          <div class="section-head"><h2>資金フローのサマリー</h2></div>
+          <div class="summary" id="open-summary"></div>
+          <div id="flow-group-summary"></div>
+          <p class="note">各分類に含まれるファンドの推定流入・流出を別々に集計しています。ファンドの投資先地域で分類し、複数地域の運用を単一国へ割り振っていません。</p>
+        </article>
+        <article class="panel home-ranking" id="flow-ranking">
+          <div class="section-head"><h2>ファンドの資金フローランキング</h2></div>
+          <div class="filters">
+            <label>銘柄・運用会社<input id="open-search" type="search" placeholder="例　SOXX"></label>
+            <label>分類<select id="open-group"></select></label>
+            <label>順位<select id="open-order"><option value="absolute">金額の絶対値</option><option value="in">純流入</option><option value="out">純流出</option><option value="rate">流入率</option></select></label>
+          </div>
+          <p class="note" id="open-filter-note"></p>
+          <div class="table-scroll" id="open-results"></div>
+          <div class="pagination"><button id="open-prev">前へ</button><span id="open-page"></span><button id="open-next">次へ</button></div>
+        </article>
+        <article class="panel" id="flow-trends">
+          <div class="section-head"><h2>資金と価格の時系列</h2><label>ファンド <select id="flow-chart-fund"></select></label></div>
+          <p class="note" id="flow-chart-note">ランキングとマップからも銘柄を選べます。</p>
+          <div id="flow-charts" class="flow-charts"></div>
+          <details class="spaced"><summary>グラフの値を表で見る</summary><div class="table-scroll" id="flow-history-table"></div></details>
+        </article>
+        <article class="panel" id="flow-heatmap">
+          <div class="section-head"><h2>資金集中ヒートマップ</h2><label>分類 <select id="flow-heat-group"><option value="country_ja">国</option><option value="region_ja">地域</option><option value="sector_ja">産業</option><option value="segment_ja">サブセクター</option><option value="asset_ja">資産</option></select></label></div>
+          <p class="note">選択した対象日の推定純流入。緑は流入超、赤は流出超です。</p>
+          <div class="brief-heat" id="flow-heat-grid"></div>
+        </article>
+      </div>
+      <p class="note">データ提供 <a href="https://etfiq.com/flows/">ETFIQ</a> · <a href="https://etfiq.com/data/flows/daily/latest.json">日次原表</a> · <a href="https://etfiq.com/license/">利用条件</a> · <a href="https://etfiq.com/methodology/flows">算出方法</a></p>
+    </section>
+    <details id="detail-analysis" class="analysis-drawer">
+      <summary><span>詳細分析</span><small>構造分析、ファンド・個別株、マクロ統計、検証結果</small></summary>
+      <nav class="analysis-nav" aria-label="詳細分析のナビゲーション"><a href="#structure-analysis">構造分析</a><a href="#open-lookthrough">個別株への配分</a><a href="#overview">国際証券投資</a><a href="#mmf">MMF（短期金融資産ファンド）</a><a href="#monitor">市場監視</a><a href="#quant">相関・クオンツ</a><a href="#briefing">レポート・動画</a><a href="#sources">出典</a></nav>
+      <section id="fund-analysis">
+        <h2>個別ファンド・株式への推定配分</h2>
+        <article class="panel" id="open-offsets"></article>
+        <article class="panel" id="open-lookthrough"></article>
+        <article class="panel" id="open-backtest"></article>
+        <article class="panel" id="open-sec"></article>
+        <article class="panel" id="open-detail" hidden></article>
+      </section>
     <section id="briefing">
-      <div class="section-head"><div><p class="eyebrow">GCFI FLOW BRIEF</p><h1>世界の資金フロー通信</h1></div><span class="badge amber">市場調査</span></div>
+      <div class="section-head"><div><p class="eyebrow">GCFI FLOW BRIEF</p><h2>世界の資金フロー通信</h2></div><span class="badge amber">市場調査</span></div>
       <p class="muted" id="brief-date" role="status">最新号を読み込み中…</p>
       <div id="brief-body" hidden>
         <div class="brief-grid">
@@ -80,36 +140,6 @@
           <p class="note" id="brief-discovery"></p>
         </article>
       </div>
-    </section>
-    <section id="world-etf">
-      <div class="section-head"><div><p class="eyebrow">ETF CAPITAL FLOWS</p><h2>世界の ETF 資金フロー</h2></div><span class="badge amber">NO TRADE</span></div>
-      <p class="muted" id="open-state" role="status">ETF フローを読み込み中…</p>
-      <div id="open-market" hidden>
-        <div class="summary" id="open-summary"></div>
-        <article class="panel">
-          <div class="section-head panel-head"><h2>個別ファンドの推定純設定</h2><span class="badge amber">口数と NAV から推定</span></div>
-          <div class="time-control"><label>ネットワーク <select id="open-mode"><option value="fund">ファンド</option><option value="sankey">流入・流出サンキー</option><option value="sector">業種</option><option value="region">国・地域</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" aria-live="polite"></output></div>
-          <canvas id="open-network" aria-hidden="true"></canvas>
-          <p class="note">各表示単位の純流入・純流出の上位を描画します。線幅の尺度は表示単位ごとに固定しています。「未分類」は分類データが確認できていないETFです。ファンド間や分類間の直接経路は未確認です。</p>
-        </article>
-        <article class="panel">
-          <div class="filters">
-            <label>銘柄・運用会社<input id="open-search" type="search" placeholder="例　SOXX"></label>
-            <label>分類<select id="open-group"></select></label>
-            <label>順位<select id="open-order"><option value="absolute">金額の絶対値</option><option value="in">純流入</option><option value="out">純流出</option><option value="rate">流入率</option></select></label>
-          </div>
-          <p class="note" id="open-filter-note"></p>
-          <div class="table-scroll" id="open-results"></div>
-          <div class="pagination"><button id="open-prev">前へ</button><span id="open-page"></span><button id="open-next">次へ</button></div>
-        </article>
-        <article class="panel" id="open-offsets"></article>
-        <article class="panel" id="open-lookthrough"></article>
-        <article class="panel" id="open-backtest"></article>
-        <article class="panel" id="open-sec"></article>
-        <article class="panel" id="open-detail" hidden></article>
-      </div>
-      <p class="note">データ提供 <a href="https://etfiq.com/flows/">ETFIQ</a> · <a href="https://etfiq.com/data/flows/daily/latest.json">日次原表</a> · <a href="https://etfiq.com/license/">利用条件</a> · <a href="https://etfiq.com/methodology/flows">算出方法</a></p>
-      <p class="note">米国上場 ETF が対象です。海外市場の分類は投資対象地域。日本の証券会社の現物取扱はファンド詳細で確認できます。取引価格を使った検証は未実施です。</p>
     </section>
     <section id="taiwan">
       <div class="section-head"><div><p class="eyebrow">TAIWAN MARKET</p><h2>台湾の取引と投資主体</h2></div><span class="badge amber">NO TRADE</span></div>
@@ -214,10 +244,10 @@
       <div id="research" role="region" aria-label="検証結果"></div></article>
       <article class="panel"><h3>国内取扱・投資候補</h3><p class="muted">判定は NO TRADE。東証上場を確認できた以下の銘柄を監視対象とします。個別銘柄の純流入・価格・期待収益は検証中です。</p>
       <div class="table-scroll"><table aria-label="東証 ETF 監視対象"><thead><tr><th scope="col">コード</th><th scope="col">投資テーマ</th><th scope="col">上場確認</th><th scope="col">判定</th></tr></thead><tbody>
-      <tr><th scope="row">2558</th><td>S&amp;P 500 · MAXIS</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">JPX 外国株 ETF</a></td><td>監視</td></tr>
-      <tr><th scope="row">2563</th><td>S&amp;P 500 · iシェアーズ・為替ヘッジあり</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">JPX 外国株 ETF</a></td><td>監視</td></tr>
-      <tr><th scope="row">2620</th><td>米国債 1～3年 · iシェアーズ</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-09.html">JPX 債券 ETF</a></td><td>監視</td></tr>
-      <tr><th scope="row">2554</th><td>米国投資適格社債 · NEXT FUNDS・為替ヘッジあり</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-09.html">JPX 債券 ETF</a></td><td>監視</td></tr>
+      <tr><th scope="row">2558（米国S&P 500 ETF）</th><td>S&amp;P 500 · MAXIS</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">JPX 外国株 ETF</a></td><td>監視</td></tr>
+      <tr><th scope="row">2563（米国S&P 500・為替ヘッジETF）</th><td>S&amp;P 500 · iシェアーズ・為替ヘッジあり</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">JPX 外国株 ETF</a></td><td>監視</td></tr>
+      <tr><th scope="row">2620（米国1〜3年国債ETF）</th><td>米国債 1～3年 · iシェアーズ</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-09.html">JPX 債券 ETF</a></td><td>監視</td></tr>
+      <tr><th scope="row">2554（米国投資適格社債・為替ヘッジETF）</th><td>米国投資適格社債 · NEXT FUNDS・為替ヘッジあり</td><td><a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-09.html">JPX 債券 ETF</a></td><td>監視</td></tr>
       </tbody></table></div></article>
     </section>
     <section id="sources">
@@ -226,6 +256,7 @@
       <div class="panel"><h3>欠測・未接続のデータ</h3><ul class="missing" id="missing"></ul></div>
       <details class="panel"><summary>金融用語</summary><dl><dt>純取引額</dt><dd>取得額から処分額を差し引いた金額。</dd><dt>建玉</dt><dd>清算されていない先物契約。ネット建玉は買い枚数から売り枚数を引いた値。</dd><dt>Z スコア</dt><dd>最新週の純取引額が過去52週の平均から標準偏差何個分離れているかを示す値。</dd><dt>独立検証</dt><dd>学習期間より後ろの観測値で評価する手法。ここでは最後の20%を使用。</dd></dl></details>
     </section>
+    </details>
   </main>
   <footer>GCFI <span>公開統計を使用 · 自動売買なし</span><a href="https://github.com/Mike05102/global-capital-flow-intelligence">GitHub</a></footer>
   <dialog id="detail"><div class="dialog-head"><h2 id="detail-title">系列詳細</h2><form method="dialog"><button aria-label="閉じる">✕</button></form></div><div id="detail-body"></div></dialog>

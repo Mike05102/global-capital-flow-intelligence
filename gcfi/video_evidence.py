@@ -3,13 +3,13 @@ from datetime import date
 from math import isfinite
 from statistics import mean, median, stdev
 
+from gcfi.names import equity_name, fund_label
+
 HORIZON = 5
 LOOKBACK = 20
 ANALOG_Z = 2
 SEC = 'https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets'
 FUND_PAGE = 'https://etfiq.com/funds/'
-FUND_NAMES = {'IHI': '米国医療機器ETF', 'SOXX': '米国半導体ETF', 'SPY': '米国大型株ETF',
-              'QQQ': 'ナスダック100連動ETF', 'XLV': '米国ヘルスケア株ETF'}
 COMPANIES = {
     'abbott laboratories': ('アボット', 'ABT'), 'intuitive surgical, inc.': ('インテュイティブ・サージカル', 'ISRG'),
     'stryker corporation': ('ストライカー', 'SYK'), 'nvidia corp': ('エヌビディア', 'NVDA'),
@@ -102,7 +102,7 @@ def featured_holdings(fund, exposure):
     records = []
     for row in exposure.get('rows', []):
         name = row['name']
-        japanese, symbol = COMPANIES.get(name.casefold(), (name, None))
+        japanese, symbol = COMPANIES.get(name.casefold(), (equity_name(name) or name, row.get('ticker')))
         for part in row.get('contributions', []):
             if part['ticker'] == fund and part['weight_pct'] > 0 and part['estimated']:
                 records.append({'name':japanese, 'symbol':symbol, 'company':name, 'fund':fund,
@@ -128,7 +128,8 @@ def episode(brief, etfs, exposure, fund, profile, index):
         raise ValueError('Video subject does not have an eligible current flow')
     label = etfs['labels'][fund]
     raw_name = label.get('name') or fund
-    name = FUND_NAMES.get(fund) or (f'{label["sector"]}ETF' if label.get('sector') else '米国上場ETF')
+    display = fund_label(fund, etfs['labels'])
+    name = display.removeprefix(f'{fund}（').removesuffix('）')
     flow = observed_flows(fund, etfs, profile)
     tri = index.get('points', {})
     # Current analysis stops on the edition date even when the market source has newer sessions.
@@ -146,8 +147,8 @@ def episode(brief, etfs, exposure, fund, profile, index):
         other, scope = PEERS[fund]
         row = current.get(other)
         if row and row[2]=='ok' and row[0] is not None:
-            peer = {'fund':other, 'scope':scope, 'amount':row[0]}
-    return {'fund':fund, 'name':name, 'label':raw_name, 'date':day, 'amount':amount, 'rate':rate,
+            peer = {'fund':other, 'scope':scope, 'amount':row[0], 'display':fund_label(other, etfs['labels'])}
+    return {'fund':fund, 'name':name, 'display':display, 'label':raw_name, 'date':day, 'amount':amount, 'rate':rate,
             'classification':'estimated', 'counterparty':'unverified', 'yen':yen(brief,amount),
             'baseline':baseline, 'companies':featured_holdings(fund,exposure), 'peer':peer,
             'historical':describe_analogues(cases,index.get('source')),

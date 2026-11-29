@@ -36,7 +36,35 @@ function series(id) {
   return detailsCache.get(id);
 }
 
-const link = (item, label = item.name) =>
+const companies = {NVDA:'エヌビディア',MSFT:'マイクロソフト',AAPL:'アップル',AMZN:'アマゾン',GOOG:'アルファベット',
+  GOOGL:'アルファベット',META:'メタ',TSLA:'テスラ',AMD:'アドバンスト・マイクロ・デバイセズ',AVGO:'ブロードコム',
+  JPM:'JPモルガン・チェース',XOM:'エクソンモービル',INTC:'インテル',QCOM:'クアルコム',PLTR:'パランティア',
+  MU:'マイクロン・テクノロジー',KO:'コカ・コーラ',WMT:'ウォルマート',COST:'コストコ',UNH:'ユナイテッドヘルス'};
+const futures = [
+  ['S&P 500','米国大型株指数'],['NASDAQ','米国ナスダック株指数'],['RUSSELL 2000','米国小型株指数'],
+  ['CANADIAN DOLLAR','カナダドル'],['AUSTRALIAN DOLLAR','豪ドル'],['NEW ZEALAND DOLLAR','NZドル'],
+  ['BRITISH POUND','英ポンド'],['SWISS FRANC','スイスフラン'],['JAPANESE YEN','日本円'],
+  ['MEXICAN PESO','メキシコペソ'],['EURO FX','ユーロ'],['BITCOIN','ビットコイン'],['ETHER','イーサリアム'],
+  ['GOLD','金'],['SILVER','銀'],['COPPER','銅'],['CRUDE OIL','原油'],['NATURAL GAS','天然ガス'],
+];
+const referenceNames = {'eia-wti':'WTI（米国原油の現物価格）','eia-brent':'Brent（北海原油の現物価格）',
+  'eia-henry':'Henry Hub（米国天然ガスの現物価格）','fed-gz-spread':'GZ（米社債信用スプレッド）',
+  'fed-ebp':'EBP（米社債超過債券プレミアム）'};
+function seriesLabel(item) {
+  if (item.kind==='fx' || item.kind==='rate') return `${item.id}（${item.name}）`;
+  if (item.kind==='fundamentals') {
+    const code=item.group;
+    return `${code}（${companies[code] ?? '日本語名未確認'}）${item.name.slice(code.length)}`;
+  }
+  if (item.kind==='position') {
+    const instrument=item.name.split(' - ')[0], code=item.id.split('-')[1];
+    const match=futures.find(([sample]) => instrument.includes(sample));
+    return `${code}（${match ? match[1]+'先物' : '日本語名未確認・先物'}） · ${instrument}`;
+  }
+  return referenceNames[item.id] ?? item.name;
+}
+
+const link = (item, label = seriesLabel(item)) =>
   `<button type="button" class="table-link" data-id="${safe(item.id)}">${safe(label)}</button>`;
 const url = (value, label) => value?.startsWith('https://')
   ? `<a href="${safe(value)}" target="_blank" rel="noopener noreferrer">${safe(label)}</a>` : '';
@@ -439,7 +467,7 @@ async function detail(id) {
   const request = ++detailRequest;
   const item = catalog.find((entry) => entry.id === id);
   if (!item) return;
-  get('detail-title').textContent = item.name;
+  get('detail-title').textContent = seriesLabel(item);
   get('detail-body').innerHTML = '<p class="muted">取得中…</p>';
   if (!get('detail').open) get('detail').showModal();
   try {

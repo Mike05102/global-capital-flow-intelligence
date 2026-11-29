@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from gcfi.data import download, utc_now
 from gcfi import discovery, flow_history, structure, video_evidence
 from gcfi.open_etf import fund_profile, profile_url
+from gcfi.names import INDICES, fund_label, equity_label
 from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
 
@@ -37,35 +38,39 @@ def groups(values, labels):
     for dimension in ('region', 'sector', 'segment', 'strategy'):
         totals = defaultdict(list)
         for ticker, flow in values.items():
-            group = labels[ticker].get(dimension) or '未分類'
+            key = 'geography_ja' if dimension == 'region' else f'{dimension}_ja'
+            group = labels[ticker].get(key) or labels[ticker].get(dimension) or '未分類'
             totals[group].append(flow)
         out[dimension] = ranked({key: fsum(value) for key, value in totals.items()})
     return out
 
 
-def lead_story(values, odd, fields, offsets):
+def lead_story(values, odd, fields, offsets, labels=None):
     if odd and abs(odd[0][1]) >= 3:
         ticker, z, value = odd[0]
         action = '流入' if value > 0 else '流出'
         rate = fields[ticker][1]
         rate_text = '' if rate is None else f'。前回純資産に対して{rate:+.2f}％'
-        spoken_name = {'IHI':'米国の医療機器ETF', 'SOXX':'米国の半導体ETF'}.get(ticker, ticker)
-        return {'key':'anomaly', 'ticker':ticker, 'value':value, 'headline':f'{ticker}に異例の{action}',
+        display = fund_label(ticker, labels)
+        spoken_name = (labels or {}).get(ticker, {}).get('ja') or ticker
+        return {'key':'anomaly', 'ticker':ticker, 'value':value, 'headline':f'{display}に異例の{action}',
                 'detail':f'{amount_usd(value)} · {z:+.2f}σ',
-                'lead':f'{ticker}の推定{action}は{amount_usd(value)}。直前20収録日比で{z:+.2f}標準偏差'
+                'lead':f'{display}の推定{action}は{amount_usd(value)}。直前20収録日比で{z:+.2f}標準偏差'
                        f'{rate_text}。金額順位とは別に、銘柄自身の平常時からの差を確認する。',
                 'speech':f'{spoken_name}で、異例の資金{action}です。', 'mode':'fund'}
     offset = max(offsets, key=lambda row: min(row['in'], row['out']), default=None)
     if offset and min(offset['in'], offset['out']) >= 1_000_000_000:
         index = offset['index']
+        index = f'{index}（{INDICES.get(index.casefold(),"参照指数")}）'
         return {'key':'offset', 'ticker':None, 'value':None, 'headline':f'{index}に同時流入と流出',
                 'detail':f"流入 {amount_usd(offset['in'])} · 流出 {amount_usd(-offset['out'])}",
                 'lead':f'{index}連動ETFの集計では推定の流入と流出が両側に出た。指数全体でまとめると、この分かれ方が見えにくくなる。',
                 'speech':'同じ指数に連動するETFで、資金の動きが分かれました。', 'mode':'fund'}
     ticker, value = max(values.items(), key=lambda item: abs(item[1]))
     action = '流入' if value > 0 else '流出' if value < 0 else '純設定ゼロ'
-    return {'key':'largest', 'ticker':ticker, 'value':value, 'headline':f'{ticker}の{action}が最大',
-            'detail':amount_usd(value), 'lead':f'推定純設定の絶対額で{ticker}が首位。流入と流出を分けた順位、関連業種の集中度と照合する。',
+    display = fund_label(ticker, labels)
+    return {'key':'largest', 'ticker':ticker, 'value':value, 'headline':f'{display}の{action}が最大',
+            'detail':amount_usd(value), 'lead':f'推定純設定の絶対額で{display}が首位。流入と流出を分けた順位、関連業種の集中度と照合する。',
             'speech':f'最大の資金変動は、{ticker}でした。', 'mode':'fund'}
 
 
@@ -89,7 +94,8 @@ def brief(etfs, signals, exposure, market=None):
     odd = [(ticker, etfs['metrics'][ticker]['z'], flow) for ticker, flow in todays.items()
            if etfs['metrics'].get(ticker, {}).get('z') is not None and abs(etfs['metrics'][ticker]['z']) >= 2]
     odd.sort(key=lambda item: (-abs(item[1]), item[0]))
-    equities = [{'name': row['name'], 'amount_usd': row['estimated'], 'funds': row['funds'],
+    equities = [{'name': row['name'], 'display': row.get('display') or equity_label(row['name']),
+                 'amount_usd': row['estimated'], 'funds': row['funds'],
                  'contributions': row.get('contributions', [])[:4]}
                 for row in exposure.get('rows', [])[:5]]
     context = []
@@ -102,8 +108,14 @@ def brief(etfs, signals, exposure, market=None):
             continue
         row = points[-1]
         val = row.get('price') if row.get('price') is not None else row.get('value')
-        context.append({'name': series['name'], 'as_of': row['period_end'], 'value': val,
+        context.append({'name': series['name'], 'display': f"{'WTI' if key=='eia-wti' else key}（{series['name']}）",
+                        'as_of': row['period_end'], 'value': val,
                         'unit': series['unit'], 'source': series['source_page']})
+    week_leaders = ranked(combined)
+    used = {ticker for selection in (leaders,week_leaders) for direction in selection.values()
+            for ticker,_ in direction} | {item[0] for item in odd[:8]}
+    used.update(ticker for row in equities for ticker in row['funds'])
+    used.update(item.get(field) for item in signals for field in ('ticker', 'peer') if item.get(field))
     return {'status': 'ready', 'trade_status': etfs['trade_status'], 'generated_at': utc_now(),
             'as_of': day.isoformat(), 'retrieved_at': session['retrieved_at'], 'feed_state': etfs['state'],
             'coverage': len(todays), 'available_funds': len(session['funds']), 'source': SOURCE,
@@ -111,9 +123,10 @@ def brief(etfs, signals, exposure, market=None):
             'net_usd': fsum(todays.values()), 'gross_positive_usd': gross_positive,
             'top_inflow_share': fsum(value for _, value in leaders['in'])/gross_positive if gross_positive else None,
             'funds': leaders, 'groups': groups(todays, etfs['labels']), 'anomalies': odd[:8], 'equities': equities,
-            'topic': lead_story(todays, odd, session['funds'], etfs.get('offsets', [])),
+            'topic': lead_story(todays, odd, session['funds'], etfs.get('offsets', []), etfs['labels']),
+            'fund_names': {ticker: fund_label(ticker, etfs['labels']) for ticker in sorted(used)},
             'week': {'start': start, 'through': day.isoformat(), 'dates': [row['date'] for row in week],
-                     'coverage': len(combined), 'net_usd': fsum(combined.values()), 'funds': ranked(combined),
+                     'coverage': len(combined), 'net_usd': fsum(combined.values()), 'funds': week_leaders,
                      'groups': groups(combined, etfs['labels'])},
             'patterns': signals, 'context': context, 'files': FILES}
 
@@ -130,11 +143,12 @@ def safe_md(value):
     return str(value).replace('\n', ' ').replace('|', '¦').replace('<', '＜').replace('>', '＞')
 
 
-def list_rows(values):
-    return '\n'.join(f'- {safe_md(label)}　{amount_usd(value)}' for label, value in values) or '- 該当データなし'
+def list_rows(values, names=None):
+    return '\n'.join(f'- {safe_md((names or {}).get(label,label))}　{amount_usd(value)}' for label, value in values) or '- 該当データなし'
 
 
-def pattern_markdown(patterns):
+def pattern_markdown(patterns, names=None):
+    names = names or {}
     rows = []
     for item in patterns:
         interval = item['interval']
@@ -156,9 +170,9 @@ def pattern_markdown(patterns):
         examples = '、'.join(f"{row['signal']}（{percent(row['return'])}）" for row in item['examples'])
         evidence = ''
         if item.get('source'):
-            evidence = f" [ETFIQ {item['ticker']}の総収益指数・{item['source_as_of']}]({item['source']})"
+            evidence = f" [ETFIQ {names.get(item['ticker'],item['ticker'])}の総収益指数・{item['source_as_of']}]({item['source']})"
         if item.get('peer_source'):
-            evidence += f" · [ETFIQ {item['peer']}の総収益指数・{item['peer_as_of']}]({item['peer_source']})"
+            evidence += f" · [ETFIQ {names.get(item['peer'],item['peer'])}の総収益指数・{item['peer_as_of']}]({item['peer_source']})"
         lines.append(f"- **{item['name']}**　{item['rule']}。"
                      f" 失敗例 {failures or '集計対象なし'}。直近の類似例 {examples or '集計対象なし'}。{item['limitation']}。{evidence}")
     return '\n'.join(lines)
@@ -179,11 +193,12 @@ def forward_markdown(report):
 
 
 def daily_text(report):
-    anomalies = '\n'.join(f'- {ticker}　{amount_usd(flow)}、直前20収録日比 {z:+.2f}σ'
+    names = report.get('fund_names', {})
+    anomalies = '\n'.join(f'- {names.get(ticker,ticker)}　{amount_usd(flow)}、直前20収録日比 {z:+.2f}σ'
                           for ticker, z, flow in report['anomalies']) or '- 算出可能な対象から絶対値2σ以上の該当なし'
-    equities = '\n'.join(f"- {safe_md(row['name'])}　推定 {amount_usd(row['amount_usd'])}（{'、'.join(row['funds'])}）"
+    equities = '\n'.join(f"- {safe_md(row.get('display',row['name']))}　推定 {amount_usd(row['amount_usd'])}（{'、'.join(names.get(code,code) for code in row['funds'])}）"
                          for row in report['equities']) or '- 同日の推定配分は欠測'
-    context = '\n'.join(f"- {safe_md(row['name'])}　{row['value']:,.3g} {row['unit']}（{row['as_of']}）。[原資料]({row['source']})"
+    context = '\n'.join(f"- {safe_md(row.get('display',row['name']))}　{row['value']:,.3g} {row['unit']}（{row['as_of']}）。[原資料]({row['source']})"
                         for row in report['context']) or '- 比較できる公表系列は欠測'
     return f"""# 世界のETF資金フロー 日次版 {report['as_of']}
 
@@ -195,11 +210,11 @@ def daily_text(report):
 
 ## 流入上位
 
-{list_rows(report['funds']['in'])}
+{list_rows(report['funds']['in'], names)}
 
 ## 流出上位
 
-{list_rows(report['funds']['out'])}
+{list_rows(report['funds']['out'], names)}
 
 ## 業種と投資対象
 
@@ -235,7 +250,7 @@ def daily_text(report):
 
 {equities}
 
-{pattern_markdown(report['patterns'])}
+{pattern_markdown(report['patterns'], names)}
 
 {forward_markdown(report)}
 
@@ -255,17 +270,18 @@ ETFIQ算出の推定フロー・総収益指数。フロー対象日 {report['as
 
 def weekly_text(report):
     week = report['week']
+    names = report.get('fund_names', {})
     return f"""# 世界のETF資金フロー 週間版 {week['start']}〜{week['through']}
 
 収録日 {len(week['dates'])}日（{'、'.join(week['dates'])}）。全収録日に値がある{week['coverage']:,}銘柄の推定純設定・交換は**{amount_usd(week['net_usd'])}**。対象週の未配信取引日や欠測銘柄は累計から除外。
 
 ## ファンドの流入上位
 
-{list_rows(week['funds']['in'])}
+{list_rows(week['funds']['in'], names)}
 
 ## ファンドの流出上位
 
-{list_rows(week['funds']['out'])}
+{list_rows(week['funds']['out'], names)}
 
 ## 業種の流入上位
 
@@ -275,7 +291,7 @@ def weekly_text(report):
 
 {list_rows(week['groups']['sector']['out'])}
 
-{pattern_markdown(report['patterns'])}
+{pattern_markdown(report['patterns'], names)}
 
 {forward_markdown(report)}
 
@@ -316,9 +332,9 @@ def share_image(path, report):
         label(x+27, 377, title, 32, color, True)
         for i, (ticker, value) in enumerate(entries):
             y = 453+i*64
-            label(x+27, y-4, ticker, 24, '#e4edf9', True)
-            left = x+166
-            bar_width = round(283*abs(value)/scale)
+            label(x+27, y-8, report.get('fund_names', {}).get(ticker,ticker), 17, '#e4edf9', True)
+            left = x+365
+            bar_width = round(100*abs(value)/scale)
             draw.rounded_rectangle((left, y+4, left+max(3, bar_width), y+24), radius=5, fill=color)
             label(x+469, y-5, amount_usd(value), 21, '#e4edf9')
     label(65, 771, '出典 ETFIQ算出  https://etfiq.com/flows/  ｜  分類・集計 GCFI', 23, '#a4b7cf')
@@ -380,10 +396,20 @@ def build_reports(output, today, market):
         study['flow_rate_coverage'] = coverage
         study['soxx_long'] = flow_history.soxx_long(etfs['profiles'].get('SOXX'), returns.get('SOXX'))
         (directory / 'research.json').write_text(json.dumps(study, ensure_ascii=False, allow_nan=False))
-        (directory / 'research.md').write_text(discovery.research_markdown(study, summary))
+        (directory / 'research.md').write_text(discovery.research_markdown(study, summary, etfs["labels"]))
         (directory / FILES['daily']).write_text(daily_text(summary))
         (directory / FILES['weekly']).write_text(weekly_text(summary))
         share_image(directory / FILES['image'], summary)
         print(f'Reports: {summary["as_of"]}, {summary["coverage"]} ETFs, '
               f'{sum(bool(row["sample"]) for row in signals)} patterns with reference samples')
+        chart_funds = dict.fromkeys(('QQQ', 'QQQM', 'TLT',
+                                    *(ticker for group in summary['funds'].values() for ticker,_ in group)))
+        returns.update(indices(today,tuple(ticker for ticker in chart_funds if ticker not in returns and
+                                          ticker in etfs['labels'])[:8]))
+    # Reuse the licensed calculated indices. Never export the provider's vendor close.
+    charts = {ticker: {'source': feed['source'],
+                       'points': {day: value for day, value in feed['points'].items()
+                                  if etfs['sessions'][0]['date'] <= day <= last}}
+              for ticker, feed in returns.items() if last and ticker in etfs['labels']}
+    (output / 'etf-chart.json').write_text(json.dumps({'series': charts}, allow_nan=False, separators=(',',':')))
     (directory / 'index.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False))

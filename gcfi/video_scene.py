@@ -117,7 +117,7 @@ def flow_graph(draw, area, data, focus, at, *, peer):
     split_y=y+min(36,round(h*.12))
     xfund=x if amount<=0 else x+w-cw
     xunknown=x+w-cw if amount<=0 else x
-    label_value(draw,(xfund,split_y,cw,82),flow_fund,data['fund'],
+    label_value(draw,(xfund,split_y,cw,82),flow_fund,data.get('display',data['fund']),
                 active=focus in {'fund','boundary'},color=color)
     label_value(draw,(xunknown,split_y,cw,82),unverified,'未確認',active=focus=='boundary',color=AMBER,size=26)
     yy=split_y+46
@@ -134,7 +134,7 @@ def flow_graph(draw, area, data, focus, at, *, peer):
         comparison=data['peer']
         suffix=(direction(comparison['amount'])+' '+amount_ja(comparison['amount'],rounded=True)
                 if comparison['amount'] else '推定純設定ゼロ')
-        label_value(draw,(x,y+h-82,w,76),f'別枠で比較  {comparison["fund"]}  ·  {comparison["scope"]}',
+        label_value(draw,(x,y+h-82,w,76),f'別枠で比較  {comparison.get("display",comparison["fund"])}',
                     suffix,active=focus=='peer',size=24)
     else:
         hint(draw,x,y+h-40,w,'推定純設定額  ·  資金を受け取った主体は確認できない' if amount<0
@@ -185,7 +185,7 @@ def price_comparison(draw, area, data):
     hint(draw,x+17,y+10,w-34,'前収録日からの総収益  ·  分配金込み')
     for i,(ticker,value) in enumerate(ordered):
         color=CORAL if value<0 else CYAN
-        label=f'{ticker}  米国大型株' if ticker=='SPY' and ticker!=data['fund'] else ticker
+        label=values[ticker].get("display",ticker)
         if vertical:
             wx,wy,ww=x+15,y+43+i*82,w-30
         else:
@@ -207,7 +207,7 @@ def company_graph(draw, area, data, chapter, focus, at):
     source_y=y+h*.47
     left_w=w*.25
     right_x=x+w*.48
-    label_value(draw,(source_x,source_y-45,left_w,86),'推定配分元',data['fund'],active=False,size=27)
+    label_value(draw,(source_x,source_y-45,left_w,86),'推定配分元',data.get('display',data['fund']),active=False,size=27)
     peak=max(abs(row['estimated']) for row in holdings)
     for i,row in enumerate(holdings):
         active=focus==f'company:{i}'
@@ -219,7 +219,8 @@ def company_graph(draw, area, data, chapter, focus, at):
         glow_path(draw,curve,color,at,weight=abs(row['estimated'])/peak,dashed=True,active=active)
         rw=x+w-right_x
         box(draw,(right_x,y0,right_x+rw,y0+100),active,color)
-        fit(draw,(right_x+10,y0+9),row['name'],rw-20,21,bold=True)
+        name=f'{row["symbol"]}（{row["name"]}）' if row.get('symbol') else row['name']
+        fit(draw,(right_x+10,y0+9),name,rw-20,21,bold=True)
         fit(draw,(right_x+10,y0+38),amount_ja(row['estimated'],rounded=True,signed=True),rw-20,25,
             fill=color if active else WHITE,bold=True)
         hint(draw,right_x+10,y0+72,rw-20,f'保有明細の比率  {row["weight"]:.1f}％')
@@ -282,7 +283,7 @@ def history_graph(draw, area, data, focus, at):
 def watch_graph(draw, area, data, focus):
     x,y,w,h=area
     verb='流出' if data['amount']<0 else '流入' if data['amount']>0 else '資金移動'
-    label_value(draw,(x,y,w,min(round(h*.42),108)), 'フロー', f'{data["fund"]}の{verb}は続くか',
+    label_value(draw,(x,y,w,min(round(h*.42),108)), 'フロー', f'{data.get("display",data["fund"])}の{verb}は続くか',
                 active=focus=='watch_flow',size=27)
     label_value(draw,(x,y+h*.49,w,min(round(h*.42),108)), '価格','同じ方向に動くか',
                 active=focus=='watch_price',color=AMBER,size=27)
@@ -310,9 +311,9 @@ def renderer(width, height, edition, story):
             key_line=f'{edition["name"]}で推定{action}' if edition['amount'] else f'{edition["name"]}の推定純設定'
             signal=edition.get('structure',{}).get('divergence')
             if signal=='outflow_resilience':
-                key_line=f'{edition["fund"]}で流出、価格は下がらず'
+                key_line=f'{edition.get("display",edition["fund"])}で流出、価格は下がらず'
             elif signal=='inflow_resistance':
-                key_line=f'{edition["fund"]}で流入、価格は上がらず'
+                key_line=f'{edition.get("display",edition["fund"])}で流入、価格は上がらず'
             fit(draw,(pad,91),key_line,active_width,44,bold=True)
             amount=amount_ja(edition['amount'],rounded=True)
             if av:
@@ -333,7 +334,7 @@ def renderer(width, height, edition, story):
                     summary+=f'  ·  同日総収益 {rate_ja(now["pp"])}'
                 fit(draw,(pad,253),summary,active_width,20,fill=AMBER,bold=True)
         else:
-            fit(draw,(pad,91),f'{edition["fund"]}  ·  {edition["name"]}',active_width,42,bold=True)
+            fit(draw,(pad,91),edition.get("display",f'{edition["fund"]}（{edition["name"]}）'),active_width,42,bold=True)
 
         stepY=661 if av else 416
         draw.line((pad,stepY,pad+active_width,stepY),fill='#2c405b',width=2)

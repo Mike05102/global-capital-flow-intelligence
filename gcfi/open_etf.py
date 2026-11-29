@@ -16,6 +16,7 @@ from gcfi.data import download, utc_now
 from gcfi.forecast_gate import forecast_coverage
 from gcfi.etf_holdings import lookthrough
 from gcfi.etf_metrics import classify, flow_metrics, same_index_offsets
+from gcfi.names import describe_funds, equity_label
 
 ORIGIN = 'https://etfiq.com'
 LICENSE = ORIGIN + '/license/'
@@ -317,6 +318,7 @@ def collect_open(today, output, sec_client=None):
             state = 'partial'
     editions = [sessions[day] for day in sorted(sessions)[-KEEP:]]
     classify(labels, profiles, leverage, taxonomy)
+    describe_funds(labels)
     used = {ticker for edition in editions for ticker in edition['funds']}
     sec = collect_filings(profiles, saved.get('sec', {}), today, sec_client)
     market = load_market(today)
@@ -331,13 +333,15 @@ def collect_open(today, output, sec_client=None):
     files.mkdir()
     network = {}
     for day, record in exposure.items():
+        for row in record['rows']:
+            row['display'] = equity_label(row['name'], row.get('ticker'))
         (files / f'{day}.json').write_text(json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
         rows = record['rows']
         # The network needs no per-fund weights. Keep the strongest paths of
         # each sign so playback can run without fetching a day's detail.
         increasing = [row for row in rows if row['estimated'] > 0][:6]
         decreasing = [row for row in rows if row['estimated'] < 0][:6]
-        network[day] = [[row.get('ticker', row['name']), row['estimated']] for row in increasing + decreasing]
+        network[day] = [[row['display'], row['estimated']] for row in increasing + decreasing]
     result = {'schema': 1, 'credit': CREDIT, 'state': state, 'checked_at': utc_now(), 'sessions': editions,
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
               'profiles': profiles, 'leverage': leverage, 'taxonomy': taxonomy, 'published_dates': published_dates,

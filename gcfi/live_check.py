@@ -24,6 +24,13 @@ def verify_live(base, revision):
                     or taiwan['trade_status'] != 'NO TRADE'):
                 raise ValueError('Published Taiwan market data disagrees')
             etfs = json.loads(fetch('etf-open.json'))
+            charts = json.loads(fetch('etf-chart.json'))['series']
+            page = fetch('')
+            sections = [page.find(f'id="{name}"'.encode()) for name in (
+                'fund-map', 'flow-summary', 'flow-ranking', 'flow-trends', 'flow-heatmap', 'detail-analysis')]
+            if (not charts or not etfs['labels'] or sections[0] < 0 or sections != sorted(set(sections))
+                    or any(not item.get('ja') for item in etfs['labels'].values())):
+                raise ValueError('Published homepage or Japanese names are incomplete')
             briefing = json.loads(fetch('reports/index.json'))
             if (briefing['as_of'] != etfs['sessions'][-1]['date'] or briefing['trade_status'] != 'NO TRADE'
                     or not fetch('reports/x.png').startswith(b'\x89PNG')

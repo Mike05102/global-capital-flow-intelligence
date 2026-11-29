@@ -6,6 +6,7 @@ from statistics import mean, median
 
 from scipy.stats import binomtest
 
+from gcfi.names import fund_label
 from gcfi.patterns import flow_z, independent, wilson
 
 FUNDS = ('SPY', 'SOXX', 'XLF', 'XLE', 'IWM', 'EWJ', 'EWT', 'INDA', 'GLD', 'TLT', 'HYG', 'IBIT')
@@ -205,7 +206,10 @@ def evaluate(profiles, returns, rates=None, peers=None):
             'lag': LAG, 'horizon': HORIZON, 'candidates': results}
 
 
-def research_markdown(research, report):
+def research_markdown(research, report, labels=None):
+    def name(code):
+        return fund_label(code,labels)
+
     rows = ['# GCFI 投資パターン研究', '', f"フロー最新対象日 {report['as_of']}。判定 **NO TRADE**。",
             '', '## 調査結果', '',
             f"登録 {len(research['candidates'])} 条件。採用 {research['accepted']} 条件。"
@@ -220,7 +224,7 @@ def research_markdown(research, report):
         period = '〜'.join(result.get('period') or ()) or '—'
         interval = '〜'.join(pct(x) for x in result.get('win_interval') or ()) or '—'
         adjusted = '—' if row['adjusted_p'] is None else f"{row['adjusted_p']:.3f}"
-        rows.append(f"| {row['ticker']} | {row['name']} | {row['status']} | {period} | "
+        rows.append(f"| {name(row['ticker'])} | {row['name']} | {row['status']} | {period} | "
                     f"{result.get('occurrences', '—')} / {result.get('n', '—')} | "
                     f"{pct(result.get('win_rate'))} | {interval} | {pct(result.get('average_asset_return'))} | "
                     f"{pct(result.get('expectancy'))} | {pct(result.get('increment_vs_price'))} | {adjusted} |")
@@ -230,15 +234,15 @@ def research_markdown(research, report):
         if threshold:
             result = row['evaluation']
             failures = '、'.join(f"{event['signal']}（{event['return']:+.2%}）" for event in result['failures'])
-            rows.append(f"- {row['ticker']}・{row['name']}。5日価格変化 "
+            rows.append(f"- {name(row['ticker'])}・{row['name']}。5日価格変化 "
                         f"{threshold['price_operator']} {threshold['momentum_5']:+.1%}、{threshold['flow_metric']} "
                         f"{threshold['flow_operator']} {threshold['flow_value']:+.2f}。"
                         f"{row['reason']}。失敗例 {failures or '評価標本なし'}。"
-                        f"[ETFIQ {row['ticker']}・{row['source_as_of']}]({row['source']})")
+                        f"[ETFIQ {name(row['ticker'])}・{row['source_as_of']}]({row['source']})")
     rows.extend(('', '方向調整後期待値は上昇仮説で原資産リターン、下落仮説でその符号を反転した平均。'
                  '価格条件との差は同じ独立期間の価格条件単独との差で、取引可能な収益には該当しない。'
                  '試験は登録条件全体にHolm補正を適用。', '',
-                 '## SOXXの長期開示コホート', ''))
+                 f'## {name("SOXX")}の長期開示コホート', ''))
     long = research.get('soxx_long') or {}
     tested = long.get('evaluation') or {}
     rows.extend((f"月次フロー {long.get('months', 0)}か月（{'〜'.join(long.get('flow_months') or ()) or '欠測'}）、"

@@ -1,3 +1,5 @@
+import {amount, aum, cash, description, homeOverview} from './etf-overview.mjs';
+
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
 const timeFormat = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tokyo' });
@@ -45,6 +47,8 @@ let scale = 1;
 const scales = new Map();
 const exposureCache = new Map();
 let activeExposure;
+let home;
+const describe = (ticker) => description(ticker,data.labels);
 
 function drawSankey(ctx, width, height, time) {
   const midpoint = width/2;
@@ -92,7 +96,7 @@ function drawSankey(ctx, width, height, time) {
 
 function draw(time) {
   const { width: w, height: h, top, bottom } = canvas.getBoundingClientRect();
-  if (!w || !h) return;
+  if (!w || !h || canvas.hidden) return;
   const dpi = Math.min(devicePixelRatio || 1, 2);
   if (canvas.width !== Math.round(w * dpi) || canvas.height !== Math.round(h * dpi)) {
     canvas.width = Math.round(w * dpi);
@@ -174,15 +178,17 @@ function render() {
   const group = $('open-group').value;
   const order = $('open-order').value;
   const matched = all.map(([ticker, row]) => ({ ticker, row, metadata: meta[ticker] })).filter(({ ticker, metadata }) =>
-    (!group || [metadata.category, metadata.theme, metadata.region, metadata.asset, metadata.sector, metadata.segment, metadata.strategy].filter(Boolean).map(groupName).includes(group))
-    && `${ticker} ${metadata.name} ${metadata.issuer}`.toLowerCase().includes(query));
+    (!group || [metadata.geography_ja,metadata.region_ja,metadata.country_ja,metadata.sector_ja,metadata.asset_ja,
+      metadata.segment_ja,metadata.strategy_ja].includes(group))
+    && `${ticker} ${metadata.name} ${metadata.ja} ${metadata.issuer}`.toLowerCase().includes(query));
   const magnitude = ({ row }) => row[0] == null ? -Infinity : order === 'rate' ? row[1] ?? -Infinity
     : order === 'in' ? row[0] : order === 'out' ? -row[0] : Math.abs(row[0]);
   matched.sort((a, b) => magnitude(b) - magnitude(a) || a.ticker.localeCompare(b.ticker));
   const entries = matched.filter(({ row }) => row[2] === 'ok');
   const projection = (date) => (data.lookthrough_network?.[date] ?? [])
     .map(([ticker, amount]) => ({ ticker, row: [amount] }));
-  const diagram = mode === 'equity' ? projection(session.date) : ['fund', 'sankey'].includes(mode) ? entries : groupRows(entries, mode);
+  const diagram = mode === 'equity' ? projection(session.date) : ['fund', 'sankey'].includes(mode)
+    ? entries.map((item) => ({...item,ticker:describe(item.ticker)})) : groupRows(entries, mode);
   const ordered = diagram.sort((a, b) => b.row[0] - a.row[0]);
   if (!scales.has(mode)) {
     let largest = 1;
@@ -198,44 +204,57 @@ function render() {
   scale = scales.get(mode);
   paths = [...ordered.filter(({ row }) => row[0] > 0).slice(0, 6),
     ...ordered.filter(({ row }) => row[0] < 0).slice(-6).reverse()];
+  const key = $('map-alternative-key');
+  key.hidden = mode === 'fund';
+  key.innerHTML = key.hidden ? '' : paths.map(({ticker,row}) =>
+    `<span>${safe(ticker)} <strong class="${tones(row[0])}">${cash(row[0])}</strong></span>`).join('');
   $('open-day').value = session.date;
-  const top = [...available].sort((a, b) => b[1][0] - a[1][0])[0];
   const summary = [
-    ['推定純設定・交換', usd(flow), session.date],
-    ['日次推定を確認', `${fmt.format(available.length)} 銘柄`, `除外・欠測 ${fmt.format(all.length - available.length)}`],
-    ['最大の推定流入', top?.[1][0] > 0 ? top[0] : '—', top?.[1][0] > 0 ? usd(top[1][0]) : ''],
+    ['推定純設定・交換', cash(flow), session.date],
+    ['推定流入合計', cash(available.reduce((sum,[,row]) => sum+Math.max(0,row[0]),0)), `推定値あり ${fmt.format(available.length)} 銘柄`],
+    ['推定流出合計', cash(available.reduce((sum,[,row]) => sum+Math.min(0,row[0]),0)), `欠測・除外 ${fmt.format(all.length-available.length)} 銘柄`],
     ['市場全体の日次収録', `${data.sessions.length} 日`, `公開一覧 ${data.published_dates?.length ?? '—'} 日`],
   ];
   $('open-summary').innerHTML = summary.map(([label, value, description]) =>
     `<div class="metric"><span>${safe(label)}</span><strong>${safe(value)}</strong><span>${safe(description)}</span></div>`).join('');
   const pages = Math.max(1, Math.ceil(matched.length / pageSize));
   page = Math.min(page, pages - 1);
-  $('open-filter-note').textContent = `${fmt.format(matched.length)} 銘柄 · ETFIQ 算出値。流入率の差は前収録日比（ポイント）。`;
+  $('open-filter-note').textContent = `${fmt.format(matched.length)} 銘柄 · 前回は前の収録日。平常比は直前20収録日の絶対額中央値との比。起点純資産（AUM）は流入額と流入率からの概算です。`;
   $('open-page').textContent = `${page + 1} / ${pages}`;
   $('open-prev').disabled = page === 0;
   $('open-next').disabled = page >= pages - 1;
+  const sessions = new Map(data.sessions.slice(0,index).map((item) => [item.date,item]));
+  const recent = data.sessions.slice(Math.max(0, index - 4), index + 1);
   $('open-results').innerHTML = table('世界 ETF フローランキング',
-    ['コード', 'ファンド', '分類', '推定純設定・交換', '流入率', '流入率の差', '収録5日累計', 'データ状態'],
+    ['ファンド', '起点純資産（概算）', '今回', '前回', '変化量', '流入率', '平常比', '収録5日累計', 'データ状態'],
     matched.slice(page * pageSize, (page + 1) * pageSize).map(({ ticker, metadata, row }) => {
-      const before = previous?.funds[ticker]?.[1];
-      const recent = data.sessions.slice(Math.max(0, index - 4), index + 1);
-      const amounts = recent.map((edition) => edition.funds[ticker]?.[0]);
+      const before = amount(previous?.funds[ticker]);
+      const current = amount(row);
+      const amounts = recent.map((edition) => amount(edition.funds[ticker]));
       const trailing = amounts.length === 5 && amounts.every((n) => n != null)
         ? amounts.reduce((total, n) => total + n, 0) : null;
-      const change = before == null || row[1] == null ? null : row[1] - before;
-      const taxonomy = [metadata.region, metadata.sector, metadata.theme, metadata.category].filter(Boolean).map(groupName).join(' · ');
-      return [`<button type="button" class="table-link" data-open-ticker="${safe(ticker)}">${safe(ticker)}</button>`,
-        safe(metadata.name), safe(taxonomy || '未分類'), `<span class="${tones(row[0])}">${usd(row[0])}</span>`,
-        heat(row[1]), heat(change), usd(trailing), statusName[row[2]] ?? '欠測'];
+      const change = before == null || current == null ? null : current-before;
+      const profile = new Map(data.profiles[ticker]?.daily_single_session ? data.profiles[ticker].daily : []);
+      const days = [...new Set([...sessions.keys(),...profile.keys()])]
+        .filter((day) => day<session.date).sort().slice(-20);
+      const values = days.map((day) => sessions.has(day) ? amount(sessions.get(day).funds[ticker]) : profile.get(day));
+      const typical = values.length===20 && values.every(Number.isFinite) ? values.map(Math.abs).sort((a,b) => a-b) : [];
+      const baseline = typical.length ? (typical[9]+typical[10])/2 : 0;
+      const ratio = current != null && baseline>0 ? `${fmt.format(Math.abs(current)/baseline)}倍` : '欠測';
+      return [`<button type="button" class="table-link" title="${safe(metadata.name)}" data-open-ticker="${safe(ticker)}">${safe(describe(ticker))}</button>`,
+        cash(aum(row),false), `<span class="${tones(current)}">${cash(current)}</span>`, cash(before),
+        cash(change), heat(row[1]), ratio, cash(trailing), statusName[row[2]] ?? '欠測'];
     }));
-  renderExposure(session.date);
+  home.update(index,available.map(([ticker,row]) => ({ticker,row,metadata:meta[ticker]})),mode);
+  if ($('detail-analysis').open || mode==='equity') renderExposure(session.date);
   redraw();
 }
 
 function groupRows(funds, mode) {
   const groups = new Map();
   for (const { row, metadata } of funds) {
-    const key = groupName(metadata[mode] || '未分類');
+    const key = mode==='index' ? (metadata.index ? `${metadata.index}（${metadata.index_ja ?? '連動指数'}）` : '分類未確認')
+      : metadata[{region:'geography_ja'}[mode] ?? `${mode}_ja`] ?? '分類未確認';
     groups.set(key, (groups.get(key) ?? 0) + row[0]);
   }
   return [...groups].map(([ticker, flow]) => ({ ticker, row: [flow] }));
@@ -277,10 +296,10 @@ async function renderExposure(day) {
     <p class="note">対象日 ${safe(exposure?.date ?? '欠測')} · SEC の受理済み保有比率 × ETF 日次推定フロー。実際の株式取引や価格への因果効果は未確認です。</p>
     ${concentration ? `<p class="note">上位5銘柄の集中度 ${pct(100 * concentration.top5_share)} · 対象 ${holdings.length} 銘柄 · HHI ${fmt.format(concentration.hhi * 10000)}（10,000点換算、純配分の絶対額で集計）</p>` : ''}
     ${holdings.length ? `<div class="table-scroll">${table('個別株への推定配分', ['会社', '証券識別子', '推定配分', '平均売買代金比'],
-      holdings.slice(0, 25).map((row) => [`<button type="button" class="table-link" data-equity="${safe(row.security_id)}">${safe(row.name)}</button>`,
+      holdings.slice(0, 25).map((row) => [`<button type="button" class="table-link" data-equity="${safe(row.security_id)}">${safe(row.display ?? row.name)}</button>`,
         safe(row.security_id), usd(row.estimated), pct(row.flow_to_turnover_pct)]))}</div>` : '<p class="note">条件を満たす公開保有明細がありません。</p>'}
     <p class="note">${(exposure?.sources ?? []).map((row) =>
-      `<a href="${safe(row.source)}">${safe(row.ticker)} SEC 明細</a> ${safe(row.as_of)}（対象日） ${safe(row.accepted)}（受理 UTC） · 識別子不明で除外 ${row.unidentified_rows} 件`).join(' ｜ ')}</p>`;
+      `<a href="${safe(row.source)}">${safe(describe(row.ticker))} SEC 明細</a> ${safe(row.as_of)}（対象日） ${safe(row.accepted)}（受理 UTC） · 識別子不明で除外 ${row.unidentified_rows} 件`).join(' ｜ ')}</p>`;
 }
 
 function selectEquity(event) {
@@ -291,12 +310,12 @@ function selectEquity(event) {
   const row = exposure.rows.find((item) => item.security_id === trigger.dataset.equity);
   const panel = $('open-detail');
   panel.hidden = false;
-  panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(row.name)}</h2>
+  panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(row.display ?? row.name)}</h2>
     <button type="button" id="open-close">閉じる</button></div>
     <p class="note">${safe(exposure.date)} · ${safe(row.security_id)} · 推定配分 ${usd(row.estimated)} · 監視対象</p>
     <p class="note">平均売買代金（直前20日） ${usd(row.avg_turnover_usd)} · 平均売買代金比 ${pct(row.flow_to_turnover_pct)} · 時価総額 ${usd(row.market_cap_usd)} · 直近の日次価格変化 ${pct(row.prior_return_pct)}</p>
     <div class="table-scroll">${table('ETF 別の推定寄与', ['ETF', '開示比率', '推定配分'], row.contributions.map((part) =>
-      [safe(part.ticker), pct(part.weight_pct), usd(part.estimated)]))}</div>`;
+      [safe(describe(part.ticker)), pct(part.weight_pct), usd(part.estimated)]))}</div>`;
   $('open-detail-title').focus();
   $('open-close').addEventListener('click', () => { panel.hidden = true; trigger.focus(); });
 }
@@ -312,7 +331,7 @@ function renderBacktest() {
   $('open-backtest').innerHTML = `<div class="section-head"><h2>ETF 予測の独立検証</h2><span class="badge amber">${safe(report.status)}</span></div>
     <p class="note">価格のみ・価格＋出来高・フロー追加を同じ期間で比較 · 対象 ${report.horizons.join('・')} 営業日 · 適格データのある登録銘柄 ${report.registered} · 独立検証 ${tested.length} 件</p>
     ${tested.length ? `<div class="table-scroll">${table('独立期間の比較', ['ETF', '営業日', '件数', '勝率（95% CI）', '期待収益', '価格のみとの差', '出来高モデルとの差', '補正 p'],
-      tested.map((row) => [safe(row.ticker), row.horizon, row.augmented.sample,
+      tested.map((row) => [safe(describe(row.ticker)), row.horizon, row.augmented.sample,
         row.augmented.sample ? `${pct(100 * row.augmented.win_rate)}（${row.augmented.wilson95.map((x) => pct(100 * x)).join('–')}）` : '—',
         row.augmented.sample ? pct(100 * row.augmented.expected_return) : '—', pct(100 * row.paired_mean), pct(100 * row.volume_paired_mean), safe(row.adjusted_p)]))}</div>`
       : '<p class="note">公表時刻付き初回フロー、約定価格、円換算用の執行可能レートがそろった検証データはありません。</p>'}
@@ -341,13 +360,16 @@ function renderManagers() {
 function showFund(ticker) {
   const info = data.labels[ticker];
   if (!info) return;
+  pause();
+  $('detail-analysis').open = true;
+  home.selectFund(ticker);
   const rows = data.sessions.flatMap((session) => session.funds[ticker] ?
     [[session.date, ...session.funds[ticker], session.first_seen]] : []).reverse();
   const profile = data.profiles[ticker];
   const link = `https://etfiq.com/funds/${encodeURIComponent(ticker.toLowerCase())}`;
   const metrics = data.metrics?.[ticker];
   const japan = japanMappings[ticker];
-  const attributes = [info.region, info.asset, info.sector, info.theme, info.strategy, info.segment, info.index,
+  const attributes = [info.market, info.geography_ja, info.asset_ja, info.sector_ja, info.strategy_ja, info.segment_ja, info.index,
     info.leverage == null ? null : `${info.leverage}×`].filter(Boolean).map(groupName).map(safe).join(' · ');
   const brokerRows = Object.values(data.brokers ?? {}).map((entry) => {
     const found = entry.available?.includes(ticker);
@@ -359,15 +381,15 @@ function showFund(ticker) {
   });
   const panel = $('open-detail');
   panel.hidden = false;
-  panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(ticker)} · ${safe(info.name)}</h2>
+  panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(describe(ticker))}</h2>
     <button type="button" id="open-close">閉じる</button></div>
-    <p class="note">${attributes || '分類未確認'} · <a href="https://etfiq.com/data/categories.json">分類資料</a></p>
+    <p class="note">${safe(info.name)} · ${attributes || '分類未確認'} · <a href="https://etfiq.com/data/categories.json">分類資料</a></p>
     ${metrics ? `<h3>最新日の集計</h3><div class="table-scroll">${table('推定フローの集計', ['1 日', '5 日', '20 日', '60 日', '連続符号', '流入率前日差', '20日 Z'],
       [[...['1', '5', '20', '60'].map((days) => usd(metrics.windows[days])),
         `${metrics.streak} 日`, metrics.acceleration == null ? '—' : `${fmt.format(metrics.acceleration)} pt`,
         metrics.z == null ? '—' : fmt.format(metrics.z)]])}</div>` : ''}
     <p class="note">日数は市場の収録済み日付に基づきます。推定値が不足する窓、取引所価格との乖離は欠測です。</p>
-    ${japan ? `<p class="note">東証での監視候補 <a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">${japan[0]} · JPX</a>
+    ${japan ? `<p class="note">東証での監視候補 <a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">${japan[0]}（${safe(japan[1])} ETF）</a>
       ｜ ${safe(japan[1])}（${safe(japan[2])}）。国内上場商品の為替や手数料は参照元で確認できます。</p>` : ''}
     ${brokerRows.length ? `<h3>日本の証券会社の現物取扱情報</h3>
       <div class="table-scroll">${table('国内証券会社の現物取扱確認',
@@ -399,12 +421,14 @@ async function init() {
     data = await response.json();
     if (!data.sessions.length) throw Error('ETF data missing');
     index = data.sessions.length - 1;
+    home = homeOverview(data,showFund);
     const latest = data.sessions[index];
     const age = Math.floor((Date.now() - Date.parse(latest.date)) / 86400000);
     const quality = data.state === 'stale' ? ' · 取得失敗、前回データを表示'
       : data.state === 'partial' ? ' · 一部の履歴を未取得' : '';
     $('open-state').textContent = `最新対象日 ${latest.date} ｜ 取得 ${timeFormat.format(new Date(latest.retrieved_at))} JST${quality}${age > 4 ? ' ｜ 更新遅延' : ''}`;
-    const keys = [...new Set(Object.values(data.labels).flatMap((item) => [item.category, item.theme, item.region, item.sector, item.asset, item.segment, item.strategy]).filter(Boolean).map(groupName))];
+    const keys = [...new Set(Object.values(data.labels).flatMap((item) => [item.geography_ja,item.region_ja,item.country_ja,
+      item.sector_ja,item.asset_ja,item.segment_ja,item.strategy_ja]).filter(Boolean))];
     keys.sort((a, b) => groupName(a).localeCompare(groupName(b), 'ja'));
     $('open-group').innerHTML = '<option value="">全分類</option>' +
       keys.map((key) => `<option value="${safe(key)}">${safe(groupName(key))}</option>`).join('');
@@ -435,6 +459,9 @@ async function init() {
       if (button) showFund(button.dataset.openTicker);
     });
     $('open-lookthrough').addEventListener('click', selectEquity);
+    $('detail-analysis').addEventListener('toggle', () => {
+      if ($('detail-analysis').open) renderExposure(data.sessions[index].date);
+    });
     researchSummaries();
     renderBacktest();
     renderManagers();

@@ -1,4 +1,5 @@
 """Exercise the generated dashboard using iPhone-sized WebKit contexts."""
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,6 +29,22 @@ def check(base_url):
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base_url)
+            expect(page.get_by_role('heading',name='動的資金フローマップ')).to_be_visible()
+            expect(page.locator('#detail-analysis')).not_to_have_attribute('open','')
+            expect(page.get_by_text('NO TRADE',exact=True).first).not_to_be_visible()
+            expect(page.locator('#map-pool')).to_have_text('仮想資金プール')
+            nodes = page.locator('#fund-map-nodes button')
+            expect(nodes.first).to_contain_text('（')
+            assert nodes.count() >= 10
+            nodes.first.tap()
+            expect(page.locator('#flow-chart-fund option:checked')).to_contain_text('（')
+            expect(page.locator('#flow-charts h3')).to_have_count(4)
+            expect(page.get_by_role('columnheader',name='起点純資産（概算）')).to_be_visible()
+            expect(page.locator('#open-results tr').first).to_contain_text('平常比')
+            for dimension in ('country_ja','region_ja','sector_ja','segment_ja','asset_ja'):
+                page.locator('#flow-heat-group').select_option(dimension)
+                expect(page.locator('#flow-heat-grid .brief-cell').first).to_be_visible()
+            page.locator('#detail-analysis > summary').tap()
             expect(page.get_by_role('heading', name='世界の資金フロー通信')).to_be_visible()
             if page.locator('#brief-body').count():
                 expect(page.get_by_role('link', name='X向け画像')).to_be_visible()
@@ -120,7 +137,7 @@ def check(base_url):
                 expect(page.locator('#open-mode')).to_have_value('region')
                 page.locator('#open-search').fill('SOXX')
                 expect(page.get_by_role('table', name='世界 ETF フローランキング')).to_contain_text('SOXX')
-                page.get_by_role('button', name='SOXX', exact=True).tap()
+                page.get_by_role('button', name=re.compile(r'^SOXX（米国半導体株ETF）$')).tap()
                 expect(page.get_by_role('table', name='ファンドの収録履歴')).to_be_visible()
                 expect(page.get_by_role('table', name='推定フローの集計')).to_be_visible()
                 broker = page.get_by_role('table', name='国内証券会社の現物取扱確認')

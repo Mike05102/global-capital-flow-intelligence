@@ -9,6 +9,7 @@ from statistics import mean, median
 from scipy.stats import binomtest
 
 from gcfi.analysis import holm
+from gcfi.names import equity_label, fund_label
 from gcfi.patterns import flow_z, wilson
 from gcfi.video_evidence import analogues, describe_analogues, observed_flows
 
@@ -259,6 +260,8 @@ def briefing_context(episode, etfs, profiles, returns, exposure, macro):
     peer = (episode['peer'] or {}).get('fund')
     result = price_context(fund,peer,returns,day) or {'date':day,'returns':{},'regime':None,'prior_trend_pp':None}
     result['peer_independent']=independent_peer(fund,etfs,profiles)==peer if peer else False
+    for ticker, row in result['returns'].items():
+        row['display'] = fund_label(ticker, etfs['labels'])
     result['concentration']=allocations(fund,exposure)
     result['macro']=[row for row in macro if row['as_of']<=day and row['name'] in {'米国債 10年','WTI 現物価格'}]
     fund_return=result['returns'].get(fund,{}).get('pp')
@@ -299,21 +302,21 @@ def signed(value):
 
 def study_markdown(study, edition):
     snapshot = edition['structure']
-    rows = ['# 資金と価格の構造分析', '', f'{edition["date"]} 対象 · {edition["fund"]}。判定 **NO TRADE**。',
+    rows = ['# 資金と価格の構造分析', '', f'{edition["date"]} 対象 · {edition.get("display",edition["fund"])}。判定 **NO TRADE**。',
             '', '## 対象日の比較', '',
             '同日総収益は前収録日から当日まで、分配金を含めた米ドル建て指数の変化。推定純設定は口数変動から推計した。',
             '資金の発生元として確認できるのは対象ファンドの純設定・解約。出資者・受け取り先の特定には別の証拠が必要。',
             '', '| 銘柄 | 前収録日比 |', '| --- | ---: |']
     for ticker,value in snapshot['returns'].items():
-        rows.append(f"| [{ticker}]({value['source']}) | {signed(value['pp'])}％ |")
+        rows.append(f"| [{value.get('display',ticker)}]({value['source']}) | {signed(value['pp'])}％ |")
     rows.append('')
     if edition['peer']:
         p = edition['peer']
-        rows.append(f'同業比較 {p["fund"]}、同日の推定純設定 {p["amount"]:,.0f}米ドル。直接経路は未確認。')
+        rows.append(f'同業比較 {p.get("display",p["fund"])}、同日の推定純設定 {p["amount"]:,.0f}米ドル。直接経路は未確認。')
     if snapshot['regime']:
-        rows.append(f'市場環境はSPYの前日までの20収録日で{snapshot["regime"]}（{signed(snapshot["prior_trend_pp"])}％）。')
+        rows.append(f'市場環境は{fund_label(BENCHMARK)}の前日までの20収録日で{snapshot["regime"]}（{signed(snapshot["prior_trend_pp"])}％）。')
     for row in snapshot['macro']:
-        rows.append(f"- {row['as_of']} {row['name']} {row['value']} {row['unit']}。[観測系列]({row['source']})")
+        rows.append(f"- {row['as_of']} {row.get('display',row['name'])} {row['value']} {row['unit']}。[観測系列]({row['source']})")
     if snapshot['analogues'] is not None:
         rows.extend(('', f"同じファンド、同方向の大幅フロー、同日の価格方向、同じ市場局面にそろえた"
                          f"過去の非重複事例は{snapshot['analogues']['count']}件。"
@@ -325,7 +328,7 @@ def study_markdown(study, edition):
                      f"対象ファンドの推定純設定の{c['coverage']:.1%}を銘柄に対応付けた。企業別の実売買は未確認。"
                      f"[保有明細]({c['source']})"))
         for row in c['top']:
-            rows.append(f"- {row['name']} 推定 {row['amount']:,.0f}米ドル")
+            rows.append(f"- {equity_label(row['name'])} 推定 {row['amount']:,.0f}米ドル")
         rows.append(f"- 同じ明細に含まれる企業への推定配分の絶対額の中央値 {c['median_amount']:,.0f}米ドル")
     company=study['company']
     rows.extend(('', f"企業集中の参考値は{company['coverage_days']}収録日（上位2社が30%以上 {company['high_share_days']}日）。"
