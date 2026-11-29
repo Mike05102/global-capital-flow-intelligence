@@ -28,6 +28,7 @@ const el = (tag, value, cls) => {
 const direction = (value) => value > 0 ? 'positive' : value < 0 ? 'negative' : '';
 const usable = (row) => row?.[2] === 'ok' && Number.isFinite(row[0]);
 export const amount = (row) => usable(row) ? row[0] : null;
+export const flowAt = (edition, profile) => edition == null ? profile ?? null : amount(edition);
 export const description = (ticker, labels) => `${ticker}（${labels[ticker]?.ja ?? '投資対象未確認'}）`;
 export const aumRange = (row) => {
   const value = amount(row), rate = row?.[1];

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 globalThis.matchMedia = () => ({matches:true});
-const {amount, aum, aumRange, aggregation, windowMetrics} = await import('../web/etf-overview.mjs');
+const {amount, aum, aumRange, aggregation, flowAt, windowMetrics} = await import('../web/etf-overview.mjs');
 
 test('only finite, informative, same-sign single-session rates imply starting AUM', () => {
   assert.equal(aum([-50000,-.25,'ok']),20000000);
@@ -25,6 +25,14 @@ test('calendar windows require complete session coverage and keep true zeros', (
   values=windowMetrics(dates,[8,1,0,3,5]);
   assert.equal(values.ratios[7],9);
   assert.equal(values.ratios[28],null);
+});
+
+test('a single-day profile extends the archive only where the fund has no edition row', () => {
+  assert.equal(flowAt(undefined,17),17);
+  assert.equal(flowAt(undefined,undefined),null);
+  assert.equal(flowAt([0,0,'ok'],17),0);
+  assert.equal(flowAt([null,null,'held'],17),null);
+  assert.equal(flowAt([null,null,'multi'],17),null);
 });
 
 test('gross in and gross out are preserved alongside net flow in one classification', () => {

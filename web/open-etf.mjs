@@ -1,4 +1,4 @@
-import {amount, aumRange, cash, description, homeOverview, useCurrency, windowMetrics} from './etf-overview.mjs';
+import {amount, aumRange, cash, description, flowAt, homeOverview, useCurrency, windowMetrics} from './etf-overview.mjs';
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
@@ -241,7 +241,7 @@ function render() {
     matched.slice(page * pageSize, (page + 1) * pageSize).map(({ ticker, metadata, row }) => {
       const current = amount(row);
       const profile = new Map(data.profiles[ticker]?.daily_single_session ? data.profiles[ticker].daily : []);
-      const values = calendar.map((day) => sessions.has(day) ? amount(sessions.get(day).funds[ticker]) : profile.get(day));
+      const values = calendar.map((day) => flowAt(sessions.get(day)?.funds[ticker],profile.get(day)));
       const {previous,change,typical,streak,ratios}=windowMetrics(calendar,values);
       const ratio = typical==null ? '欠測' : `${fmt.format(typical)}倍`;
       const assets=aumRange(row);
