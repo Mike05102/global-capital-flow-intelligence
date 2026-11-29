@@ -40,6 +40,7 @@ def check(base_url):
                 expect(page.get_by_role('link', name='パターン研究レポート')).to_be_visible()
                 expect(page.locator('#brief-discovery')).to_contain_text('120 条件')
                 expect(page.locator('#film-format')).to_be_enabled()
+                expect(page.locator('#film-finding')).not_to_be_empty()
                 page.locator('#film-format').select_option('vertical')
                 expect(page.locator('#film-player')).to_have_attribute('src', './media/vertical.mp4')
                 expect(page.locator('#film-status')).to_contain_text('1080×1920')

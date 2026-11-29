@@ -291,6 +291,8 @@ def renderer(width, height, edition, story):
             if fx:
                 rounded=int(abs(fx['value'])/1e8+.5)
                 hint(draw,x1,y1,active_width if av else sw,f'約{rounded:,}億円  ·  {day_ja(fx["date"])}の参考為替')
+            if av and (base:=edition['baseline']) and base['ratio'] is not None:
+                fit(draw,(pad,253),f'普段の約{base["ratio"]:.0f}倍',active_width,20,fill=AMBER,bold=True)
         else:
             fit(draw,(pad,91),f'{edition["fund"]}  ·  {edition["name"]}',active_width,42,bold=True)
 
@@ -320,8 +322,13 @@ def renderer(width, height, edition, story):
             pos=(area_x,area_y,active_width,area_h) if av else (width*.52,163,width*.44,211)
             flow_graph(draw,pos,edition,focus,stamp,peer=False)
             if not av:
-                label_value(draw,(pad,259,width*.43,95),'流出入の規模  ·  ファンド資産に対する割合',rate_ja(edition['rate']),
-                            color=color,active=True,size=36)
+                base=edition['baseline']
+                if base and base['ratio'] is not None:
+                    label_value(draw,(pad,259,width*.43,95),'普段の資金変動額と比較',
+                                f'約{base["ratio"]:.0f}倍',color=color,active=True,size=36)
+                else:
+                    label_value(draw,(pad,259,width*.43,95),'ファンド資産に対する割合',
+                                rate_ja(edition['rate']),color=color,active=True,size=36)
         elif chapter.key=='flow':
             flow_graph(draw,area,edition,focus,stamp,peer=any(beat.focus=='peer' for beat in chapter.beats))
         elif chapter.key=='baseline':

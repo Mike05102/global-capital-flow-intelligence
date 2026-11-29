@@ -104,8 +104,8 @@ def chapters(edition, *, detailed):
         Beat('watch_flow', f'次の公表で、{fund}から資金が出続けるかを確認します。' if amount<0
              else f'次の公表で、{fund}への流入が続くかを確認します。' if amount>0
              else f'次の公表で、{fund}への資金の動きが出るかを確認します。'),
-        Beat('watch_price','価格が資金フローと同じ方向に動くかも確認します。売買条件は研究中です。'),
-    ) if detailed else (Beat('watch_flow','次回も、資金の動きが続くか。'),
-                        Beat('watch_price','価格の反応も確認します。'))
+        Beat('watch_price','一度の資金変動から、次の価格は判断できません。次の公表で値動きも確認します。'),
+    ) if detailed else (Beat('watch_flow','資金の動きだけで、価格は読めません。'),
+                        Beat('watch_price','次の公表で、両方を確認します。'))
     watch = Chapter('watch', '次の公表で確認すること', watch_beats)
     return first, flow, baseline, companies, historical, watch
