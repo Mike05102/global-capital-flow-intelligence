@@ -211,6 +211,14 @@ function showFund(ticker) {
   const japan = japanMappings[ticker];
   const attributes = [info.region, info.asset, info.sector, info.theme, info.strategy, info.segment, info.index,
     info.leverage == null ? null : `${info.leverage}×`].filter(Boolean).map(groupName).map(safe).join(' · ');
+  const brokerRows = Object.values(data.brokers ?? {}).map((entry) => {
+    const found = entry.available?.includes(ticker);
+    const status = entry.status === 'ok' ? found ? '現物リスト掲載' : 'この資料では未確認'
+      : found ? '保存済みの掲載記録・現在の取得失敗' : '取得失敗・未確認';
+    const checked = entry.retrieved_at ? timeFormat.format(new Date(entry.retrieved_at)) + ' JST' : '—';
+    return [`<a href="${safe(entry.url)}">${safe(entry.name)}</a>`, safe(entry.scope), status,
+      safe(entry.as_of ?? '日付記載なし'), safe(checked)];
+  });
   const panel = $('open-detail');
   panel.hidden = false;
   panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(ticker)} · ${safe(info.name)}</h2>
@@ -222,7 +230,11 @@ function showFund(ticker) {
         metrics.z == null ? '—' : fmt.format(metrics.z)]])}</div>` : ''}
     <p class="note">日数は市場の収録済み日付に基づきます。推定値が不足する窓、取引所価格との乖離は欠測です。</p>
     ${japan ? `<p class="note">東証での監視候補 <a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">${japan[0]} · JPX</a>
-      ｜ ${safe(japan[1])}（${safe(japan[2])}）。為替、手数料、国内証券会社での取扱は別途確認が必要です。</p>` : ''}
+      ｜ ${safe(japan[1])}（${safe(japan[2])}）。国内上場商品の為替や手数料は参照元で確認できます。</p>` : ''}
+    ${brokerRows.length ? `<h3>日本の証券会社の現物取扱情報</h3>
+      <div class="table-scroll">${table('国内証券会社の現物取扱確認',
+      ['証券会社', '資料の対象', '照合結果', '資料日', '取得時刻'], brokerRows)}</div>
+      <p class="note">公開資料との照合結果です。口座ごとの注文可否や規制は証券会社で確認してください。</p>` : ''}
     <p class="note">監視対象 · 初回公表時刻と約定可能価格は未確認。取得記録は GCFI が配信資料を取得した時刻です。</p>
     <div class="table-scroll">${table('ファンドの収録履歴', ['対象日', '推定純設定', '流入率', '往復取引額', '状態', '初回取得（UTC）'],
       rows.slice(0, 20).map(([day, flow, rate, status, reversal, first]) =>

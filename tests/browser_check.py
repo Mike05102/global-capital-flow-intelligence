@@ -85,6 +85,9 @@ def check(base_url):
                 page.get_by_role('button', name='SOXX', exact=True).tap()
                 expect(page.get_by_role('table', name='ファンドの収録履歴')).to_be_visible()
                 expect(page.get_by_role('table', name='推定フローの集計')).to_be_visible()
+                broker = page.get_by_role('table', name='国内証券会社の現物取扱確認')
+                expect(broker).to_contain_text('マネックス証券')
+                expect(broker).to_contain_text('楽天証券')
                 page.locator('#open-close').tap()
                 await_days = page.locator('#open-time').get_attribute('max')
                 if await_days and int(await_days) > 0:

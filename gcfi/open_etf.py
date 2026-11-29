@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
+from gcfi.brokers import collect_brokers
 from gcfi.data import download, utc_now
 from gcfi.etf_holdings import archived_filings, lookthrough
 from gcfi.etf_metrics import classify, flow_metrics, same_index_offsets
@@ -263,6 +264,7 @@ def collect_open(today, output):
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
               'profiles': profiles, 'leverage': leverage, 'taxonomy': taxonomy, 'published_dates': published_dates,
               'metrics': flow_metrics(labels, editions, profiles),
+              'brokers': collect_brokers(used, saved.get('brokers', {}), today),
               'offsets': same_index_offsets(labels, editions[-1]['funds']) if editions else [],
               'lookthrough': lookthrough(editions[-1] if editions else None, archived_filings()),
               'trade_status': 'NO TRADE'}

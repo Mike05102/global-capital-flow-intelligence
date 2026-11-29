@@ -59,6 +59,15 @@ def verify(output):
                 raise ValueError(f'Invalid ETF snapshot for {ticker}')
             if status != 'ok' and rate is not None:
                 raise ValueError(f'An excluded ETF has a flow rate: {ticker}')
+    brokers = etfs['brokers']
+    if set(brokers) != {'monex', 'rakuten'}:
+        raise ValueError('Missing broker verification records')
+    for entry in brokers.values():
+        if entry['status'] not in {'ok', 'unavailable'} or (entry['status'] == 'ok' and not entry['retrieved_at']):
+            raise ValueError('Invalid broker verification status')
+        codes = entry.get('available', [])
+        if codes != sorted(set(codes)):
+            raise ValueError('Duplicate broker availability tickers')
     print(f'Verified ETF history: {len(sessions)} editions, {len(etfs["labels"]):,} tickers')
     print(f'Verified {len(data["catalog"]):,} series, {total:,} observations, {size / 1024**2:.1f} MiB')
 
