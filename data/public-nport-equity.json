@@ -1,1 +1,4538 @@
-[{"ticker":"SOXX","as_of":"2026-06-30","accepted":"2026-08-25T14:11:08.000Z","retrieved_at":"2026-11-28T23:31:54+00:00","source":"https://www.sec.gov/Archives/edgar/data/1100663/000207169126019781/primary_doc.xml","holdings":[{"name":"Entegris, Inc.","cusip":"29362U104","weight_pct":1.219022647962},{"name":"Lam Research Corp.","cusip":"512807306","weight_pct":4.894346805941},{"name":"Taiwan Semiconductor Manufacturing Co. Ltd.","cusip":"874039100","weight_pct":4.26352946527},{"name":"Microchip Technology, Inc.","cusip":"595017104","weight_pct":2.167268115001},{"name":"NVIDIA Corp.","cusip":"67066G104","weight_pct":6.81135644593},{"name":"KLA Corp.","cusip":"482480100","weight_pct":5.642212839483},{"name":"Intel Corp.","cusip":"458140100","weight_pct":6.330233033146},{"name":"STMicroelectronics NV","cusip":"861012102","weight_pct":0.789298154639},{"name":"Marvell Technology, Inc.","cusip":"573874104","weight_pct":5.222199399966},{"name":"Teradyne, Inc.","cusip":"880770102","weight_pct":3.364843239759},{"name":"Skyworks Solutions, Inc.","cusip":"83088M102","weight_pct":0.454151889089},{"name":"Broadcom, Inc.","cusip":"11135F101","weight_pct":6.077131726246},{"name":"ASE Technology Holding Co. Ltd.","cusip":"00215W100","weight_pct":1.216206877102},{"name":"Advanced Micro Devices, Inc.","cusip":"007903107","weight_pct":8.090106379142},{"name":"Analog Devices, Inc.","cusip":"032654105","weight_pct":3.448941053642},{"name":"Applied Materials, Inc.","cusip":"038222105","weight_pct":5.77322354929},{"name":"Micron Technology, Inc.","cusip":"595112103","weight_pct":8.544235842935},{"name":"MACOM Technology Solutions Holdings, Inc.","cusip":"55405Y100","weight_pct":1.173662556081},{"name":"ARM Holdings plc","cusip":"042068205","weight_pct":0.790614956253},{"name":"ON Semiconductor Corp.","cusip":"682189105","weight_pct":1.646910651276},{"name":"United Microelectronics Corp.","cusip":"910873405","weight_pct":1.016808860962},{"name":"Astera Labs, Inc.","cusip":"04626A103","weight_pct":3.02243127215},{"name":"QUALCOMM, Inc.","cusip":"747525103","weight_pct":2.645568927669},{"name":"Rambus, Inc.","cusip":"750917106","weight_pct":0.636924175331},{"name":"Texas Instruments, Inc.","cusip":"882508104","weight_pct":3.504299774361},{"name":"Monolithic Power Systems, Inc.","cusip":"609839105","weight_pct":2.928168298611}]},{"ticker":"SOXX","as_of":"2026-09-30","accepted":"2026-11-27T18:42:54.000Z","retrieved_at":"2026-11-28T23:33:20+00:00","source":"https://www.sec.gov/Archives/edgar/data/1100663/000207169126029080/primary_doc.xml","holdings":[{"name":"ASE Technology Holding Co. Ltd.","cusip":"00215W100","weight_pct":0.8908104514},{"name":"Advanced Micro Devices, Inc.","cusip":"007903107","weight_pct":9.279961112348},{"name":"Analog Devices, Inc.","cusip":"032654105","weight_pct":3.911060130285},{"name":"Applied Materials, Inc.","cusip":"038222105","weight_pct":3.982965230445},{"name":"ARM Holdings plc","cusip":"042068205","weight_pct":0.496450773017},{"name":"Astera Labs, Inc.","cusip":"04626A103","weight_pct":2.498462776304},{"name":"Broadcom, Inc.","cusip":"11135F101","weight_pct":6.77125569921},{"name":"Cerebras Systems, Inc.","cusip":"15675D103","weight_pct":0.842249211133},{"name":"Entegris, Inc.","cusip":"29362U104","weight_pct":1.155171187636},{"name":"Intel Corp.","cusip":"458140100","weight_pct":9.591113306105},{"name":"KLA Corp.","cusip":"482480100","weight_pct":3.966642886284},{"name":"Lam Research Corp.","cusip":"512807306","weight_pct":3.890213461839},{"name":"MACOM Technology Solutions Holdings, Inc.","cusip":"55405Y100","weight_pct":1.000169913858},{"name":"Marvell Technology, Inc.","cusip":"573874104","weight_pct":4.456647055006},{"name":"Microchip Technology, Inc.","cusip":"595017104","weight_pct":2.047808206635},{"name":"Micron Technology, Inc.","cusip":"595112103","weight_pct":7.932790659307},{"name":"Monolithic Power Systems, Inc.","cusip":"609839105","weight_pct":3.152674030255},{"name":"NVIDIA Corp.","cusip":"67066G104","weight_pct":7.386286018033},{"name":"ON Semiconductor Corp.","cusip":"682189105","weight_pct":1.467537754359},{"name":"QUALCOMM, Inc.","cusip":"747525103","weight_pct":3.854220281551},{"name":"SK hynix, Inc.","cusip":"78392B206","weight_pct":3.056940959726},{"name":"STMicroelectronics NV","cusip":"861012102","weight_pct":0.416204010377},{"name":"Taiwan Semiconductor Manufacturing Co. Ltd.","cusip":"874039100","weight_pct":3.000926169358},{"name":"Teradyne, Inc.","cusip":"880770102","weight_pct":3.071464892242},{"name":"Texas Instruments, Inc.","cusip":"882508104","weight_pct":3.832698142552},{"name":"United Microelectronics Corp.","cusip":"910873405","weight_pct":0.676783829669}]},{"ticker":"SMH","as_of":"2026-09-30","accepted":"2026-11-17T19:56:05.000Z","retrieved_at":"2026-11-28T23:33:21+00:00","source":"https://www.sec.gov/Archives/edgar/data/1137360/000141036826116439/primary_doc.xml","holdings":[{"name":"Advanced Micro Devices Inc","cusip":"007903107","weight_pct":5.56641012599},{"name":"Analog Devices Inc","cusip":"032654105","weight_pct":4.049934489785},{"name":"Applied Materials Inc","cusip":"038222105","weight_pct":4.643633195522},{"name":"ARM Holdings PLC","cusip":"042068205","weight_pct":1.126482307555},{"name":"Astera Labs Inc","cusip":"04626A103","weight_pct":1.124358912681},{"name":"Broadcom Inc","cusip":"11135F101","weight_pct":5.195765729888},{"name":"Cadence Design Systems Inc","cusip":"127387108","weight_pct":1.915738037522},{"name":"Intel Corp","cusip":"458140100","weight_pct":4.818061574001},{"name":"KLA Corp","cusip":"482480100","weight_pct":4.537215162898},{"name":"Lam Research Corp","cusip":"512807306","weight_pct":4.428226328485},{"name":"Marvell Technology Inc","cusip":"573874104","weight_pct":4.46964839648},{"name":"Microchip Technology Inc","cusip":"595017104","weight_pct":0.779856629686},{"name":"Micron Technology Inc","cusip":"595112103","weight_pct":4.913723544769},{"name":"Monolithic Power Systems Inc","cusip":"609839105","weight_pct":1.188204493254},{"name":"NVIDIA Corp","cusip":"67066G104","weight_pct":19.36517138228},{"name":"ON Semiconductor Corp","cusip":"682189105","weight_pct":0.474810199045},{"name":"QUALCOMM Inc","cusip":"747525103","weight_pct":3.719374418652},{"name":"SK hynix Inc","cusip":"78392B206","weight_pct":4.395796199813},{"name":"STMicroelectronics NV","cusip":"861012102","weight_pct":0.91062139486},{"name":"Synopsys Inc","cusip":"871607107","weight_pct":1.777695544876},{"name":"Taiwan Semiconductor Manufacturing Co Ltd","cusip":"874039100","weight_pct":9.24297663722},{"name":"Teradyne Inc","cusip":"880770102","weight_pct":1.255294803243},{"name":"Texas Instruments Inc","cusip":"882508104","weight_pct":4.558519273671},{"name":"ASML Holding NV","cusip":"000000000","weight_pct":4.469978552066},{"name":"NXP Semiconductors NV","cusip":"000000000","weight_pct":1.013867607717}]},{"ticker":"XSD","as_of":"2026-09-30","accepted":"2026-11-25T17:40:52.000Z","retrieved_at":"2026-11-28T23:33:21+00:00","source":"https://www.sec.gov/Archives/edgar/data/1064642/000141036826123690/primary_doc.xml","holdings":[{"name":"Advanced Micro Devices Inc","cusip":"007903107","weight_pct":2.712183270951},{"name":"Allegro MicroSystems Inc","cusip":"01749D105","weight_pct":2.342970287768},{"name":"Ambiq Micro Inc","cusip":"023193105","weight_pct":1.154655607319},{"name":"Analog Devices Inc","cusip":"032654105","weight_pct":2.510311879804},{"name":"Astera Labs Inc","cusip":"04626A103","weight_pct":2.73607439511},{"name":"Broadcom Inc","cusip":"11135F101","weight_pct":2.226666407636},{"name":"Cerebras Systems Inc","cusip":"15675D103","weight_pct":2.091618805781},{"name":"CEVA Inc","cusip":"157210105","weight_pct":0.805905567841},{"name":"Cirrus Logic Inc","cusip":"172755100","weight_pct":2.503318671645},{"name":"Diodes Inc","cusip":"254543101","weight_pct":2.482642347058},{"name":"Everspin Technologies Inc","cusip":"30041T104","weight_pct":0.312192286848},{"name":"First Solar Inc","cusip":"336433107","weight_pct":1.992615156202},{"name":"T1 Energy Inc","cusip":"35834F104","weight_pct":0.641716098818},{"name":"Impinj Inc","cusip":"453204109","weight_pct":2.514914658689},{"name":"indie Semiconductor Inc","cusip":"45569U101","weight_pct":0.607640345229},{"name":"Intel Corp","cusip":"458140100","weight_pct":2.614293220579},{"name":"IonQ Inc","cusip":"46222L108","weight_pct":2.656618236556},{"name":"Kopin Corp","cusip":"500600101","weight_pct":0.749999643056},{"name":"Lattice Semiconductor Corp","cusip":"518415104","weight_pct":2.5137594713},{"name":"MACOM Technology Solutions Holdings Inc","cusip":"55405Y100","weight_pct":2.299238124807},{"name":"Marvell Technology Inc","cusip":"573874104","weight_pct":2.597385275151},{"name":"MaxLinear Inc","cusip":"57776J100","weight_pct":2.917511267269},{"name":"Microchip Technology Inc","cusip":"595017104","weight_pct":2.460697195771},{"name":"Micron Technology Inc","cusip":"595112103","weight_pct":2.39451141675},{"name":"Monolithic Power Systems Inc","cusip":"609839105","weight_pct":2.58554260485},{"name":"NVE Corp","cusip":"629445206","weight_pct":0.452846514048},{"name":"Navitas Semiconductor Corp","cusip":"63942X106","weight_pct":2.312145040692},{"name":"NVIDIA Corp","cusip":"67066G104","weight_pct":2.359133974395},{"name":"ON Semiconductor Corp","cusip":"682189105","weight_pct":2.501789312945},{"name":"Penguin Solutions Inc","cusip":"706915105","weight_pct":2.267230023275},{"name":"Power Integrations Inc","cusip":"739276103","weight_pct":2.407219126166},{"name":"Qorvo Inc","cusip":"74736K101","weight_pct":2.512858559688},{"name":"QUALCOMM Inc","cusip":"747525103","weight_pct":2.410068627524},{"name":"Rambus Inc","cusip":"750917106","weight_pct":2.813767021593},{"name":"Rigetti Computing Inc","cusip":"76655K103","weight_pct":2.385947450641},{"name":"Semtech Corp","cusip":"816850101","weight_pct":2.512923162076},{"name":"Silicon Laboratories Inc","cusip":"826919102","weight_pct":2.328640080466},{"name":"SiTime Corp","cusip":"82982T106","weight_pct":2.553740999055},{"name":"Skyworks Solutions Inc","cusip":"83088M102","weight_pct":2.579917438192},{"name":"Synaptics Inc","cusip":"87157D109","weight_pct":2.493637364507},{"name":"Texas Instruments Inc","cusip":"882508104","weight_pct":2.47363290143},{"name":"Universal Display Corp","cusip":"91347P105","weight_pct":2.227094567178},{"name":"Wolfspeed Inc","cusip":"97785W106","weight_pct":0.8280577221},{"name":"Ambarella Inc","cusip":"000000000","weight_pct":2.333903899839},{"name":"Credo Technology Group Holding Ltd","cusip":"000000000","weight_pct":2.679782145537},{"name":"Alpha & Omega Semiconductor Ltd","cusip":"000000000","weight_pct":0.555071432693},{"name":"NXP Semiconductors NV","cusip":"000000000","weight_pct":2.457113077248}]}]
+[
+  {
+    "ticker": "SOXX",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-25T14:11:08.000Z",
+    "retrieved_at": "2026-11-28T23:31:54+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1100663/000207169126019781/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "Entegris, Inc.",
+        "cusip": "29362U104",
+        "isin": "US29362U1043",
+        "weight_pct": 1.219022647962
+      },
+      {
+        "name": "Lam Research Corp.",
+        "cusip": "512807306",
+        "isin": "US5128073062",
+        "weight_pct": 4.894346805941
+      },
+      {
+        "name": "Taiwan Semiconductor Manufacturing Co. Ltd.",
+        "cusip": "874039100",
+        "isin": "US8740391003",
+        "weight_pct": 4.26352946527
+      },
+      {
+        "name": "Microchip Technology, Inc.",
+        "cusip": "595017104",
+        "isin": "US5950171042",
+        "weight_pct": 2.167268115001
+      },
+      {
+        "name": "NVIDIA Corp.",
+        "cusip": "67066G104",
+        "isin": "US67066G1040",
+        "weight_pct": 6.81135644593
+      },
+      {
+        "name": "Credo Technology Group Holding Ltd.",
+        "cusip": "N/A",
+        "isin": "KYG254571055",
+        "weight_pct": 2.011328320176
+      },
+      {
+        "name": "KLA Corp.",
+        "cusip": "482480100",
+        "isin": "US4824801009",
+        "weight_pct": 5.642212839483
+      },
+      {
+        "name": "Intel Corp.",
+        "cusip": "458140100",
+        "isin": "US4581401001",
+        "weight_pct": 6.330233033146
+      },
+      {
+        "name": "STMicroelectronics NV",
+        "cusip": "861012102",
+        "isin": "US8610121027",
+        "weight_pct": 0.789298154639
+      },
+      {
+        "name": "Marvell Technology, Inc.",
+        "cusip": "573874104",
+        "isin": "US5738741041",
+        "weight_pct": 5.222199399966
+      },
+      {
+        "name": "Teradyne, Inc.",
+        "cusip": "880770102",
+        "isin": "US8807701029",
+        "weight_pct": 3.364843239759
+      },
+      {
+        "name": "ASML Holding NV",
+        "cusip": "N/A",
+        "isin": "USN070592100",
+        "weight_pct": 2.304106268762
+      },
+      {
+        "name": "Skyworks Solutions, Inc.",
+        "cusip": "83088M102",
+        "isin": "US83088M1027",
+        "weight_pct": 0.454151889089
+      },
+      {
+        "name": "Nova Ltd.",
+        "cusip": "N/A",
+        "isin": "IL0010845571",
+        "weight_pct": 0.770710756451
+      },
+      {
+        "name": "Broadcom, Inc.",
+        "cusip": "11135F101",
+        "isin": "US11135F1012",
+        "weight_pct": 6.077131726246
+      },
+      {
+        "name": "ASE Technology Holding Co. Ltd.",
+        "cusip": "00215W100",
+        "isin": "US00215W1009",
+        "weight_pct": 1.216206877102
+      },
+      {
+        "name": "Advanced Micro Devices, Inc.",
+        "cusip": "007903107",
+        "isin": "US0079031078",
+        "weight_pct": 8.090106379142
+      },
+      {
+        "name": "Analog Devices, Inc.",
+        "cusip": "032654105",
+        "isin": "US0326541051",
+        "weight_pct": 3.448941053642
+      },
+      {
+        "name": "Applied Materials, Inc.",
+        "cusip": "038222105",
+        "isin": "US0382221051",
+        "weight_pct": 5.77322354929
+      },
+      {
+        "name": "Micron Technology, Inc.",
+        "cusip": "595112103",
+        "isin": "US5951121038",
+        "weight_pct": 8.544235842935
+      },
+      {
+        "name": "MACOM Technology Solutions Holdings, Inc.",
+        "cusip": "55405Y100",
+        "isin": "US55405Y1001",
+        "weight_pct": 1.173662556081
+      },
+      {
+        "name": "ARM Holdings plc",
+        "cusip": "042068205",
+        "isin": "US0420682058",
+        "weight_pct": 0.790614956253
+      },
+      {
+        "name": "ON Semiconductor Corp.",
+        "cusip": "682189105",
+        "isin": "US6821891057",
+        "weight_pct": 1.646910651276
+      },
+      {
+        "name": "United Microelectronics Corp.",
+        "cusip": "910873405",
+        "isin": "US9108734057",
+        "weight_pct": 1.016808860962
+      },
+      {
+        "name": "NXP Semiconductors NV",
+        "cusip": "N/A",
+        "isin": "NL0009538784",
+        "weight_pct": 3.142837988517
+      },
+      {
+        "name": "Astera Labs, Inc.",
+        "cusip": "04626A103",
+        "isin": "US04626A1034",
+        "weight_pct": 3.02243127215
+      },
+      {
+        "name": "QUALCOMM, Inc.",
+        "cusip": "747525103",
+        "isin": "US7475251036",
+        "weight_pct": 2.645568927669
+      },
+      {
+        "name": "Rambus, Inc.",
+        "cusip": "750917106",
+        "isin": "US7509171069",
+        "weight_pct": 0.636924175331
+      },
+      {
+        "name": "Texas Instruments, Inc.",
+        "cusip": "882508104",
+        "isin": "US8825081040",
+        "weight_pct": 3.504299774361
+      },
+      {
+        "name": "Monolithic Power Systems, Inc.",
+        "cusip": "609839105",
+        "isin": "US6098391054",
+        "weight_pct": 2.928168298611
+      }
+    ]
+  },
+  {
+    "ticker": "SOXX",
+    "as_of": "2026-09-30",
+    "accepted": "2026-11-27T18:42:54.000Z",
+    "retrieved_at": "2026-11-28T23:33:20+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1100663/000207169126029080/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "ASE Technology Holding Co. Ltd.",
+        "cusip": "00215W100",
+        "isin": "US00215W1009",
+        "weight_pct": 0.8908104514
+      },
+      {
+        "name": "Advanced Micro Devices, Inc.",
+        "cusip": "007903107",
+        "isin": "US0079031078",
+        "weight_pct": 9.279961112348
+      },
+      {
+        "name": "Analog Devices, Inc.",
+        "cusip": "032654105",
+        "isin": "US0326541051",
+        "weight_pct": 3.911060130285
+      },
+      {
+        "name": "Applied Materials, Inc.",
+        "cusip": "038222105",
+        "isin": "US0382221051",
+        "weight_pct": 3.982965230445
+      },
+      {
+        "name": "ARM Holdings plc",
+        "cusip": "042068205",
+        "isin": "US0420682058",
+        "weight_pct": 0.496450773017
+      },
+      {
+        "name": "Astera Labs, Inc.",
+        "cusip": "04626A103",
+        "isin": "US04626A1034",
+        "weight_pct": 2.498462776304
+      },
+      {
+        "name": "Broadcom, Inc.",
+        "cusip": "11135F101",
+        "isin": "US11135F1012",
+        "weight_pct": 6.77125569921
+      },
+      {
+        "name": "Cerebras Systems, Inc.",
+        "cusip": "15675D103",
+        "isin": "US15675D1037",
+        "weight_pct": 0.842249211133
+      },
+      {
+        "name": "Entegris, Inc.",
+        "cusip": "29362U104",
+        "isin": "US29362U1043",
+        "weight_pct": 1.155171187636
+      },
+      {
+        "name": "Intel Corp.",
+        "cusip": "458140100",
+        "isin": "US4581401001",
+        "weight_pct": 9.591113306105
+      },
+      {
+        "name": "KLA Corp.",
+        "cusip": "482480100",
+        "isin": "US4824801009",
+        "weight_pct": 3.966642886284
+      },
+      {
+        "name": "Lam Research Corp.",
+        "cusip": "512807306",
+        "isin": "US5128073062",
+        "weight_pct": 3.890213461839
+      },
+      {
+        "name": "MACOM Technology Solutions Holdings, Inc.",
+        "cusip": "55405Y100",
+        "isin": "US55405Y1001",
+        "weight_pct": 1.000169913858
+      },
+      {
+        "name": "Marvell Technology, Inc.",
+        "cusip": "573874104",
+        "isin": "US5738741041",
+        "weight_pct": 4.456647055006
+      },
+      {
+        "name": "Microchip Technology, Inc.",
+        "cusip": "595017104",
+        "isin": "US5950171042",
+        "weight_pct": 2.047808206635
+      },
+      {
+        "name": "Micron Technology, Inc.",
+        "cusip": "595112103",
+        "isin": "US5951121038",
+        "weight_pct": 7.932790659307
+      },
+      {
+        "name": "Monolithic Power Systems, Inc.",
+        "cusip": "609839105",
+        "isin": "US6098391054",
+        "weight_pct": 3.152674030255
+      },
+      {
+        "name": "NVIDIA Corp.",
+        "cusip": "67066G104",
+        "isin": "US67066G1040",
+        "weight_pct": 7.386286018033
+      },
+      {
+        "name": "ON Semiconductor Corp.",
+        "cusip": "682189105",
+        "isin": "US6821891057",
+        "weight_pct": 1.467537754359
+      },
+      {
+        "name": "QUALCOMM, Inc.",
+        "cusip": "747525103",
+        "isin": "US7475251036",
+        "weight_pct": 3.854220281551
+      },
+      {
+        "name": "SK hynix, Inc.",
+        "cusip": "78392B206",
+        "isin": "US78392B2060",
+        "weight_pct": 3.056940959726
+      },
+      {
+        "name": "STMicroelectronics NV",
+        "cusip": "861012102",
+        "isin": "US8610121027",
+        "weight_pct": 0.416204010377
+      },
+      {
+        "name": "Taiwan Semiconductor Manufacturing Co. Ltd.",
+        "cusip": "874039100",
+        "isin": "US8740391003",
+        "weight_pct": 3.000926169358
+      },
+      {
+        "name": "Teradyne, Inc.",
+        "cusip": "880770102",
+        "isin": "US8807701029",
+        "weight_pct": 3.071464892242
+      },
+      {
+        "name": "Texas Instruments, Inc.",
+        "cusip": "882508104",
+        "isin": "US8825081040",
+        "weight_pct": 3.832698142552
+      },
+      {
+        "name": "United Microelectronics Corp.",
+        "cusip": "910873405",
+        "isin": "US9108734057",
+        "weight_pct": 0.676783829669
+      },
+      {
+        "name": "Credo Technology Group Holding Ltd.",
+        "cusip": "N/A",
+        "isin": "KYG254571055",
+        "weight_pct": 1.624469048345
+      },
+      {
+        "name": "Nova Ltd.",
+        "cusip": "N/A",
+        "isin": "IL0010845571",
+        "weight_pct": 0.000477179989
+      },
+      {
+        "name": "Tower Semiconductor Ltd.",
+        "cusip": "N/A",
+        "isin": "IL0010823792",
+        "weight_pct": 1.178724642687
+      },
+      {
+        "name": "ASML Holding NV",
+        "cusip": "N/A",
+        "isin": "USN070592100",
+        "weight_pct": 1.459197948674
+      },
+      {
+        "name": "NXP Semiconductors NV",
+        "cusip": "N/A",
+        "isin": "NL0009538784",
+        "weight_pct": 2.953327649342
+      }
+    ]
+  },
+  {
+    "ticker": "SMH",
+    "as_of": "2026-09-30",
+    "accepted": "2026-11-17T19:56:05.000Z",
+    "retrieved_at": "2026-11-28T23:33:21+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1137360/000141036826116439/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "Advanced Micro Devices Inc",
+        "cusip": "007903107",
+        "isin": "US0079031078",
+        "weight_pct": 5.56641012599
+      },
+      {
+        "name": "Analog Devices Inc",
+        "cusip": "032654105",
+        "isin": "US0326541051",
+        "weight_pct": 4.049934489785
+      },
+      {
+        "name": "Applied Materials Inc",
+        "cusip": "038222105",
+        "isin": "US0382221051",
+        "weight_pct": 4.643633195522
+      },
+      {
+        "name": "ARM Holdings PLC",
+        "cusip": "042068205",
+        "isin": "US0420682058",
+        "weight_pct": 1.126482307555
+      },
+      {
+        "name": "Astera Labs Inc",
+        "cusip": "04626A103",
+        "isin": "US04626A1034",
+        "weight_pct": 1.124358912681
+      },
+      {
+        "name": "Broadcom Inc",
+        "cusip": "11135F101",
+        "isin": "US11135F1012",
+        "weight_pct": 5.195765729888
+      },
+      {
+        "name": "Cadence Design Systems Inc",
+        "cusip": "127387108",
+        "isin": "US1273871087",
+        "weight_pct": 1.915738037522
+      },
+      {
+        "name": "Intel Corp",
+        "cusip": "458140100",
+        "isin": "US4581401001",
+        "weight_pct": 4.818061574001
+      },
+      {
+        "name": "KLA Corp",
+        "cusip": "482480100",
+        "isin": "US4824801009",
+        "weight_pct": 4.537215162898
+      },
+      {
+        "name": "Lam Research Corp",
+        "cusip": "512807306",
+        "isin": "US5128073062",
+        "weight_pct": 4.428226328485
+      },
+      {
+        "name": "Marvell Technology Inc",
+        "cusip": "573874104",
+        "isin": "US5738741041",
+        "weight_pct": 4.46964839648
+      },
+      {
+        "name": "Microchip Technology Inc",
+        "cusip": "595017104",
+        "isin": "US5950171042",
+        "weight_pct": 0.779856629686
+      },
+      {
+        "name": "Micron Technology Inc",
+        "cusip": "595112103",
+        "isin": "US5951121038",
+        "weight_pct": 4.913723544769
+      },
+      {
+        "name": "Monolithic Power Systems Inc",
+        "cusip": "609839105",
+        "isin": "US6098391054",
+        "weight_pct": 1.188204493254
+      },
+      {
+        "name": "NVIDIA Corp",
+        "cusip": "67066G104",
+        "isin": "US67066G1040",
+        "weight_pct": 19.36517138228
+      },
+      {
+        "name": "ON Semiconductor Corp",
+        "cusip": "682189105",
+        "isin": "US6821891057",
+        "weight_pct": 0.474810199045
+      },
+      {
+        "name": "QUALCOMM Inc",
+        "cusip": "747525103",
+        "isin": "US7475251036",
+        "weight_pct": 3.719374418652
+      },
+      {
+        "name": "SK hynix Inc",
+        "cusip": "78392B206",
+        "isin": "US78392B2060",
+        "weight_pct": 4.395796199813
+      },
+      {
+        "name": "STMicroelectronics NV",
+        "cusip": "861012102",
+        "isin": "US8610121027",
+        "weight_pct": 0.91062139486
+      },
+      {
+        "name": "Synopsys Inc",
+        "cusip": "871607107",
+        "isin": "US8716071076",
+        "weight_pct": 1.777695544876
+      },
+      {
+        "name": "Taiwan Semiconductor Manufacturing Co Ltd",
+        "cusip": "874039100",
+        "isin": "US8740391003",
+        "weight_pct": 9.24297663722
+      },
+      {
+        "name": "Teradyne Inc",
+        "cusip": "880770102",
+        "isin": "US8807701029",
+        "weight_pct": 1.255294803243
+      },
+      {
+        "name": "Texas Instruments Inc",
+        "cusip": "882508104",
+        "isin": "US8825081040",
+        "weight_pct": 4.558519273671
+      },
+      {
+        "name": "ASML Holding NV",
+        "cusip": "000000000",
+        "isin": "USN070592100",
+        "weight_pct": 4.469978552066
+      },
+      {
+        "name": "NXP Semiconductors NV",
+        "cusip": "000000000",
+        "isin": "NL0009538784",
+        "weight_pct": 1.013867607717
+      }
+    ]
+  },
+  {
+    "ticker": "XSD",
+    "as_of": "2026-09-30",
+    "accepted": "2026-11-25T17:40:52.000Z",
+    "retrieved_at": "2026-11-28T23:33:21+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1064642/000141036826123690/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "Advanced Micro Devices Inc",
+        "cusip": "007903107",
+        "isin": "US0079031078",
+        "weight_pct": 2.712183270951
+      },
+      {
+        "name": "Allegro MicroSystems Inc",
+        "cusip": "01749D105",
+        "isin": "US01749D1054",
+        "weight_pct": 2.342970287768
+      },
+      {
+        "name": "Ambiq Micro Inc",
+        "cusip": "023193105",
+        "isin": "US0231931058",
+        "weight_pct": 1.154655607319
+      },
+      {
+        "name": "Analog Devices Inc",
+        "cusip": "032654105",
+        "isin": "US0326541051",
+        "weight_pct": 2.510311879804
+      },
+      {
+        "name": "Astera Labs Inc",
+        "cusip": "04626A103",
+        "isin": "US04626A1034",
+        "weight_pct": 2.73607439511
+      },
+      {
+        "name": "Broadcom Inc",
+        "cusip": "11135F101",
+        "isin": "US11135F1012",
+        "weight_pct": 2.226666407636
+      },
+      {
+        "name": "Cerebras Systems Inc",
+        "cusip": "15675D103",
+        "isin": "US15675D1037",
+        "weight_pct": 2.091618805781
+      },
+      {
+        "name": "CEVA Inc",
+        "cusip": "157210105",
+        "isin": "US1572101053",
+        "weight_pct": 0.805905567841
+      },
+      {
+        "name": "Cirrus Logic Inc",
+        "cusip": "172755100",
+        "isin": "US1727551004",
+        "weight_pct": 2.503318671645
+      },
+      {
+        "name": "Diodes Inc",
+        "cusip": "254543101",
+        "isin": "US2545431015",
+        "weight_pct": 2.482642347058
+      },
+      {
+        "name": "Everspin Technologies Inc",
+        "cusip": "30041T104",
+        "isin": "US30041T1043",
+        "weight_pct": 0.312192286848
+      },
+      {
+        "name": "First Solar Inc",
+        "cusip": "336433107",
+        "isin": "US3364331070",
+        "weight_pct": 1.992615156202
+      },
+      {
+        "name": "T1 Energy Inc",
+        "cusip": "35834F104",
+        "isin": "US35834F1049",
+        "weight_pct": 0.641716098818
+      },
+      {
+        "name": "Impinj Inc",
+        "cusip": "453204109",
+        "isin": "US4532041096",
+        "weight_pct": 2.514914658689
+      },
+      {
+        "name": "indie Semiconductor Inc",
+        "cusip": "45569U101",
+        "isin": "US45569U1016",
+        "weight_pct": 0.607640345229
+      },
+      {
+        "name": "Intel Corp",
+        "cusip": "458140100",
+        "isin": "US4581401001",
+        "weight_pct": 2.614293220579
+      },
+      {
+        "name": "IonQ Inc",
+        "cusip": "46222L108",
+        "isin": "US46222L1089",
+        "weight_pct": 2.656618236556
+      },
+      {
+        "name": "Kopin Corp",
+        "cusip": "500600101",
+        "isin": "US5006001011",
+        "weight_pct": 0.749999643056
+      },
+      {
+        "name": "Lattice Semiconductor Corp",
+        "cusip": "518415104",
+        "isin": "US5184151042",
+        "weight_pct": 2.5137594713
+      },
+      {
+        "name": "MACOM Technology Solutions Holdings Inc",
+        "cusip": "55405Y100",
+        "isin": "US55405Y1001",
+        "weight_pct": 2.299238124807
+      },
+      {
+        "name": "Marvell Technology Inc",
+        "cusip": "573874104",
+        "isin": "US5738741041",
+        "weight_pct": 2.597385275151
+      },
+      {
+        "name": "MaxLinear Inc",
+        "cusip": "57776J100",
+        "isin": "US57776J1007",
+        "weight_pct": 2.917511267269
+      },
+      {
+        "name": "Microchip Technology Inc",
+        "cusip": "595017104",
+        "isin": "US5950171042",
+        "weight_pct": 2.460697195771
+      },
+      {
+        "name": "Micron Technology Inc",
+        "cusip": "595112103",
+        "isin": "US5951121038",
+        "weight_pct": 2.39451141675
+      },
+      {
+        "name": "Monolithic Power Systems Inc",
+        "cusip": "609839105",
+        "isin": "US6098391054",
+        "weight_pct": 2.58554260485
+      },
+      {
+        "name": "NVE Corp",
+        "cusip": "629445206",
+        "isin": "US6294452064",
+        "weight_pct": 0.452846514048
+      },
+      {
+        "name": "Navitas Semiconductor Corp",
+        "cusip": "63942X106",
+        "isin": "US63942X1063",
+        "weight_pct": 2.312145040692
+      },
+      {
+        "name": "NVIDIA Corp",
+        "cusip": "67066G104",
+        "isin": "US67066G1040",
+        "weight_pct": 2.359133974395
+      },
+      {
+        "name": "ON Semiconductor Corp",
+        "cusip": "682189105",
+        "isin": "US6821891057",
+        "weight_pct": 2.501789312945
+      },
+      {
+        "name": "Penguin Solutions Inc",
+        "cusip": "706915105",
+        "isin": "US7069151055",
+        "weight_pct": 2.267230023275
+      },
+      {
+        "name": "Power Integrations Inc",
+        "cusip": "739276103",
+        "isin": "US7392761034",
+        "weight_pct": 2.407219126166
+      },
+      {
+        "name": "Qorvo Inc",
+        "cusip": "74736K101",
+        "isin": "US74736K1016",
+        "weight_pct": 2.512858559688
+      },
+      {
+        "name": "QUALCOMM Inc",
+        "cusip": "747525103",
+        "isin": "US7475251036",
+        "weight_pct": 2.410068627524
+      },
+      {
+        "name": "Rambus Inc",
+        "cusip": "750917106",
+        "isin": "US7509171069",
+        "weight_pct": 2.813767021593
+      },
+      {
+        "name": "Rigetti Computing Inc",
+        "cusip": "76655K103",
+        "isin": "US76655K1034",
+        "weight_pct": 2.385947450641
+      },
+      {
+        "name": "Semtech Corp",
+        "cusip": "816850101",
+        "isin": "US8168501018",
+        "weight_pct": 2.512923162076
+      },
+      {
+        "name": "Silicon Laboratories Inc",
+        "cusip": "826919102",
+        "isin": "US8269191024",
+        "weight_pct": 2.328640080466
+      },
+      {
+        "name": "SiTime Corp",
+        "cusip": "82982T106",
+        "isin": "US82982T1060",
+        "weight_pct": 2.553740999055
+      },
+      {
+        "name": "Skyworks Solutions Inc",
+        "cusip": "83088M102",
+        "isin": "US83088M1027",
+        "weight_pct": 2.579917438192
+      },
+      {
+        "name": "Synaptics Inc",
+        "cusip": "87157D109",
+        "isin": "US87157D1090",
+        "weight_pct": 2.493637364507
+      },
+      {
+        "name": "Texas Instruments Inc",
+        "cusip": "882508104",
+        "isin": "US8825081040",
+        "weight_pct": 2.47363290143
+      },
+      {
+        "name": "Universal Display Corp",
+        "cusip": "91347P105",
+        "isin": "US91347P1057",
+        "weight_pct": 2.227094567178
+      },
+      {
+        "name": "Wolfspeed Inc",
+        "cusip": "97785W106",
+        "isin": "US97785W1062",
+        "weight_pct": 0.8280577221
+      },
+      {
+        "name": "Ambarella Inc",
+        "cusip": "000000000",
+        "isin": "KYG037AX1015",
+        "weight_pct": 2.333903899839
+      },
+      {
+        "name": "Credo Technology Group Holding Ltd",
+        "cusip": "000000000",
+        "isin": "KYG254571055",
+        "weight_pct": 2.679782145537
+      },
+      {
+        "name": "Alpha & Omega Semiconductor Ltd",
+        "cusip": "000000000",
+        "isin": "BMG6331P1041",
+        "weight_pct": 0.555071432693
+      },
+      {
+        "name": "NXP Semiconductors NV",
+        "cusip": "000000000",
+        "isin": "NL0009538784",
+        "weight_pct": 2.457113077248
+      }
+    ]
+  },
+  {
+    "ticker": "EWJ",
+    "as_of": "2026-08-31",
+    "accepted": "2026-10-23T17:11:17.000Z",
+    "retrieved_at": "2026-11-29T01:10:37+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/930667/000100472626010057/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "AISIN CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3102000001",
+        "weight_pct": 0.120831592522
+      },
+      {
+        "name": "Ajinomoto Co., Inc.",
+        "cusip": "N/A",
+        "isin": "JP3119600009",
+        "weight_pct": 0.545793021642
+      },
+      {
+        "name": "ANA HOLDINGS INC.",
+        "cusip": "N/A",
+        "isin": "JP3429800000",
+        "weight_pct": 0.055929497892
+      },
+      {
+        "name": "ZENSHO HOLDINGS CO.,LTD.",
+        "cusip": "N/A",
+        "isin": "JP3429300001",
+        "weight_pct": 0.133018552682
+      },
+      {
+        "name": "Asahi Group Holdings, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3116000005",
+        "weight_pct": 0.279841328687
+      },
+      {
+        "name": "ASAHI KASEI CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3111200006",
+        "weight_pct": 0.237768565626
+      },
+      {
+        "name": "AGC Inc.",
+        "cusip": "N/A",
+        "isin": "JP3112000009",
+        "weight_pct": 0.129054732515
+      },
+      {
+        "name": "ASICS Corporation",
+        "cusip": "N/A",
+        "isin": "JP3118000003",
+        "weight_pct": 0.362574134741
+      },
+      {
+        "name": "LY Corporation",
+        "cusip": "N/A",
+        "isin": "JP3933800009",
+        "weight_pct": 0.170266136418
+      },
+      {
+        "name": "BRIDGESTONE CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3830800003",
+        "weight_pct": 0.522321908977
+      },
+      {
+        "name": "OBIC Co.,Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3173400007",
+        "weight_pct": 0.195457953058
+      },
+      {
+        "name": "CANON INC.",
+        "cusip": "N/A",
+        "isin": "JP3242800005",
+        "weight_pct": 0.442278288265
+      },
+      {
+        "name": "CAPCOM CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3218900003",
+        "weight_pct": 0.133987055163
+      },
+      {
+        "name": "Central Japan Railway Company",
+        "cusip": "N/A",
+        "isin": "JP3566800003",
+        "weight_pct": 0.355024203763
+      },
+      {
+        "name": "The Chiba Bank, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3511800009",
+        "weight_pct": 0.184392651733
+      },
+      {
+        "name": "Chubu Electric Power Company, Incorporated",
+        "cusip": "N/A",
+        "isin": "JP3526600006",
+        "weight_pct": 0.227112548794
+      },
+      {
+        "name": "CHUGAI PHARMACEUTICAL CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3519400000",
+        "weight_pct": 0.551853929288
+      },
+      {
+        "name": "Rakuten Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3967200001",
+        "weight_pct": 0.128915289862
+      },
+      {
+        "name": "KDDI CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3496400007",
+        "weight_pct": 1.027791367858
+      },
+      {
+        "name": "DAIFUKU CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3497400006",
+        "weight_pct": 0.215622841087
+      },
+      {
+        "name": "DAITO TRUST CONSTRUCTION CO.,LTD.",
+        "cusip": "N/A",
+        "isin": "JP3486800000",
+        "weight_pct": 0.114089427133
+      },
+      {
+        "name": "DAIKIN INDUSTRIES,LTD.",
+        "cusip": "N/A",
+        "isin": "JP3481800005",
+        "weight_pct": 0.645047303855
+      },
+      {
+        "name": "Dai Nippon Printing Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3493800001",
+        "weight_pct": 0.132278987459
+      },
+      {
+        "name": "SCREEN Holdings Co.,Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3494600004",
+        "weight_pct": 0.243794121574
+      },
+      {
+        "name": "DAIWA HOUSE INDUSTRY CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3505000004",
+        "weight_pct": 0.310550404127
+      },
+      {
+        "name": "Daiwa Securities Group Inc.",
+        "cusip": "N/A",
+        "isin": "JP3502200003",
+        "weight_pct": 0.272345874942
+      },
+      {
+        "name": "OTSUKA CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3188200004",
+        "weight_pct": 0.096185778774
+      },
+      {
+        "name": "Mitsubishi HC Capital Inc.",
+        "cusip": "N/A",
+        "isin": "JP3499800005",
+        "weight_pct": 0.145381653365
+      },
+      {
+        "name": "Pan Pacific International Holdings Corporation",
+        "cusip": "N/A",
+        "isin": "JP3639650005",
+        "weight_pct": 0.182229039538
+      },
+      {
+        "name": "DISCO CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3548600000",
+        "weight_pct": 0.591800857745
+      },
+      {
+        "name": "East Japan Railway Company",
+        "cusip": "N/A",
+        "isin": "JP3783600004",
+        "weight_pct": 0.406235845445
+      },
+      {
+        "name": "EBARA CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3166000004",
+        "weight_pct": 0.250823195874
+      },
+      {
+        "name": "Eisai Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3160400002",
+        "weight_pct": 0.145014103566
+      },
+      {
+        "name": "SBI Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3436120004",
+        "weight_pct": 0.206227318135
+      },
+      {
+        "name": "FAST RETAILING CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3802300008",
+        "weight_pct": 1.635561846568
+      },
+      {
+        "name": "Mitsubishi UFJ Financial Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3902900004",
+        "weight_pct": 4.62200585675
+      },
+      {
+        "name": "FUJI ELECTRIC CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3820000002",
+        "weight_pct": 0.226177106421
+      },
+      {
+        "name": "SUBARU CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3814800003",
+        "weight_pct": 0.163025792842
+      },
+      {
+        "name": "FUJIFILM Holdings Corporation",
+        "cusip": "N/A",
+        "isin": "JP3814000000",
+        "weight_pct": 0.448227553112
+      },
+      {
+        "name": "Fujikura Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3811000003",
+        "weight_pct": 0.97484851818
+      },
+      {
+        "name": "FANUC CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3802400006",
+        "weight_pct": 0.663840739509
+      },
+      {
+        "name": "Fujitsu Limited",
+        "cusip": "N/A",
+        "isin": "JP3818000006",
+        "weight_pct": 0.771545098824
+      },
+      {
+        "name": "Furukawa Electric Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3827200001",
+        "weight_pct": 0.310975509268
+      },
+      {
+        "name": "Nomura Research Institute, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3762800005",
+        "weight_pct": 0.237006053656
+      },
+      {
+        "name": "Nippon Building Fund Inc.",
+        "cusip": "N/A",
+        "isin": "JP3027670003",
+        "weight_pct": 0.114630102819
+      },
+      {
+        "name": "Hankyu Hanshin Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3774200004",
+        "weight_pct": 0.126027093284
+      },
+      {
+        "name": "HIKARI TSUSHIN, INC.",
+        "cusip": "N/A",
+        "isin": "JP3783420007",
+        "weight_pct": 0.085071156181
+      },
+      {
+        "name": "Resona Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3500610005",
+        "weight_pct": 0.617907371505
+      },
+      {
+        "name": "Hitachi, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3788600009",
+        "weight_pct": 2.849503542164
+      },
+      {
+        "name": "Sumitomo Mitsui Trust Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3892100003",
+        "weight_pct": 0.527008093696
+      },
+      {
+        "name": "HONDA MOTOR CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3854600008",
+        "weight_pct": 0.73679497406
+      },
+      {
+        "name": "HOYA CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3837800006",
+        "weight_pct": 0.983726393736
+      },
+      {
+        "name": "IBIDEN CO.,LTD.",
+        "cusip": "N/A",
+        "isin": "JP3148800000",
+        "weight_pct": 0.557388292493
+      },
+      {
+        "name": "IHI Corporation",
+        "cusip": "N/A",
+        "isin": "JP3134800006",
+        "weight_pct": 0.307819360057
+      },
+      {
+        "name": "ISUZU MOTORS LIMITED",
+        "cusip": "N/A",
+        "isin": "JP3137200006",
+        "weight_pct": 0.141560250952
+      },
+      {
+        "name": "ITOCHU Corporation",
+        "cusip": "N/A",
+        "isin": "JP3143600009",
+        "weight_pct": 1.388620408473
+      },
+      {
+        "name": "JAPAN TOBACCO INC.",
+        "cusip": "N/A",
+        "isin": "JP3726800000",
+        "weight_pct": 0.903003563915
+      },
+      {
+        "name": "AEON CO.,LTD.",
+        "cusip": "N/A",
+        "isin": "JP3388200002",
+        "weight_pct": 0.34772250316
+      },
+      {
+        "name": "KAJIMA CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3210200006",
+        "weight_pct": 0.225731348679
+      },
+      {
+        "name": "The Kansai Electric Power Company, Incorporated",
+        "cusip": "N/A",
+        "isin": "JP3228600007",
+        "weight_pct": 0.314164744991
+      },
+      {
+        "name": "Kao Corporation",
+        "cusip": "N/A",
+        "isin": "JP3205800000",
+        "weight_pct": 0.392017533447
+      },
+      {
+        "name": "Kawasaki Heavy Industries, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3224200000",
+        "weight_pct": 0.223427306538
+      },
+      {
+        "name": "Kawasaki Kisen Kaisha, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3223800008",
+        "weight_pct": 0.135716694925
+      },
+      {
+        "name": "KIKKOMAN CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3240400006",
+        "weight_pct": 0.145334679929
+      },
+      {
+        "name": "KEYENCE CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3236200006",
+        "weight_pct": 1.864421960738
+      },
+      {
+        "name": "Kirin Holdings Company, Limited",
+        "cusip": "497350108",
+        "isin": "JP3258000003",
+        "weight_pct": 0.280347102001
+      },
+      {
+        "name": "KOMATSU LTD.",
+        "cusip": "N/A",
+        "isin": "JP3304200003",
+        "weight_pct": 0.755514448814
+      },
+      {
+        "name": "KONAMI GROUP CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3300200007",
+        "weight_pct": 0.253065408742
+      },
+      {
+        "name": "KUBOTA CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3266400005",
+        "weight_pct": 0.333755848696
+      },
+      {
+        "name": "KYOCERA CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3249600002",
+        "weight_pct": 0.505363111465
+      },
+      {
+        "name": "Kyowa Kirin Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3256000005",
+        "weight_pct": 0.072521110081
+      },
+      {
+        "name": "Lasertec Corporation",
+        "cusip": "N/A",
+        "isin": "JP3979200007",
+        "weight_pct": 0.308737640679
+      },
+      {
+        "name": "Tokio Marine Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3910660004",
+        "weight_pct": 1.630399145548
+      },
+      {
+        "name": "JX Advanced Metals Corporation",
+        "cusip": "J2969E104",
+        "isin": "JP3379550001",
+        "weight_pct": 0.24175423479
+      },
+      {
+        "name": "JFE Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3386030005",
+        "weight_pct": 0.124336808029
+      },
+      {
+        "name": "Makita Corporation",
+        "cusip": "N/A",
+        "isin": "JP3862400003",
+        "weight_pct": 0.136623027018
+      },
+      {
+        "name": "Sumitomo Mitsui Financial Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3890350006",
+        "weight_pct": 2.962782103429
+      },
+      {
+        "name": "Marubeni Corporation",
+        "cusip": "N/A",
+        "isin": "JP3877600001",
+        "weight_pct": 0.819638841662
+      },
+      {
+        "name": "Panasonic Holdings Corporation",
+        "cusip": "N/A",
+        "isin": "JP3866800000",
+        "weight_pct": 1.23410778249
+      },
+      {
+        "name": "Mizuho Financial Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3885780001",
+        "weight_pct": 2.391463072052
+      },
+      {
+        "name": "Mitsubishi Estate Company, Limited",
+        "cusip": "N/A",
+        "isin": "JP3899600005",
+        "weight_pct": 0.461402566329
+      },
+      {
+        "name": "Mitsubishi Corporation",
+        "cusip": "N/A",
+        "isin": "JP3898400001",
+        "weight_pct": 1.718635960926
+      },
+      {
+        "name": "Mitsubishi Electric Corporation",
+        "cusip": "N/A",
+        "isin": "JP3902400005",
+        "weight_pct": 1.249991079477
+      },
+      {
+        "name": "Mitsubishi Heavy Industries, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3900000005",
+        "weight_pct": 1.474083657775
+      },
+      {
+        "name": "MITSUI & CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3893600001",
+        "weight_pct": 1.400506987434
+      },
+      {
+        "name": "Mitsui Kinzoku Company, Limited",
+        "cusip": "N/A",
+        "isin": "JP3888400003",
+        "weight_pct": 0.19050850661
+      },
+      {
+        "name": "Mitsui O.S.K. Lines, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3362700001",
+        "weight_pct": 0.279564194579
+      },
+      {
+        "name": "Mitsui Fudosan Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3893200000",
+        "weight_pct": 0.445233069109
+      },
+      {
+        "name": "Murata Manufacturing Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3914400001",
+        "weight_pct": 1.366092950964
+      },
+      {
+        "name": "Renesas Electronics Corporation",
+        "cusip": "N/A",
+        "isin": "JP3164720009",
+        "weight_pct": 0.68679136319
+      },
+      {
+        "name": "Nintendo Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3756600007",
+        "weight_pct": 1.170639285456
+      },
+      {
+        "name": "DENSO CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3551500006",
+        "weight_pct": 0.364754879287
+      },
+      {
+        "name": "NEC Corporation",
+        "cusip": "N/A",
+        "isin": "JP3733000008",
+        "weight_pct": 0.706565752381
+      },
+      {
+        "name": "NIPPON PAINT HOLDINGS CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3749400002",
+        "weight_pct": 0.133703436725
+      },
+      {
+        "name": "NIPPON SANSO HOLDINGS CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3711600001",
+        "weight_pct": 0.116412547074
+      },
+      {
+        "name": "NIDEC CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3734800000",
+        "weight_pct": 0.25363478126
+      },
+      {
+        "name": "NTT, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3735400008",
+        "weight_pct": 0.614409538318
+      },
+      {
+        "name": "NITTO DENKO CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3684000007",
+        "weight_pct": 0.280791365384
+      },
+      {
+        "name": "MinebeaMitsumi Inc.",
+        "cusip": "N/A",
+        "isin": "JP3906000009",
+        "weight_pct": 0.131464838874
+      },
+      {
+        "name": "NIPPON STEEL CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3381000003",
+        "weight_pct": 0.383346033287
+      },
+      {
+        "name": "NISSAN MOTOR CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3672400003",
+        "weight_pct": 0.089969491638
+      },
+      {
+        "name": "Nomura Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3762600009",
+        "weight_pct": 0.567593590485
+      },
+      {
+        "name": "Nippon Yusen Kabushiki Kaisha",
+        "cusip": "N/A",
+        "isin": "JP3753000003",
+        "weight_pct": 0.322282419868
+      },
+      {
+        "name": "Nitori Holdings Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3756100008",
+        "weight_pct": 0.142392654145
+      },
+      {
+        "name": "ORIENTAL LAND CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3198900007",
+        "weight_pct": 0.386649988813
+      },
+      {
+        "name": "OBAYASHI CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3190000004",
+        "weight_pct": 0.220550575973
+      },
+      {
+        "name": "OLYMPUS CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3201200007",
+        "weight_pct": 0.264231164938
+      },
+      {
+        "name": "ORIX CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3200450009",
+        "weight_pct": 0.809350395213
+      },
+      {
+        "name": "OSAKA GAS CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3180400008",
+        "weight_pct": 0.229949196559
+      },
+      {
+        "name": "Japan Exchange Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3183200009",
+        "weight_pct": 0.254545000239
+      },
+      {
+        "name": "T&D Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3539220008",
+        "weight_pct": 0.251930257519
+      },
+      {
+        "name": "RYOHIN KEIKAKU CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3976300008",
+        "weight_pct": 0.259513730902
+      },
+      {
+        "name": "SMC CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3162600005",
+        "weight_pct": 0.453850086922
+      },
+      {
+        "name": "SoftBank Group Corp.",
+        "cusip": "N/A",
+        "isin": "JP3436100006",
+        "weight_pct": 2.27014475563
+      },
+      {
+        "name": "Sanrio Company, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3343200006",
+        "weight_pct": 0.1463273386
+      },
+      {
+        "name": "SECOM CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3421800008",
+        "weight_pct": 0.304664488301
+      },
+      {
+        "name": "Sekisui House, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3420600003",
+        "weight_pct": 0.243758283833
+      },
+      {
+        "name": "SHIMIZU CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3358800005",
+        "weight_pct": 0.137197544086
+      },
+      {
+        "name": "Shin-Etsu Chemical Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3371200001",
+        "weight_pct": 1.163734462455
+      },
+      {
+        "name": "Shionogi & Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3347200002",
+        "weight_pct": 0.260504226381
+      },
+      {
+        "name": "SHIMANO INC.",
+        "cusip": "N/A",
+        "isin": "JP3358000002",
+        "weight_pct": 0.169853968684
+      },
+      {
+        "name": "Shiseido Company, Limited",
+        "cusip": "N/A",
+        "isin": "JP3351600006",
+        "weight_pct": 0.177055317865
+      },
+      {
+        "name": "Hulic Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3360800001",
+        "weight_pct": 0.096040990886
+      },
+      {
+        "name": "Resonac Holdings Corporation",
+        "cusip": "N/A",
+        "isin": "JP3368000000",
+        "weight_pct": 0.328546516458
+      },
+      {
+        "name": "Sony Group Corporation",
+        "cusip": "N/A",
+        "isin": "JP3435000009",
+        "weight_pct": 2.740202351196
+      },
+      {
+        "name": "Sumitomo Electric Industries, Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3407400005",
+        "weight_pct": 0.751206498942
+      },
+      {
+        "name": "Sumitomo Metal Mining Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3402600005",
+        "weight_pct": 0.31695093442
+      },
+      {
+        "name": "Sumitomo Realty & Development Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3409000001",
+        "weight_pct": 0.229547866468
+      },
+      {
+        "name": "SUMITOMO CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3404600003",
+        "weight_pct": 0.860567043439
+      },
+      {
+        "name": "SUZUKI MOTOR CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3397200001",
+        "weight_pct": 0.411351587353
+      },
+      {
+        "name": "TDK CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3538800008",
+        "weight_pct": 0.687571837887
+      },
+      {
+        "name": "TAISEI CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3443600006",
+        "weight_pct": 0.212768243994
+      },
+      {
+        "name": "Takeda Pharmaceutical Company Limited",
+        "cusip": "N/A",
+        "isin": "JP3463000004",
+        "weight_pct": 1.092012947583
+      },
+      {
+        "name": "ADVANTEST CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3122400009",
+        "weight_pct": 2.907861259138
+      },
+      {
+        "name": "TERUMO CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3546800008",
+        "weight_pct": 0.398455214153
+      },
+      {
+        "name": "TOHO CO., LTD.",
+        "cusip": "N/A",
+        "isin": "JP3598600009",
+        "weight_pct": 0.098096067526
+      },
+      {
+        "name": "TOKYO GAS CO.,LTD.",
+        "cusip": "N/A",
+        "isin": "JP3573000001",
+        "weight_pct": 0.216644427645
+      },
+      {
+        "name": "Tokyo Electron Limited",
+        "cusip": "N/A",
+        "isin": "JP3571400005",
+        "weight_pct": 2.976917088411
+      },
+      {
+        "name": "TOPPAN Holdings Inc.",
+        "cusip": "890747108",
+        "isin": "JP3629000005",
+        "weight_pct": 0.132869258222
+      },
+      {
+        "name": "TORAY INDUSTRIES, INC.",
+        "cusip": "N/A",
+        "isin": "JP3621000003",
+        "weight_pct": 0.193728638279
+      },
+      {
+        "name": "TOYOTA TSUSHO CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3635000007",
+        "weight_pct": 0.560618866784
+      },
+      {
+        "name": "TOYOTA MOTOR CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3633400001",
+        "weight_pct": 3.533050836517
+      },
+      {
+        "name": "UNICHARM CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3951600000",
+        "weight_pct": 0.130431799571
+      },
+      {
+        "name": "West Japan Railway Company",
+        "cusip": "N/A",
+        "isin": "JP3659000008",
+        "weight_pct": 0.146811102607
+      },
+      {
+        "name": "Yamaha Motor Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3942800008",
+        "weight_pct": 0.203541378043
+      },
+      {
+        "name": "Astellas Pharma Inc.",
+        "cusip": "N/A",
+        "isin": "JP3942400007",
+        "weight_pct": 0.483731935409
+      },
+      {
+        "name": "Yokogawa Electric Corporation",
+        "cusip": "N/A",
+        "isin": "JP3955000009",
+        "weight_pct": 0.13558197403
+      },
+      {
+        "name": "Seven & i Holdings Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3422950000",
+        "weight_pct": 0.452814312699
+      },
+      {
+        "name": "DAIICHI SANKYO COMPANY, LIMITED",
+        "cusip": "N/A",
+        "isin": "JP3475350009",
+        "weight_pct": 0.578510543429
+      },
+      {
+        "name": "Bandai Namco Holdings Inc.",
+        "cusip": "N/A",
+        "isin": "JP3778630008",
+        "weight_pct": 0.339940998561
+      },
+      {
+        "name": "Mitsubishi Chemical Group Corporation",
+        "cusip": "N/A",
+        "isin": "JP3897700005",
+        "weight_pct": 0.170869844736
+      },
+      {
+        "name": "INPEX CORPORATION",
+        "cusip": "N/A",
+        "isin": "JP3294460005",
+        "weight_pct": 0.413273462052
+      },
+      {
+        "name": "Idemitsu Kosan Co.,Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3142500002",
+        "weight_pct": 0.127562998416
+      },
+      {
+        "name": "MS&AD Insurance Group Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3890310000",
+        "weight_pct": 0.719799759365
+      },
+      {
+        "name": "Otsuka Holdings Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3188220002",
+        "weight_pct": 0.611224518256
+      },
+      {
+        "name": "Daiichi Life Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3476480003",
+        "weight_pct": 0.746886687903
+      },
+      {
+        "name": "ENEOS Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3386450005",
+        "weight_pct": 0.406842921152
+      },
+      {
+        "name": "Sompo Holdings, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3165000005",
+        "weight_pct": 0.661130074892
+      },
+      {
+        "name": "NEXON Co., Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3758190007",
+        "weight_pct": 0.110888419281
+      },
+      {
+        "name": "Suntory Beverage & Food Limited",
+        "cusip": "N/A",
+        "isin": "JP3336560002",
+        "weight_pct": 0.065391897387
+      },
+      {
+        "name": "Yokohama Financial Group, Inc.",
+        "cusip": "N/A",
+        "isin": "JP3305990008",
+        "weight_pct": 0.223230403485
+      },
+      {
+        "name": "SoftBank Corp.",
+        "cusip": "N/A",
+        "isin": "JP3732000009",
+        "weight_pct": 0.808912708149
+      },
+      {
+        "name": "SEIBU HOLDINGS INC.",
+        "cusip": "N/A",
+        "isin": "JP3417200007",
+        "weight_pct": 0.084420836876
+      },
+      {
+        "name": "Kioxia Holdings Corporation",
+        "cusip": "N/A",
+        "isin": "JP3236330001",
+        "weight_pct": 1.842163324718
+      },
+      {
+        "name": "Recruit Holdings Co.,Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3970300004",
+        "weight_pct": 2.848898375454
+      },
+      {
+        "name": "JAPAN POST HOLDINGS Co.,Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3752900005",
+        "weight_pct": 0.494837963683
+      },
+      {
+        "name": "JAPAN POST INSURANCE Co.,Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3233250004",
+        "weight_pct": 0.105600327514
+      },
+      {
+        "name": "JAPAN POST BANK Co.,Ltd.",
+        "cusip": "N/A",
+        "isin": "JP3946750001",
+        "weight_pct": 0.717475341254
+      }
+    ]
+  },
+  {
+    "ticker": "IHI",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-24T18:52:55.000Z",
+    "retrieved_at": "2026-11-29T01:10:38+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1100663/000100472626007024/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "SI-BONE Inc",
+        "cusip": "825704109",
+        "isin": "US8257041090",
+        "weight_pct": 0.09975284757
+      },
+      {
+        "name": "Inspire Medical Systems Inc",
+        "cusip": "457730109",
+        "isin": "US4577301090",
+        "weight_pct": 0.181131897416
+      },
+      {
+        "name": "ATRICURE, INC.",
+        "cusip": "04963C209",
+        "isin": "US04963C2098",
+        "weight_pct": 0.21942138679
+      },
+      {
+        "name": "IDEXX LABORATORIES, INC.",
+        "cusip": "45168D104",
+        "isin": "US45168D1046",
+        "weight_pct": 4.270423096571
+      },
+      {
+        "name": "MEDTRONIC PUBLIC LIMITED COMPANY",
+        "cusip": "G5960L103",
+        "isin": "IE00BTN1Y115",
+        "weight_pct": 4.404092042343
+      },
+      {
+        "name": "NOVOCURE LIMITED",
+        "cusip": "G6674U108",
+        "isin": "JE00BYSS4X48",
+        "weight_pct": 0.247270691998
+      },
+      {
+        "name": "TRANSMEDICS GROUP, INC.",
+        "cusip": "89377M109",
+        "isin": "US89377M1099",
+        "weight_pct": 0.355483210658
+      },
+      {
+        "name": "INTUITIVE SURGICAL, INC.",
+        "cusip": "46120E602",
+        "isin": "US46120E6023",
+        "weight_pct": 15.08788178396
+      },
+      {
+        "name": "Butterfly Network Inc",
+        "cusip": "124155102",
+        "isin": "US1241551027",
+        "weight_pct": 0.27909217224
+      },
+      {
+        "name": "EDWARDS LIFESCIENCES CORPORATION",
+        "cusip": "28176E108",
+        "isin": "US28176E1082",
+        "weight_pct": 4.753215199241
+      },
+      {
+        "name": "ARTIVION, INC.",
+        "cusip": "228903100",
+        "isin": "US2289031005",
+        "weight_pct": 0.148643251285
+      },
+      {
+        "name": "AxoGen, Inc.",
+        "cusip": "05463X106",
+        "isin": "US05463X1063",
+        "weight_pct": 0.380376423591
+      },
+      {
+        "name": "INTEGRA LIFESCIENCES HOLDINGS CORPORATION",
+        "cusip": "457985208",
+        "isin": "US4579852082",
+        "weight_pct": 0.186079595099
+      },
+      {
+        "name": "PENUMBRA, INC.",
+        "cusip": "70975L107",
+        "isin": "US70975L1070",
+        "weight_pct": 1.923153003618
+      },
+      {
+        "name": "RESMED INC.",
+        "cusip": "761152107",
+        "isin": "US7611521078",
+        "weight_pct": 4.377577442922
+      },
+      {
+        "name": "BOSTON SCIENTIFIC CORPORATION",
+        "cusip": "101137107",
+        "isin": "US1011371077",
+        "weight_pct": 3.988833729443
+      },
+      {
+        "name": "BECTON, DICKINSON AND COMPANY",
+        "cusip": "075887109",
+        "isin": "US0758871091",
+        "weight_pct": 4.626032968077
+      },
+      {
+        "name": "LIVANOVA PLC",
+        "cusip": "G5509L101",
+        "isin": "GB00BYMT0J19",
+        "weight_pct": 0.699524988479
+      },
+      {
+        "name": "INTEGER HOLDINGS CORPORATION",
+        "cusip": "45826H109",
+        "isin": "US45826H1095",
+        "weight_pct": 0.491375788755
+      },
+      {
+        "name": "IRadimed Corp",
+        "cusip": "46266A109",
+        "isin": "US46266A1097",
+        "weight_pct": 0.119172662434
+      },
+      {
+        "name": "ENOVIS CORPORATION",
+        "cusip": "194014502",
+        "isin": "US1940145022",
+        "weight_pct": 0.184520710327
+      },
+      {
+        "name": "ENVISTA HOLDINGS CORPORATION",
+        "cusip": "29415F104",
+        "isin": "US29415F1049",
+        "weight_pct": 0.66400760676
+      },
+      {
+        "name": "QUIDELORTHO CORPORATION",
+        "cusip": "219798105",
+        "isin": "US2197981051",
+        "weight_pct": 0.184955852605
+      },
+      {
+        "name": "CONMED CORPORATION",
+        "cusip": "207410101",
+        "isin": "US2074101013",
+        "weight_pct": 0.152604581674
+      },
+      {
+        "name": "TANDEM DIABETES CARE, INC.",
+        "cusip": "875372203",
+        "isin": "US8753722037",
+        "weight_pct": 0.160138139814
+      },
+      {
+        "name": "GLOBUS MEDICAL, INC.",
+        "cusip": "379577208",
+        "isin": "US3795772082",
+        "weight_pct": 1.386435621424
+      },
+      {
+        "name": "GLAUKOS CORPORATION",
+        "cusip": "377322102",
+        "isin": "US3773221029",
+        "weight_pct": 1.271167688495
+      },
+      {
+        "name": "STRYKER CORPORATION",
+        "cusip": "863667101",
+        "isin": "US8636671013",
+        "weight_pct": 11.63674259065
+      },
+      {
+        "name": "STERIS PUBLIC LIMITED COMPANY",
+        "cusip": "G8473T100",
+        "isin": "IE00BFY8C754",
+        "weight_pct": 3.198058886844
+      },
+      {
+        "name": "ABBOTT LABORATORIES",
+        "cusip": "002824100",
+        "isin": "US0028241000",
+        "weight_pct": 16.93133195294
+      },
+      {
+        "name": "VAREX IMAGING CORPORATION",
+        "cusip": "92214X106",
+        "isin": "US92214X1063",
+        "weight_pct": 0.067998231834
+      },
+      {
+        "name": "ZIMMER BIOMET HOLDINGS, INC.",
+        "cusip": "98956P102",
+        "isin": "US98956P1021",
+        "weight_pct": 2.579168941893
+      },
+      {
+        "name": "OMNICELL, INC.",
+        "cusip": "68213N109",
+        "isin": "US68213N1090",
+        "weight_pct": 0.29241439663
+      },
+      {
+        "name": "Beta Bionics Inc",
+        "cusip": "08659B102",
+        "isin": "US08659B1026",
+        "weight_pct": 0.098402931369
+      },
+      {
+        "name": "BAXTER INTERNATIONAL INC.",
+        "cusip": "071813109",
+        "isin": "US0718131099",
+        "weight_pct": 1.705149602238
+      },
+      {
+        "name": "TELEFLEX INCORPORATED",
+        "cusip": "879369106",
+        "isin": "US8793691069",
+        "weight_pct": 0.869011478234
+      },
+      {
+        "name": "INSULET CORPORATION",
+        "cusip": "45784P101",
+        "isin": "US45784P1012",
+        "weight_pct": 1.633062668184
+      },
+      {
+        "name": "ALPHATEC HOLDINGS, INC.",
+        "cusip": "02081G201",
+        "isin": "US02081G2012",
+        "weight_pct": 0.158622085667
+      },
+      {
+        "name": "DEXCOM, INC.",
+        "cusip": "252131107",
+        "isin": "US2521311074",
+        "weight_pct": 4.024512898221
+      },
+      {
+        "name": "GE HEALTHCARE TECHNOLOGIES INC.",
+        "cusip": "36266G107",
+        "isin": "US36266G1076",
+        "weight_pct": 4.509073436249
+      },
+      {
+        "name": "ANGIODYNAMICS, INC.",
+        "cusip": "03475V101",
+        "isin": "US03475V1017",
+        "weight_pct": 0.083245161742
+      },
+      {
+        "name": "ORTHOFIX MEDICAL INC.",
+        "cusip": "68752M108",
+        "isin": "US68752M1080",
+        "weight_pct": 0.057212708532
+      },
+      {
+        "name": "IRHYTHM HOLDINGS, INC.",
+        "cusip": "450056106",
+        "isin": "US4500561067",
+        "weight_pct": 0.605323194557
+      },
+      {
+        "name": "LEMAITRE VASCULAR, INC.",
+        "cusip": "525558201",
+        "isin": "US5255582018",
+        "weight_pct": 0.31240506957
+      },
+      {
+        "name": "Procept Biorobotics Corp",
+        "cusip": "74276L105",
+        "isin": "US74276L1052",
+        "weight_pct": 0.199026325733
+      }
+    ]
+  },
+  {
+    "ticker": "ITA",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-24T18:52:45.000Z",
+    "retrieved_at": "2026-11-29T01:10:39+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1100663/000100472626007012/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "LEONARDO DRS, INC.",
+        "cusip": "52661A108",
+        "isin": "US52661A1088",
+        "weight_pct": 0.231246617195
+      },
+      {
+        "name": "STANDARDAERO, INC.",
+        "cusip": "85423L103",
+        "isin": "US85423L1035",
+        "weight_pct": 0.398027064803
+      },
+      {
+        "name": "HEXCEL CORPORATION",
+        "cusip": "428291108",
+        "isin": "US4282911084",
+        "weight_pct": 0.529721581669
+      },
+      {
+        "name": "KRATOS DEFENSE & SECURITY SOLUTIONS, INC.",
+        "cusip": "50077B207",
+        "isin": "US50077B2079",
+        "weight_pct": 0.655878618569
+      },
+      {
+        "name": "RTX CORPORATION",
+        "cusip": "75513E101",
+        "isin": "US75513E1010",
+        "weight_pct": 14.81878548586
+      },
+      {
+        "name": "MOOG INC.",
+        "cusip": "615394202",
+        "isin": "US6153942023",
+        "weight_pct": 0.845504923578
+      },
+      {
+        "name": "LOCKHEED MARTIN CORPORATION",
+        "cusip": "539830109",
+        "isin": "US5398301094",
+        "weight_pct": 4.049501806366
+      },
+      {
+        "name": "CURTISS-WRIGHT CORPORATION",
+        "cusip": "231561101",
+        "isin": "US2315611010",
+        "weight_pct": 1.963534780585
+      },
+      {
+        "name": "FTAI Aviation Ltd.",
+        "cusip": "G3730V105",
+        "isin": "KYG3730V1059",
+        "weight_pct": 1.9466546026
+      },
+      {
+        "name": "KARMAN HOLDINGS INC.",
+        "cusip": "485924104",
+        "isin": "US4859241048",
+        "weight_pct": 0.319783428064
+      },
+      {
+        "name": "THE BOEING COMPANY",
+        "cusip": "097023105",
+        "isin": "US0970231058",
+        "weight_pct": 8.896696405787
+      },
+      {
+        "name": "ATI INC",
+        "cusip": "01741R102",
+        "isin": "US01741R1023",
+        "weight_pct": 1.886775694535
+      },
+      {
+        "name": "WOODWARD, INC.",
+        "cusip": "980745103",
+        "isin": "US9807451037",
+        "weight_pct": 1.778103866774
+      },
+      {
+        "name": "ASTRONICS CORPORATION",
+        "cusip": "046433108",
+        "isin": "US0464331083",
+        "weight_pct": 0.180033043323
+      },
+      {
+        "name": "GENERAL ELECTRIC COMPANY",
+        "cusip": "369604301",
+        "isin": "US3696043013",
+        "weight_pct": 22.61486180453
+      },
+      {
+        "name": "AXON ENTERPRISE, INC.",
+        "cusip": "05464C101",
+        "isin": "US05464C1018",
+        "weight_pct": 3.169599226668
+      },
+      {
+        "name": "DUCOMMUN INCORPORATED",
+        "cusip": "264147109",
+        "isin": "US2641471097",
+        "weight_pct": 0.18007570188
+      },
+      {
+        "name": "BWX TECHNOLOGIES, INC.",
+        "cusip": "05605H100",
+        "isin": "US05605H1005",
+        "weight_pct": 1.250886040269
+      },
+      {
+        "name": "REDWIRE CORPORATION",
+        "cusip": "75776W103",
+        "isin": "US75776W1036",
+        "weight_pct": 0.095411885383
+      },
+      {
+        "name": "TRANSDIGM GROUP INCORPORATED",
+        "cusip": "893641100",
+        "isin": "US8936411003",
+        "weight_pct": 4.585145904676
+      },
+      {
+        "name": "V2X, INC.",
+        "cusip": "92242T101",
+        "isin": "US92242T1016",
+        "weight_pct": 0.106301373898
+      },
+      {
+        "name": "AEROVIRONMENT, INC.",
+        "cusip": "008073108",
+        "isin": "US0080731088",
+        "weight_pct": 0.373834242321
+      },
+      {
+        "name": "BETA Technologies Inc",
+        "cusip": "086921103",
+        "isin": "US0869211039",
+        "weight_pct": 0.036510865859
+      },
+      {
+        "name": "TEXTRON INC.",
+        "cusip": "883203101",
+        "isin": "US8832031012",
+        "weight_pct": 1.118871842769
+      },
+      {
+        "name": "FIREFLY AEROSPACE INC.",
+        "cusip": "31816X106",
+        "isin": "US31816X1063",
+        "weight_pct": 0.067589552996
+      },
+      {
+        "name": "HOWMET AEROSPACE INC.",
+        "cusip": "443201108",
+        "isin": "US4432011082",
+        "weight_pct": 4.497175281523
+      },
+      {
+        "name": "VOYAGER TECHNOLOGIES, INC.",
+        "cusip": "92892B103",
+        "isin": "US92892B1035",
+        "weight_pct": 0.028984361492
+      },
+      {
+        "name": "CARPENTER TECHNOLOGY CORPORATION",
+        "cusip": "144285103",
+        "isin": "US1442851036",
+        "weight_pct": 2.149822703789
+      },
+      {
+        "name": "CADRE HOLDINGS, INC.",
+        "cusip": "12763L105",
+        "isin": "US12763L1052",
+        "weight_pct": 0.06068493004
+      },
+      {
+        "name": "AAR CORP.",
+        "cusip": "000361105",
+        "isin": "US0003611052",
+        "weight_pct": 0.393819354536
+      },
+      {
+        "name": "STURM, RUGER & COMPANY, INC.",
+        "cusip": "864159108",
+        "isin": "US8641591081",
+        "weight_pct": 0.042275636843
+      },
+      {
+        "name": "VIRGIN GALACTIC HOLDINGS, INC.",
+        "cusip": "92766K403",
+        "isin": "US92766K4031",
+        "weight_pct": 0.020365237753
+      },
+      {
+        "name": "HEICO CORPORATION",
+        "cusip": "422806208",
+        "isin": "US4228062083",
+        "weight_pct": 1.404236171445
+      },
+      {
+        "name": "INTUITIVE MACHINES, INC.",
+        "cusip": "46125A100",
+        "isin": "US46125A1007",
+        "weight_pct": 0.189340455045
+      },
+      {
+        "name": "VSE CORPORATION",
+        "cusip": "918284100",
+        "isin": "US9182841000",
+        "weight_pct": 0.450148141583
+      },
+      {
+        "name": "Loar Holdings Inc",
+        "cusip": "53947R105",
+        "isin": "US53947R1059",
+        "weight_pct": 0.200905076981
+      },
+      {
+        "name": "RED CAT HOLDINGS, INC.",
+        "cusip": "75644T100",
+        "isin": "US75644T1007",
+        "weight_pct": 0.098487991605
+      },
+      {
+        "name": "SMITH & WESSON BRANDS, INC.",
+        "cusip": "831754106",
+        "isin": "US8317541063",
+        "weight_pct": 0.046879265241
+      },
+      {
+        "name": "NATIONAL PRESTO INDUSTRIES, INC.",
+        "cusip": "637215104",
+        "isin": "US6372151042",
+        "weight_pct": 0.046419180273
+      },
+      {
+        "name": "ROCKET LAB CORPORATION",
+        "cusip": "773121108",
+        "isin": "US7731211089",
+        "weight_pct": 3.63144121682
+      },
+      {
+        "name": "L3HARRIS TECHNOLOGIES, INC.",
+        "cusip": "502431109",
+        "isin": "US5024311095",
+        "weight_pct": 3.797338366052
+      },
+      {
+        "name": "Archer Aviation Inc",
+        "cusip": "03945R102",
+        "isin": "US03945R1023",
+        "weight_pct": 0.2114179589
+      },
+      {
+        "name": "GENERAL DYNAMICS CORPORATION",
+        "cusip": "369550108",
+        "isin": "US3695501086",
+        "weight_pct": 4.33431977582
+      },
+      {
+        "name": "York Space Systems Inc",
+        "cusip": "987084100",
+        "isin": "US9870841007",
+        "weight_pct": 0.03298311167
+      },
+      {
+        "name": "Northrop Grumman Corporation",
+        "cusip": "666807102",
+        "isin": "US6668071029",
+        "weight_pct": 3.920457619819
+      },
+      {
+        "name": "HEICO CORPORATION",
+        "cusip": "422806109",
+        "isin": "US4228061093",
+        "weight_pct": 1.005863954176
+      },
+      {
+        "name": "HUNTINGTON INGALLS INDUSTRIES, INC.",
+        "cusip": "446413106",
+        "isin": "US4464131063",
+        "weight_pct": 0.773617381316
+      },
+      {
+        "name": "MERCURY SYSTEMS, INC.",
+        "cusip": "589378108",
+        "isin": "US5893781089",
+        "weight_pct": 0.45385736819
+      },
+      {
+        "name": "ASTRONICS CORPORATION",
+        "cusip": "046433207",
+        "isin": "US0464332073",
+        "weight_pct": 0.036196533633
+      }
+    ]
+  },
+  {
+    "ticker": "KRE",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-28T16:22:09.000Z",
+    "retrieved_at": "2026-11-29T01:10:39+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1064642/000141036826089196/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "Amalgamated Financial Corp",
+        "cusip": "022671101",
+        "isin": "US0226711010",
+        "weight_pct": 0.190925156952
+      },
+      {
+        "name": "Amerant Bancorp Inc",
+        "cusip": "023576101",
+        "isin": "US0235761014",
+        "weight_pct": 0.20437412806
+      },
+      {
+        "name": "Ameris Bancorp",
+        "cusip": "03076K108",
+        "isin": "US03076K1088",
+        "weight_pct": 1.317857522343
+      },
+      {
+        "name": "Arrow Financial Corp",
+        "cusip": "042744102",
+        "isin": "US0427441029",
+        "weight_pct": 0.110556701788
+      },
+      {
+        "name": "Associated Banc-Corp",
+        "cusip": "045487105",
+        "isin": "US0454871056",
+        "weight_pct": 1.358875381354
+      },
+      {
+        "name": "Atlantic Union Bankshares Corp",
+        "cusip": "04911A107",
+        "isin": "US04911A1079",
+        "weight_pct": 1.366967635021
+      },
+      {
+        "name": "Axos Financial Inc",
+        "cusip": "05465C100",
+        "isin": "US05465C1009",
+        "weight_pct": 1.176806984721
+      },
+      {
+        "name": "BOK Financial Corp",
+        "cusip": "05561Q201",
+        "isin": "US05561Q2012",
+        "weight_pct": 1.333741611341
+      },
+      {
+        "name": "BancFirst Corp",
+        "cusip": "05945F103",
+        "isin": "US05945F1030",
+        "weight_pct": 0.47382486249
+      },
+      {
+        "name": "Bancorp Inc/The",
+        "cusip": "05969A105",
+        "isin": "US05969A1051",
+        "weight_pct": 0.971644795112
+      },
+      {
+        "name": "Banc of California Inc",
+        "cusip": "05990K106",
+        "isin": "US05990K1060",
+        "weight_pct": 1.314092596947
+      },
+      {
+        "name": "Bank First Corp",
+        "cusip": "06211J100",
+        "isin": "US06211J1007",
+        "weight_pct": 0.447672300109
+      },
+      {
+        "name": "Bank of Hawaii Corp",
+        "cusip": "062540109",
+        "isin": "US0625401098",
+        "weight_pct": 1.064574758825
+      },
+      {
+        "name": "Bank OZK",
+        "cusip": "06417N103",
+        "isin": "US06417N1037",
+        "weight_pct": 1.289961200175
+      },
+      {
+        "name": "BankUnited Inc",
+        "cusip": "06652K103",
+        "isin": "US06652K1034",
+        "weight_pct": 1.200861458
+      },
+      {
+        "name": "Banner Corp",
+        "cusip": "06652V208",
+        "isin": "US06652V2088",
+        "weight_pct": 0.555249179317
+      },
+      {
+        "name": "Bar Harbor Bankshares",
+        "cusip": "066849100",
+        "isin": "US0668491006",
+        "weight_pct": 0.124874291537
+      },
+      {
+        "name": "Beacon Financial Corp",
+        "cusip": "084680107",
+        "isin": "US0846801076",
+        "weight_pct": 0.762249642592
+      },
+      {
+        "name": "Burke & Herbert Financial Services Corp",
+        "cusip": "12135Y108",
+        "isin": "US12135Y1082",
+        "weight_pct": 0.27313663157
+      },
+      {
+        "name": "Business First Bancshares Inc",
+        "cusip": "12326C105",
+        "isin": "US12326C1053",
+        "weight_pct": 0.171478361098
+      },
+      {
+        "name": "Byline Bancorp Inc",
+        "cusip": "124411109",
+        "isin": "US1244111092",
+        "weight_pct": 0.203646849979
+      },
+      {
+        "name": "CNB Financial Corp/PA",
+        "cusip": "126128107",
+        "isin": "US1261281075",
+        "weight_pct": 0.140097443279
+      },
+      {
+        "name": "CVB Financial Corp",
+        "cusip": "126600105",
+        "isin": "US1266001056",
+        "weight_pct": 1.103066563552
+      },
+      {
+        "name": "Camden National Corp",
+        "cusip": "133034108",
+        "isin": "US1330341082",
+        "weight_pct": 0.167171161288
+      },
+      {
+        "name": "Capital City Bank Group Inc",
+        "cusip": "139674105",
+        "isin": "US1396741050",
+        "weight_pct": 0.137984312208
+      },
+      {
+        "name": "Capitol Federal Financial Inc",
+        "cusip": "14057J101",
+        "isin": "US14057J1016",
+        "weight_pct": 0.237122413164
+      },
+      {
+        "name": "Carter Bankshares Inc",
+        "cusip": "146103106",
+        "isin": "US1461031064",
+        "weight_pct": 0.271560351938
+      },
+      {
+        "name": "Cathay General Bancorp",
+        "cusip": "149150104",
+        "isin": "US1491501045",
+        "weight_pct": 0.750301832397
+      },
+      {
+        "name": "Central BanCo Inc",
+        "cusip": "152413100",
+        "isin": "US1524131000",
+        "weight_pct": 0.53422540365
+      },
+      {
+        "name": "Central Pacific Financial Corp",
+        "cusip": "154760409",
+        "isin": "US1547604090",
+        "weight_pct": 0.162767729952
+      },
+      {
+        "name": "ChoiceOne Financial Services Inc",
+        "cusip": "170386106",
+        "isin": "US1703861062",
+        "weight_pct": 0.07699880627
+      },
+      {
+        "name": "Citizens Financial Group Inc",
+        "cusip": "174610105",
+        "isin": "US1746101054",
+        "weight_pct": 1.363256841902
+      },
+      {
+        "name": "City Holding Co",
+        "cusip": "177835105",
+        "isin": "US1778351056",
+        "weight_pct": 0.470012341668
+      },
+      {
+        "name": "Civista Bancshares Inc",
+        "cusip": "178867107",
+        "isin": "US1788671071",
+        "weight_pct": 0.067975729669
+      },
+      {
+        "name": "Coastal Financial Corp/WA",
+        "cusip": "19046P209",
+        "isin": "US19046P2092",
+        "weight_pct": 0.414521721294
+      },
+      {
+        "name": "Columbia Banking System Inc",
+        "cusip": "197236102",
+        "isin": "US1972361026",
+        "weight_pct": 1.336091626765
+      },
+      {
+        "name": "Columbia Financial Inc",
+        "cusip": "197641103",
+        "isin": "US1976411033",
+        "weight_pct": 0.191557793945
+      },
+      {
+        "name": "Commerce Bancshares Inc/MO",
+        "cusip": "200525103",
+        "isin": "US2005251036",
+        "weight_pct": 1.33772501344
+      },
+      {
+        "name": "Community Financial System Inc",
+        "cusip": "203607106",
+        "isin": "US2036071064",
+        "weight_pct": 0.503355748286
+      },
+      {
+        "name": "Community West Bancshares",
+        "cusip": "203937107",
+        "isin": "US2039371073",
+        "weight_pct": 0.163935866756
+      },
+      {
+        "name": "Community Trust Bancorp Inc",
+        "cusip": "204149108",
+        "isin": "US2041491083",
+        "weight_pct": 0.198789122101
+      },
+      {
+        "name": "ConnectOne Bancorp Inc",
+        "cusip": "20786W107",
+        "isin": "US20786W1071",
+        "weight_pct": 0.318622262827
+      },
+      {
+        "name": "Cullen/Frost Bankers Inc",
+        "cusip": "229899109",
+        "isin": "US2298991090",
+        "weight_pct": 1.351444353961
+      },
+      {
+        "name": "Customers Bancorp Inc",
+        "cusip": "23204G100",
+        "isin": "US23204G1004",
+        "weight_pct": 0.905329079034
+      },
+      {
+        "name": "Dime Commercial Bancshares Inc",
+        "cusip": "25432X102",
+        "isin": "US25432X1028",
+        "weight_pct": 0.334809566243
+      },
+      {
+        "name": "Eagle Bancorp Inc",
+        "cusip": "268948106",
+        "isin": "US2689481065",
+        "weight_pct": 0.241856851185
+      },
+      {
+        "name": "East West Bancorp Inc",
+        "cusip": "27579R104",
+        "isin": "US27579R1041",
+        "weight_pct": 1.273728673594
+      },
+      {
+        "name": "Eastern Bankshares Inc",
+        "cusip": "27627N105",
+        "isin": "US27627N1054",
+        "weight_pct": 1.292087158755
+      },
+      {
+        "name": "Enterprise Financial Services Corp",
+        "cusip": "293712105",
+        "isin": "US2937121059",
+        "weight_pct": 0.532218072892
+      },
+      {
+        "name": "Equity Bancshares Inc",
+        "cusip": "29460X109",
+        "isin": "US29460X1090",
+        "weight_pct": 0.160549051932
+      },
+      {
+        "name": "Esquire Financial Holdings Inc",
+        "cusip": "29667J101",
+        "isin": "US29667J1016",
+        "weight_pct": 0.407547283383
+      },
+      {
+        "name": "FNB Corp/PA",
+        "cusip": "302520101",
+        "isin": "US3025201019",
+        "weight_pct": 1.331613356657
+      },
+      {
+        "name": "FB Financial Corp",
+        "cusip": "30257X104",
+        "isin": "US30257X1046",
+        "weight_pct": 0.552278223656
+      },
+      {
+        "name": "Farmers National Banc Corp",
+        "cusip": "309627107",
+        "isin": "US3096271073",
+        "weight_pct": 0.165281849939
+      },
+      {
+        "name": "Financial Institutions Inc",
+        "cusip": "317585404",
+        "isin": "US3175854047",
+        "weight_pct": 0.128025756121
+      },
+      {
+        "name": "First BanCorp/Puerto Rico",
+        "cusip": "318672706",
+        "isin": "PR3186727065",
+        "weight_pct": 1.039535151439
+      },
+      {
+        "name": "First Bancorp/Southern Pines NC",
+        "cusip": "318910106",
+        "isin": "US3189101062",
+        "weight_pct": 0.423748703704
+      },
+      {
+        "name": "First Busey Corp",
+        "cusip": "319383204",
+        "isin": "US3193832041",
+        "weight_pct": 0.539133557636
+      },
+      {
+        "name": "First Commonwealth Financial Corp",
+        "cusip": "319829107",
+        "isin": "US3198291078",
+        "weight_pct": 0.480470358605
+      },
+      {
+        "name": "First Financial Bancorp",
+        "cusip": "320209109",
+        "isin": "US3202091092",
+        "weight_pct": 0.806045818272
+      },
+      {
+        "name": "First Financial Bankshares Inc",
+        "cusip": "32020R109",
+        "isin": "US32020R1095",
+        "weight_pct": 0.82478846691
+      },
+      {
+        "name": "First Financial Corp",
+        "cusip": "320218100",
+        "isin": "US3202181000",
+        "weight_pct": 0.179497892357
+      },
+      {
+        "name": "First Horizon Corp",
+        "cusip": "320517105",
+        "isin": "US3205171057",
+        "weight_pct": 1.310972130823
+      },
+      {
+        "name": "First Hawaiian Inc",
+        "cusip": "32051X108",
+        "isin": "US32051X1081",
+        "weight_pct": 1.322163881472
+      },
+      {
+        "name": "First Interstate BancSystem Inc",
+        "cusip": "32055Y201",
+        "isin": "US32055Y2019",
+        "weight_pct": 1.345622816377
+      },
+      {
+        "name": "First Merchants Corp",
+        "cusip": "320817109",
+        "isin": "US3208171096",
+        "weight_pct": 0.526685240644
+      },
+      {
+        "name": "1st Source Corp",
+        "cusip": "336901103",
+        "isin": "US3369011032",
+        "weight_pct": 0.347897957884
+      },
+      {
+        "name": "Firstsun Capital Bancorp",
+        "cusip": "33767U107",
+        "isin": "US33767U1079",
+        "weight_pct": 0.258252675401
+      },
+      {
+        "name": "Fulton Financial Corp",
+        "cusip": "360271100",
+        "isin": "US3602711000",
+        "weight_pct": 1.345674835664
+      },
+      {
+        "name": "Glacier Bancorp Inc",
+        "cusip": "37637Q105",
+        "isin": "US37637Q1058",
+        "weight_pct": 1.361262939893
+      },
+      {
+        "name": "Great Southern Bancorp Inc",
+        "cusip": "390905107",
+        "isin": "US3909051076",
+        "weight_pct": 0.205637117757
+      },
+      {
+        "name": "Hancock Whitney Corp",
+        "cusip": "410120109",
+        "isin": "US4101201097",
+        "weight_pct": 1.333121006743
+      },
+      {
+        "name": "Hanmi Financial Corp",
+        "cusip": "410495204",
+        "isin": "US4104952043",
+        "weight_pct": 0.238605510084
+      },
+      {
+        "name": "Heritage Financial Corp/WA",
+        "cusip": "42722X106",
+        "isin": "US42722X1063",
+        "weight_pct": 0.243524067421
+      },
+      {
+        "name": "Hilltop Holdings Inc",
+        "cusip": "432748101",
+        "isin": "US4327481010",
+        "weight_pct": 0.41663068208
+      },
+      {
+        "name": "Hingham Institution For Savings The",
+        "cusip": "433323102",
+        "isin": "US4333231029",
+        "weight_pct": 0.317964368056
+      },
+      {
+        "name": "Home BancShares Inc/AR",
+        "cusip": "436893200",
+        "isin": "US4368932004",
+        "weight_pct": 1.306966541913
+      },
+      {
+        "name": "Home Bancorp Inc",
+        "cusip": "43689E107",
+        "isin": "US43689E1073",
+        "weight_pct": 0.231700413924
+      },
+      {
+        "name": "Mechanics Bancorp",
+        "cusip": "43785V102",
+        "isin": "US43785V1026",
+        "weight_pct": 0.230703798454
+      },
+      {
+        "name": "HomeTrust Bancshares Inc",
+        "cusip": "437872104",
+        "isin": "US4378721041",
+        "weight_pct": 0.106789489359
+      },
+      {
+        "name": "Hope Bancorp Inc",
+        "cusip": "43940T109",
+        "isin": "US43940T1097",
+        "weight_pct": 0.370405030251
+      },
+      {
+        "name": "Horizon Bancorp Inc/IN",
+        "cusip": "440407104",
+        "isin": "US4404071049",
+        "weight_pct": 0.201550351738
+      },
+      {
+        "name": "Huntington Bancshares Inc/OH",
+        "cusip": "446150104",
+        "isin": "US4461501045",
+        "weight_pct": 1.330735013327
+      },
+      {
+        "name": "Independent Bank Corp",
+        "cusip": "453836108",
+        "isin": "US4538361084",
+        "weight_pct": 0.883854526082
+      },
+      {
+        "name": "Independent Bank Corp/MI",
+        "cusip": "453838609",
+        "isin": "US4538386099",
+        "weight_pct": 0.191922975536
+      },
+      {
+        "name": "International Bancshares Corp",
+        "cusip": "459044103",
+        "isin": "US4590441030",
+        "weight_pct": 0.775214349033
+      },
+      {
+        "name": "Kearny Financial Corp/MD",
+        "cusip": "48716P108",
+        "isin": "US48716P1084",
+        "weight_pct": 0.090321562118
+      },
+      {
+        "name": "Lakeland Financial Corp",
+        "cusip": "511656100",
+        "isin": "US5116561003",
+        "weight_pct": 0.323104661239
+      },
+      {
+        "name": "Live Oak Bancshares Inc",
+        "cusip": "53803X105",
+        "isin": "US53803X1054",
+        "weight_pct": 0.304548218536
+      },
+      {
+        "name": "M&T Bank Corp",
+        "cusip": "55261F104",
+        "isin": "US55261F1049",
+        "weight_pct": 1.3435339157
+      },
+      {
+        "name": "Mercantile Bank Corp",
+        "cusip": "587376104",
+        "isin": "US5873761044",
+        "weight_pct": 0.204936997582
+      },
+      {
+        "name": "Pathward Financial Inc",
+        "cusip": "59100U108",
+        "isin": "US59100U1088",
+        "weight_pct": 0.654101104576
+      },
+      {
+        "name": "Metropolitan Bank Holding Corp",
+        "cusip": "591774104",
+        "isin": "US5917741044",
+        "weight_pct": 0.403708976115
+      },
+      {
+        "name": "Mid Penn Bancorp Inc",
+        "cusip": "59540G107",
+        "isin": "US59540G1076",
+        "weight_pct": 0.169458458938
+      },
+      {
+        "name": "Midland States Bancorp Inc",
+        "cusip": "597742105",
+        "isin": "US5977421057",
+        "weight_pct": 0.112984737492
+      },
+      {
+        "name": "NBT Bancorp Inc",
+        "cusip": "628778102",
+        "isin": "US6287781024",
+        "weight_pct": 0.402273249104
+      },
+      {
+        "name": "National Bank Holdings Corp",
+        "cusip": "633707104",
+        "isin": "US6337071046",
+        "weight_pct": 0.539462038058
+      },
+      {
+        "name": "NB Bancorp Inc",
+        "cusip": "63945M107",
+        "isin": "US63945M1071",
+        "weight_pct": 0.200613164942
+      },
+      {
+        "name": "Flagstar Bank NA",
+        "cusip": "649445400",
+        "isin": "US6494454001",
+        "weight_pct": 1.304098256108
+      },
+      {
+        "name": "Nicolet Bankshares Inc",
+        "cusip": "65406E102",
+        "isin": "US65406E1029",
+        "weight_pct": 0.927342768982
+      },
+      {
+        "name": "Northeast Bank",
+        "cusip": "66405S100",
+        "isin": "US66405S1006",
+        "weight_pct": 0.453191217132
+      },
+      {
+        "name": "Northfield Bancorp Inc",
+        "cusip": "66611T108",
+        "isin": "US66611T1088",
+        "weight_pct": 0.116461446561
+      },
+      {
+        "name": "Northrim BanCorp Inc",
+        "cusip": "666762109",
+        "isin": "US6667621097",
+        "weight_pct": 0.112369684977
+      },
+      {
+        "name": "Northwest Bancshares Inc",
+        "cusip": "667340103",
+        "isin": "US6673401039",
+        "weight_pct": 0.526548495877
+      },
+      {
+        "name": "OFG Bancorp",
+        "cusip": "67103X102",
+        "isin": "PR67103X1020",
+        "weight_pct": 0.404460239243
+      },
+      {
+        "name": "OceanFirst Financial Corp",
+        "cusip": "675234108",
+        "isin": "US6752341080",
+        "weight_pct": 0.441694438852
+      },
+      {
+        "name": "Old National Bancorp/IN",
+        "cusip": "680033107",
+        "isin": "US6800331075",
+        "weight_pct": 1.343286304383
+      },
+      {
+        "name": "Old Second Bancorp Inc",
+        "cusip": "680277100",
+        "isin": "US6802771005",
+        "weight_pct": 0.280853735508
+      },
+      {
+        "name": "Origin Bancorp Inc",
+        "cusip": "68621T102",
+        "isin": "US68621T1025",
+        "weight_pct": 0.280932020124
+      },
+      {
+        "name": "Orrstown Financial Services Inc",
+        "cusip": "687380105",
+        "isin": "US6873801053",
+        "weight_pct": 0.1641459242
+      },
+      {
+        "name": "Park National Corp",
+        "cusip": "700658107",
+        "isin": "US7006581075",
+        "weight_pct": 0.493638743017
+      },
+      {
+        "name": "Peapack-Gladstone Financial Corp",
+        "cusip": "704699107",
+        "isin": "US7046991078",
+        "weight_pct": 0.15825514465
+      },
+      {
+        "name": "Peoples Bancorp Inc/OH",
+        "cusip": "709789101",
+        "isin": "US7097891011",
+        "weight_pct": 0.261526035388
+      },
+      {
+        "name": "Pinnacle Financial Partners Inc",
+        "cusip": "72348N109",
+        "isin": "US72348N1090",
+        "weight_pct": 1.369487274391
+      },
+      {
+        "name": "Popular Inc",
+        "cusip": "733174700",
+        "isin": "PR7331747001",
+        "weight_pct": 1.328865785927
+      },
+      {
+        "name": "Preferred Bank/Los Angeles CA",
+        "cusip": "740367404",
+        "isin": "US7403674044",
+        "weight_pct": 0.365953603506
+      },
+      {
+        "name": "Prosperity Bancshares Inc",
+        "cusip": "743606105",
+        "isin": "US7436061052",
+        "weight_pct": 1.298012503489
+      },
+      {
+        "name": "Provident Financial Services Inc",
+        "cusip": "74386T105",
+        "isin": "US74386T1051",
+        "weight_pct": 0.737834588158
+      },
+      {
+        "name": "QCR Holdings Inc",
+        "cusip": "74727A104",
+        "isin": "US74727A1043",
+        "weight_pct": 0.305540609926
+      },
+      {
+        "name": "Red River Bancshares Inc",
+        "cusip": "75686R202",
+        "isin": "US75686R2022",
+        "weight_pct": 0.202020548022
+      },
+      {
+        "name": "Regions Financial Corp",
+        "cusip": "7591EP100",
+        "isin": "US7591EP1005",
+        "weight_pct": 1.335600138357
+      },
+      {
+        "name": "Renasant Corp",
+        "cusip": "75970E107",
+        "isin": "US75970E1073",
+        "weight_pct": 0.900054834848
+      },
+      {
+        "name": "Republic Bancorp Inc/KY",
+        "cusip": "760281204",
+        "isin": "US7602812049",
+        "weight_pct": 0.199151130198
+      },
+      {
+        "name": "S&T Bancorp Inc",
+        "cusip": "783859101",
+        "isin": "US7838591011",
+        "weight_pct": 0.373579068761
+      },
+      {
+        "name": "Seacoast Banking Corp of Florida",
+        "cusip": "811707801",
+        "isin": "US8117078019",
+        "weight_pct": 0.820602151787
+      },
+      {
+        "name": "ServisFirst Bancshares Inc",
+        "cusip": "81768T108",
+        "isin": "US81768T1088",
+        "weight_pct": 0.754099672625
+      },
+      {
+        "name": "Shore Bancshares Inc",
+        "cusip": "825107105",
+        "isin": "US8251071051",
+        "weight_pct": 0.150965789027
+      },
+      {
+        "name": "Simmons First National Corp",
+        "cusip": "828730200",
+        "isin": "US8287302009",
+        "weight_pct": 0.804864757339
+      },
+      {
+        "name": "SmartFinancial Inc",
+        "cusip": "83190L208",
+        "isin": "US83190L2088",
+        "weight_pct": 0.095628558064
+      },
+      {
+        "name": "South Plains Financial Inc",
+        "cusip": "83946P107",
+        "isin": "US83946P1075",
+        "weight_pct": 0.151079160745
+      },
+      {
+        "name": "California BanCorp",
+        "cusip": "84252A106",
+        "isin": "US84252A1060",
+        "weight_pct": 0.115752001049
+      },
+      {
+        "name": "Southern First Bancshares Inc",
+        "cusip": "842873101",
+        "isin": "US8428731017",
+        "weight_pct": 0.22610025967
+      },
+      {
+        "name": "Southern Missouri Bancorp Inc",
+        "cusip": "843380106",
+        "isin": "US8433801060",
+        "weight_pct": 0.188323873195
+      },
+      {
+        "name": "Southside Bancshares Inc",
+        "cusip": "84470P109",
+        "isin": "US84470P1093",
+        "weight_pct": 0.106469681561
+      },
+      {
+        "name": "SOUTHSTATE BANK CORP",
+        "cusip": "84472E102",
+        "isin": "US84472E1029",
+        "weight_pct": 1.306237623818
+      },
+      {
+        "name": "Stellar Bancorp Inc",
+        "cusip": "858927106",
+        "isin": "US8589271068",
+        "weight_pct": 0.38254893794
+      },
+      {
+        "name": "Stock Yards Bancorp Inc",
+        "cusip": "861025104",
+        "isin": "US8610251048",
+        "weight_pct": 0.418790799322
+      },
+      {
+        "name": "TFS Financial Corp",
+        "cusip": "87240R107",
+        "isin": "US87240R1077",
+        "weight_pct": 0.427395166672
+      },
+      {
+        "name": "Texas Capital Bancshares Inc",
+        "cusip": "88224Q107",
+        "isin": "US88224Q1076",
+        "weight_pct": 1.302595157304
+      },
+      {
+        "name": "Third Coast Bancshares Inc",
+        "cusip": "88422P109",
+        "isin": "US88422P1093",
+        "weight_pct": 0.104569294316
+      },
+      {
+        "name": "Tompkins Financial Corp",
+        "cusip": "890110109",
+        "isin": "US8901101092",
+        "weight_pct": 0.169514546827
+      },
+      {
+        "name": "Towne Bank/Portsmouth VA",
+        "cusip": "89214P109",
+        "isin": "US89214P1093",
+        "weight_pct": 0.618934296861
+      },
+      {
+        "name": "TriCo Bancshares",
+        "cusip": "896095106",
+        "isin": "US8960951064",
+        "weight_pct": 0.227033902104
+      },
+      {
+        "name": "Triumph Financial Inc",
+        "cusip": "89679E300",
+        "isin": "US89679E3009",
+        "weight_pct": 0.572747984272
+      },
+      {
+        "name": "Truist Financial Corp",
+        "cusip": "89832Q109",
+        "isin": "US89832Q1094",
+        "weight_pct": 1.265431517958
+      },
+      {
+        "name": "TrustCo Bank Corp NY",
+        "cusip": "898349204",
+        "isin": "US8983492047",
+        "weight_pct": 0.177378334135
+      },
+      {
+        "name": "Trustmark Corp",
+        "cusip": "898402102",
+        "isin": "US8984021027",
+        "weight_pct": 0.562617009844
+      },
+      {
+        "name": "UMB Financial Corp",
+        "cusip": "902788108",
+        "isin": "US9027881088",
+        "weight_pct": 1.367437566548
+      },
+      {
+        "name": "United Community Banks Inc/GA",
+        "cusip": "90984P303",
+        "isin": "US90984P3038",
+        "weight_pct": 0.910116342214
+      },
+      {
+        "name": "United Bankshares Inc/WV",
+        "cusip": "909907107",
+        "isin": "US9099071071",
+        "weight_pct": 1.290725303469
+      },
+      {
+        "name": "Univest Financial Corp",
+        "cusip": "915271100",
+        "isin": "US9152711001",
+        "weight_pct": 0.229526281461
+      },
+      {
+        "name": "Valley National Bancorp",
+        "cusip": "919794107",
+        "isin": "US9197941076",
+        "weight_pct": 1.307679856247
+      },
+      {
+        "name": "WSFS Financial Corp",
+        "cusip": "929328102",
+        "isin": "US9293281021",
+        "weight_pct": 0.937121237437
+      },
+      {
+        "name": "WaFd Inc",
+        "cusip": "938824109",
+        "isin": "US9388241096",
+        "weight_pct": 0.734092649329
+      },
+      {
+        "name": "Washington Trust Bancorp Inc",
+        "cusip": "940610108",
+        "isin": "US9406101082",
+        "weight_pct": 0.212541524494
+      },
+      {
+        "name": "Webster Financial Corp",
+        "cusip": "947890109",
+        "isin": "US9478901096",
+        "weight_pct": 1.344674740174
+      },
+      {
+        "name": "WesBanco Inc",
+        "cusip": "950810101",
+        "isin": "US9508101014",
+        "weight_pct": 0.772270110791
+      },
+      {
+        "name": "Westamerica BanCorp",
+        "cusip": "957090103",
+        "isin": "US9570901036",
+        "weight_pct": 0.351200386244
+      },
+      {
+        "name": "Western Alliance Bancorp",
+        "cusip": "957638109",
+        "isin": "US9576381092",
+        "weight_pct": 1.273722797263
+      },
+      {
+        "name": "Wintrust Financial Corp",
+        "cusip": "97650W108",
+        "isin": "US97650W1080",
+        "weight_pct": 1.313463451787
+      },
+      {
+        "name": "Zions Bancorp NA",
+        "cusip": "989701107",
+        "isin": "US9897011071",
+        "weight_pct": 1.328706291504
+      }
+    ]
+  },
+  {
+    "ticker": "XLB",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-28T16:23:11.000Z",
+    "retrieved_at": "2026-11-29T01:10:40+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1064641/000141036826089261/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "Air Products and Chemicals Inc",
+        "cusip": "009158106",
+        "isin": "US0091581068",
+        "weight_pct": 4.622113174083
+      },
+      {
+        "name": "Albemarle Corp",
+        "cusip": "012653101",
+        "isin": "US0126531013",
+        "weight_pct": 2.131113106935
+      },
+      {
+        "name": "Avery Dennison Corp",
+        "cusip": "053611109",
+        "isin": "US0536111091",
+        "weight_pct": 1.661872450416
+      },
+      {
+        "name": "Ball Corp",
+        "cusip": "058498106",
+        "isin": "US0584981064",
+        "weight_pct": 2.223326690729
+      },
+      {
+        "name": "CF Industries Holdings Inc",
+        "cusip": "125269100",
+        "isin": "US1252691001",
+        "weight_pct": 2.225791271737
+      },
+      {
+        "name": "Corteva Inc",
+        "cusip": "22052L104",
+        "isin": "US22052L1044",
+        "weight_pct": 4.958234925028
+      },
+      {
+        "name": "Dow Inc",
+        "cusip": "260557103",
+        "isin": "US2605571031",
+        "weight_pct": 2.638974269841
+      },
+      {
+        "name": "DuPont de Nemours Inc",
+        "cusip": "26614N201",
+        "isin": "US26614N2018",
+        "weight_pct": 2.480323338407
+      },
+      {
+        "name": "Ecolab Inc",
+        "cusip": "278865100",
+        "isin": "US2788651006",
+        "weight_pct": 4.726056406438
+      },
+      {
+        "name": "Freeport-McMoRan Inc",
+        "cusip": "35671D857",
+        "isin": "US35671D8570",
+        "weight_pct": 5.297849904975
+      },
+      {
+        "name": "International Flavors & Fragrances Inc",
+        "cusip": "459506101",
+        "isin": "US4595061015",
+        "weight_pct": 2.70661754799
+      },
+      {
+        "name": "International Paper Co",
+        "cusip": "460146103",
+        "isin": "US4601461035",
+        "weight_pct": 2.69986607644
+      },
+      {
+        "name": "Martin Marietta Materials Inc",
+        "cusip": "573284106",
+        "isin": "US5732841060",
+        "weight_pct": 4.54705365331
+      },
+      {
+        "name": "Mosaic Co/The",
+        "cusip": "61945C103",
+        "isin": "US61945C1036",
+        "weight_pct": 0.901349645422
+      },
+      {
+        "name": "Newmont Corp",
+        "cusip": "651639106",
+        "isin": "US6516391066",
+        "weight_pct": 5.842876871992
+      },
+      {
+        "name": "Nucor Corp",
+        "cusip": "670346105",
+        "isin": "US6703461052",
+        "weight_pct": 3.876493914244
+      },
+      {
+        "name": "PPG Industries Inc",
+        "cusip": "693506107",
+        "isin": "US6935061076",
+        "weight_pct": 3.618108730868
+      },
+      {
+        "name": "Packaging Corp of America",
+        "cusip": "695156109",
+        "isin": "US6951561090",
+        "weight_pct": 2.823433229695
+      },
+      {
+        "name": "Sherwin-Williams Co/The",
+        "cusip": "824348106",
+        "isin": "US8243481061",
+        "weight_pct": 4.938868565985
+      },
+      {
+        "name": "Steel Dynamics Inc",
+        "cusip": "858119100",
+        "isin": "US8581191009",
+        "weight_pct": 3.727536921318
+      },
+      {
+        "name": "Vulcan Materials Co",
+        "cusip": "929160109",
+        "isin": "US9291601097",
+        "weight_pct": 4.716497542323
+      },
+      {
+        "name": "Amcor PLC",
+        "cusip": "000000000",
+        "isin": "JE00BV7DQ550",
+        "weight_pct": 2.682204061627
+      },
+      {
+        "name": "CRH PLC",
+        "cusip": "000000000",
+        "isin": "IE0001827041",
+        "weight_pct": 4.665337760635
+      },
+      {
+        "name": "Linde PLC",
+        "cusip": "000000000",
+        "isin": "IE000S9YS762",
+        "weight_pct": 14.05959437799
+      },
+      {
+        "name": "Smurfit Westrock PLC",
+        "cusip": "000000000",
+        "isin": "IE00028FXN24",
+        "weight_pct": 3.246842547407
+      },
+      {
+        "name": "LyondellBasell Industries NV",
+        "cusip": "000000000",
+        "isin": "NL0009434992",
+        "weight_pct": 1.819449599212
+      }
+    ]
+  },
+  {
+    "ticker": "XLE",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-28T16:27:25.000Z",
+    "retrieved_at": "2026-11-29T01:10:40+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1064641/000141036826089509/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "APA Corp",
+        "cusip": "03743Q108",
+        "isin": "US03743Q1085",
+        "weight_pct": 0.690883886404
+      },
+      {
+        "name": "Baker Hughes Co",
+        "cusip": "05722G100",
+        "isin": "US05722G1004",
+        "weight_pct": 3.304249805146
+      },
+      {
+        "name": "Expand Energy Corp",
+        "cusip": "165167735",
+        "isin": "US1651677353",
+        "weight_pct": 1.309157677546
+      },
+      {
+        "name": "Chevron Corp",
+        "cusip": "166764100",
+        "isin": "US1667641005",
+        "weight_pct": 16.09026176677
+      },
+      {
+        "name": "ConocoPhillips",
+        "cusip": "20825C104",
+        "isin": "US20825C1045",
+        "weight_pct": 6.567131692396
+      },
+      {
+        "name": "Devon Energy Corp",
+        "cusip": "25179M103",
+        "isin": "US25179M1036",
+        "weight_pct": 2.858964043317
+      },
+      {
+        "name": "Diamondback Energy Inc",
+        "cusip": "25278X109",
+        "isin": "US25278X1090",
+        "weight_pct": 2.047579053953
+      },
+      {
+        "name": "EOG Resources Inc",
+        "cusip": "26875P101",
+        "isin": "US26875P1012",
+        "weight_pct": 4.146687783597
+      },
+      {
+        "name": "EQT Corp",
+        "cusip": "26884L109",
+        "isin": "US26884L1098",
+        "weight_pct": 1.995802451583
+      },
+      {
+        "name": "Exxon Mobil Corp",
+        "cusip": "30231G102",
+        "isin": "US30231G1022",
+        "weight_pct": 22.67157977475
+      },
+      {
+        "name": "Halliburton Co",
+        "cusip": "406216101",
+        "isin": "US4062161017",
+        "weight_pct": 1.702043223849
+      },
+      {
+        "name": "Kinder Morgan Inc",
+        "cusip": "49456B101",
+        "isin": "US49456B1017",
+        "weight_pct": 3.756281299875
+      },
+      {
+        "name": "Marathon Petroleum Corp",
+        "cusip": "56585A102",
+        "isin": "US56585A1025",
+        "weight_pct": 4.479266192778
+      },
+      {
+        "name": "Occidental Petroleum Corp",
+        "cusip": "674599105",
+        "isin": "US6745991058",
+        "weight_pct": 2.116372729942
+      },
+      {
+        "name": "ONEOK Inc",
+        "cusip": "682680103",
+        "isin": "US6826801036",
+        "weight_pct": 3.287142766985
+      },
+      {
+        "name": "Phillips 66",
+        "cusip": "718546104",
+        "isin": "US7185461040",
+        "weight_pct": 4.067506949006
+      },
+      {
+        "name": "SLB Ltd",
+        "cusip": "806857108",
+        "isin": "AN8068571086",
+        "weight_pct": 4.092657445464
+      },
+      {
+        "name": "Targa Resources Corp",
+        "cusip": "87612G101",
+        "isin": "US87612G1013",
+        "weight_pct": 3.453989488193
+      },
+      {
+        "name": "Texas Pacific Land Corp",
+        "cusip": "88262P102",
+        "isin": "US88262P1021",
+        "weight_pct": 1.521711015984
+      },
+      {
+        "name": "Valero Energy Corp",
+        "cusip": "91913Y100",
+        "isin": "US91913Y1001",
+        "weight_pct": 4.640925671555
+      },
+      {
+        "name": "Williams Cos Inc/The",
+        "cusip": "969457100",
+        "isin": "US9694571004",
+        "weight_pct": 5.027378473742
+      }
+    ]
+  },
+  {
+    "ticker": "XLF",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-28T16:30:52.000Z",
+    "retrieved_at": "2026-11-29T01:10:41+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1064641/000141036826089671/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "Aflac Inc",
+        "cusip": "001055102",
+        "isin": "US0010551028",
+        "weight_pct": 0.707384970766
+      },
+      {
+        "name": "Allstate Corp/The",
+        "cusip": "020002101",
+        "isin": "US0200021014",
+        "weight_pct": 0.80678219494
+      },
+      {
+        "name": "American Express Co",
+        "cusip": "025816109",
+        "isin": "US0258161092",
+        "weight_pct": 2.370985619797
+      },
+      {
+        "name": "American International Group Inc",
+        "cusip": "026874784",
+        "isin": "US0268747849",
+        "weight_pct": 0.520500394237
+      },
+      {
+        "name": "Ameriprise Financial Inc",
+        "cusip": "03076C106",
+        "isin": "US03076C1062",
+        "weight_pct": 0.543218949808
+      },
+      {
+        "name": "Apollo Global Management Inc",
+        "cusip": "03769M106",
+        "isin": "US03769M1062",
+        "weight_pct": 0.718659354726
+      },
+      {
+        "name": "Ares Management Corp",
+        "cusip": "03990B101",
+        "isin": "US03990B1017",
+        "weight_pct": 0.309234308223
+      },
+      {
+        "name": "Assurant Inc",
+        "cusip": "04621X108",
+        "isin": "US04621X1081",
+        "weight_pct": 0.17524526673
+      },
+      {
+        "name": "Bank of America Corp",
+        "cusip": "060505104",
+        "isin": "US0605051046",
+        "weight_pct": 4.899799691281
+      },
+      {
+        "name": "Bank of New York Mellon Corp/The",
+        "cusip": "064058100",
+        "isin": "US0640581007",
+        "weight_pct": 1.3073052052
+      },
+      {
+        "name": "W R Berkley Corp",
+        "cusip": "084423102",
+        "isin": "US0844231029",
+        "weight_pct": 0.273223591634
+      },
+      {
+        "name": "Berkshire Hathaway Inc",
+        "cusip": "084670702",
+        "isin": "US0846707026",
+        "weight_pct": 12.08282315005
+      },
+      {
+        "name": "Blackstone Inc",
+        "cusip": "09260D107",
+        "isin": "US09260D1072",
+        "weight_pct": 1.151333907942
+      },
+      {
+        "name": "Blackrock Inc",
+        "cusip": "09290D101",
+        "isin": "US09290D1019",
+        "weight_pct": 1.82848882857
+      },
+      {
+        "name": "Brown & Brown Inc",
+        "cusip": "115236101",
+        "isin": "US1152361010",
+        "weight_pct": 0.246303670612
+      },
+      {
+        "name": "Cboe Global Markets Inc",
+        "cusip": "12503M108",
+        "isin": "US12503M1080",
+        "weight_pct": 0.334509040845
+      },
+      {
+        "name": "CME Group Inc",
+        "cusip": "12572Q105",
+        "isin": "US12572Q1058",
+        "weight_pct": 1.053852174304
+      },
+      {
+        "name": "Capital One Financial Corp",
+        "cusip": "14040H105",
+        "isin": "US14040H1059",
+        "weight_pct": 1.644294670431
+      },
+      {
+        "name": "Cincinnati Financial Corp",
+        "cusip": "172062101",
+        "isin": "US1720621010",
+        "weight_pct": 0.377205753403
+      },
+      {
+        "name": "Citigroup Inc",
+        "cusip": "172967424",
+        "isin": "US1729674242",
+        "weight_pct": 3.144101827106
+      },
+      {
+        "name": "Citizens Financial Group Inc",
+        "cusip": "174610105",
+        "isin": "US1746101054",
+        "weight_pct": 0.390286632877
+      },
+      {
+        "name": "Coinbase Global Inc",
+        "cusip": "19260Q107",
+        "isin": "US19260Q1076",
+        "weight_pct": 0.428281184474
+      },
+      {
+        "name": "Corpay Inc",
+        "cusip": "219948106",
+        "isin": "US2199481068",
+        "weight_pct": 0.28692183681
+      },
+      {
+        "name": "Erie Indemnity Co",
+        "cusip": "29530P102",
+        "isin": "US29530P1021",
+        "weight_pct": 0.080238607943
+      },
+      {
+        "name": "FactSet Research Systems Inc",
+        "cusip": "303075105",
+        "isin": "US3030751057",
+        "weight_pct": 0.110396576185
+      },
+      {
+        "name": "Fidelity National Information Services Inc",
+        "cusip": "31620M106",
+        "isin": "US31620M1062",
+        "weight_pct": 0.264700924637
+      },
+      {
+        "name": "Fifth Third Bancorp",
+        "cusip": "316773100",
+        "isin": "US3167731005",
+        "weight_pct": 0.672886619906
+      },
+      {
+        "name": "Fiserv Inc",
+        "cusip": "337738108",
+        "isin": "US3377381088",
+        "weight_pct": 0.344515305489
+      },
+      {
+        "name": "Franklin Resources Inc",
+        "cusip": "354613101",
+        "isin": "US3546131018",
+        "weight_pct": 0.134331278525
+      },
+      {
+        "name": "Arthur J Gallagher & Co",
+        "cusip": "363576109",
+        "isin": "US3635761097",
+        "weight_pct": 0.776806151829
+      },
+      {
+        "name": "Global Payments Inc",
+        "cusip": "37940X102",
+        "isin": "US37940X1028",
+        "weight_pct": 0.222175885335
+      },
+      {
+        "name": "Globe Life Inc",
+        "cusip": "37959E102",
+        "isin": "US37959E1029",
+        "weight_pct": 0.182618589716
+      },
+      {
+        "name": "Goldman Sachs Group Inc/The",
+        "cusip": "38141G104",
+        "isin": "US38141G1040",
+        "weight_pct": 3.929312227408
+      },
+      {
+        "name": "Hartford Insurance Group Inc/The",
+        "cusip": "416515104",
+        "isin": "US4165151048",
+        "weight_pct": 0.478510998074
+      },
+      {
+        "name": "Jack Henry & Associates Inc",
+        "cusip": "426281101",
+        "isin": "US4262811015",
+        "weight_pct": 0.128917724316
+      },
+      {
+        "name": "Huntington Bancshares Inc/OH",
+        "cusip": "446150104",
+        "isin": "US4461501045",
+        "weight_pct": 0.47337350411
+      },
+      {
+        "name": "Interactive Brokers Group Inc",
+        "cusip": "45841N107",
+        "isin": "US45841N1072",
+        "weight_pct": 0.510729307001
+      },
+      {
+        "name": "Intercontinental Exchange Inc",
+        "cusip": "45866F104",
+        "isin": "US45866F1049",
+        "weight_pct": 0.916948513487
+      },
+      {
+        "name": "JPMorgan Chase & Co",
+        "cusip": "46625H100",
+        "isin": "US46625H1005",
+        "weight_pct": 11.55210407687
+      },
+      {
+        "name": "KKR & Co Inc",
+        "cusip": "48251W104",
+        "isin": "US48251W1045",
+        "weight_pct": 0.835784401304
+      },
+      {
+        "name": "KeyCorp",
+        "cusip": "493267108",
+        "isin": "US4932671088",
+        "weight_pct": 0.279787765418
+      },
+      {
+        "name": "Loews Corp",
+        "cusip": "540424108",
+        "isin": "US5404241086",
+        "weight_pct": 0.251591871642
+      },
+      {
+        "name": "M&T Bank Corp",
+        "cusip": "55261F104",
+        "isin": "US55261F1049",
+        "weight_pct": 0.45911005229
+      },
+      {
+        "name": "MSCI Inc",
+        "cusip": "55354G100",
+        "isin": "US55354G1004",
+        "weight_pct": 0.53699748124
+      },
+      {
+        "name": "Marsh & McLennan Cos Inc",
+        "cusip": "571748102",
+        "isin": "US5717481023",
+        "weight_pct": 1.057613948179
+      },
+      {
+        "name": "Mastercard Inc",
+        "cusip": "57636Q104",
+        "isin": "US57636Q1040",
+        "weight_pct": 5.458224446995
+      },
+      {
+        "name": "MetLife Inc",
+        "cusip": "59156R108",
+        "isin": "US59156R1086",
+        "weight_pct": 0.602293007184
+      },
+      {
+        "name": "Moody's Corp",
+        "cusip": "615369105",
+        "isin": "US6153691059",
+        "weight_pct": 0.896322366594
+      },
+      {
+        "name": "Morgan Stanley",
+        "cusip": "617446448",
+        "isin": "US6174464486",
+        "weight_pct": 3.300508900488
+      },
+      {
+        "name": "Nasdaq Inc",
+        "cusip": "631103108",
+        "isin": "US6311031081",
+        "weight_pct": 0.463798682593
+      },
+      {
+        "name": "Northern Trust Corp",
+        "cusip": "665859104",
+        "isin": "US6658591044",
+        "weight_pct": 0.423609263248
+      },
+      {
+        "name": "PNC Financial Services Group Inc/The",
+        "cusip": "693475105",
+        "isin": "US6934751057",
+        "weight_pct": 1.302184845403
+      },
+      {
+        "name": "PayPal Holdings Inc",
+        "cusip": "70450Y103",
+        "isin": "US70450Y1038",
+        "weight_pct": 0.50167758652
+      },
+      {
+        "name": "T Rowe Price Group Inc",
+        "cusip": "74144T108",
+        "isin": "US74144T1088",
+        "weight_pct": 0.320853351158
+      },
+      {
+        "name": "Principal Financial Group Inc",
+        "cusip": "74251V102",
+        "isin": "US74251V1026",
+        "weight_pct": 0.279006640321
+      },
+      {
+        "name": "Progressive Corp/The",
+        "cusip": "743315103",
+        "isin": "US7433151039",
+        "weight_pct": 1.681361683469
+      },
+      {
+        "name": "Prudential Financial Inc",
+        "cusip": "744320102",
+        "isin": "US7443201022",
+        "weight_pct": 0.493303631274
+      },
+      {
+        "name": "Raymond James Financial Inc",
+        "cusip": "754730109",
+        "isin": "US7547301090",
+        "weight_pct": 0.347246491146
+      },
+      {
+        "name": "Regions Financial Corp",
+        "cusip": "7591EP100",
+        "isin": "US7591EP1005",
+        "weight_pct": 0.339445899854
+      },
+      {
+        "name": "Robinhood Markets Inc",
+        "cusip": "770700102",
+        "isin": "US7707001027",
+        "weight_pct": 1.044972010203
+      },
+      {
+        "name": "S&P Global Inc",
+        "cusip": "78409V104",
+        "isin": "US78409V1044",
+        "weight_pct": 1.626219192995
+      },
+      {
+        "name": "Charles Schwab Corp/The",
+        "cusip": "808513105",
+        "isin": "US8085131055",
+        "weight_pct": 1.986738741498
+      },
+      {
+        "name": "Block Inc",
+        "cusip": "852234103",
+        "isin": "US8522341036",
+        "weight_pct": 0.535706834662
+      },
+      {
+        "name": "State Street Corp",
+        "cusip": "857477103",
+        "isin": "US8574771031",
+        "weight_pct": 0.618293108228
+      },
+      {
+        "name": "Synchrony Financial",
+        "cusip": "87165B103",
+        "isin": "US87165B1035",
+        "weight_pct": 0.336952537581
+      },
+      {
+        "name": "Travelers Cos Inc/The",
+        "cusip": "89417E109",
+        "isin": "US89417E1091",
+        "weight_pct": 0.924638102742
+      },
+      {
+        "name": "Truist Financial Corp",
+        "cusip": "89832Q109",
+        "isin": "US89832Q1094",
+        "weight_pct": 0.817536948395
+      },
+      {
+        "name": "US Bancorp",
+        "cusip": "902973304",
+        "isin": "US9029733048",
+        "weight_pct": 1.234891628696
+      },
+      {
+        "name": "Visa Inc",
+        "cusip": "92826C839",
+        "isin": "US92826C8394",
+        "weight_pct": 7.499945581989
+      },
+      {
+        "name": "Wells Fargo & Co",
+        "cusip": "949746101",
+        "isin": "US9497461015",
+        "weight_pct": 3.330857759815
+      },
+      {
+        "name": "Aon PLC",
+        "cusip": "000000000",
+        "isin": "IE00BLP1HW54",
+        "weight_pct": 0.933071715747
+      },
+      {
+        "name": "Arch Capital Group Ltd",
+        "cusip": "000000000",
+        "isin": "BMG0450A1053",
+        "weight_pct": 0.444812615464
+      },
+      {
+        "name": "Everest Group Ltd",
+        "cusip": "000000000",
+        "isin": "BMG3223R1088",
+        "weight_pct": 0.186193753492
+      },
+      {
+        "name": "Invesco Ltd",
+        "cusip": "000000000",
+        "isin": "BMG491BT1088",
+        "weight_pct": 0.154089219794
+      },
+      {
+        "name": "Willis Towers Watson PLC",
+        "cusip": "000000000",
+        "isin": "IE00BDB6Q211",
+        "weight_pct": 0.325133816367
+      },
+      {
+        "name": "Chubb Ltd",
+        "cusip": "000000000",
+        "isin": "CH0044328745",
+        "weight_pct": 1.618888827044
+      }
+    ]
+  },
+  {
+    "ticker": "XLV",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-28T16:24:58.000Z",
+    "retrieved_at": "2026-11-29T01:10:41+00:00",
+    "source": "https://www.sec.gov/Archives/edgar/data/1064641/000141036826089348/primary_doc.xml",
+    "holdings": [
+      {
+        "name": "Abbott Laboratories",
+        "cusip": "002824100",
+        "isin": "US0028241000",
+        "weight_pct": 2.750300071364
+      },
+      {
+        "name": "AbbVie Inc",
+        "cusip": "00287Y109",
+        "isin": "US00287Y1091",
+        "weight_pct": 7.736491040305
+      },
+      {
+        "name": "Agilent Technologies Inc",
+        "cusip": "00846U101",
+        "isin": "US00846U1016",
+        "weight_pct": 0.653205881738
+      },
+      {
+        "name": "Align Technology Inc",
+        "cusip": "016255101",
+        "isin": "US0162551016",
+        "weight_pct": 0.195464987147
+      },
+      {
+        "name": "Cencora Inc",
+        "cusip": "03073E105",
+        "isin": "US03073E1055",
+        "weight_pct": 0.958007682923
+      },
+      {
+        "name": "Amgen Inc",
+        "cusip": "031162100",
+        "isin": "US0311621009",
+        "weight_pct": 3.400899110559
+      },
+      {
+        "name": "Elevance Health Inc",
+        "cusip": "036752103",
+        "isin": "US0367521038",
+        "weight_pct": 1.461443019921
+      },
+      {
+        "name": "Baxter International Inc",
+        "cusip": "071813109",
+        "isin": "US0718131099",
+        "weight_pct": 0.191602252632
+      },
+      {
+        "name": "Becton Dickinson & Co",
+        "cusip": "075887109",
+        "isin": "US0758871091",
+        "weight_pct": 0.725586194766
+      },
+      {
+        "name": "Biogen Inc",
+        "cusip": "09062X103",
+        "isin": "US09062X1037",
+        "weight_pct": 0.555064049104
+      },
+      {
+        "name": "Bio-Techne Corp",
+        "cusip": "09073M104",
+        "isin": "US09073M1045",
+        "weight_pct": 0.192489534876
+      },
+      {
+        "name": "Boston Scientific Corp",
+        "cusip": "101137107",
+        "isin": "US1011371077",
+        "weight_pct": 1.10388980359
+      },
+      {
+        "name": "Bristol-Myers Squibb Co",
+        "cusip": "110122108",
+        "isin": "US1101221083",
+        "weight_pct": 2.047491772662
+      },
+      {
+        "name": "Cigna Group/The",
+        "cusip": "125523100",
+        "isin": "US1255231003",
+        "weight_pct": 1.268970360828
+      },
+      {
+        "name": "CVS Health Corp",
+        "cusip": "126650100",
+        "isin": "US1266501006",
+        "weight_pct": 2.296853018326
+      },
+      {
+        "name": "Cardinal Health Inc",
+        "cusip": "14149Y108",
+        "isin": "US14149Y1082",
+        "weight_pct": 0.968134818843
+      },
+      {
+        "name": "Centene Corp",
+        "cusip": "15135B101",
+        "isin": "US15135B1017",
+        "weight_pct": 0.523974451413
+      },
+      {
+        "name": "Charles River Laboratories International Inc",
+        "cusip": "159864107",
+        "isin": "US1598641074",
+        "weight_pct": 0.190100764797
+      },
+      {
+        "name": "Cooper Cos Inc/The",
+        "cusip": "216648501",
+        "isin": "US2166485019",
+        "weight_pct": 0.243463542851
+      },
+      {
+        "name": "Danaher Corp",
+        "cusip": "235851102",
+        "isin": "US2358511028",
+        "weight_pct": 2.087925241239
+      },
+      {
+        "name": "DaVita Inc",
+        "cusip": "23918K108",
+        "isin": "US23918K1088",
+        "weight_pct": 0.124234745186
+      },
+      {
+        "name": "Dexcom Inc",
+        "cusip": "252131107",
+        "isin": "US2521311074",
+        "weight_pct": 0.45222752046
+      },
+      {
+        "name": "Edwards Lifesciences Corp",
+        "cusip": "28176E108",
+        "isin": "US28176E1082",
+        "weight_pct": 0.90637861066
+      },
+      {
+        "name": "GE HealthCare Technologies Inc",
+        "cusip": "36266G107",
+        "isin": "US36266G1076",
+        "weight_pct": 0.506670762477
+      },
+      {
+        "name": "Gilead Sciences Inc",
+        "cusip": "375558103",
+        "isin": "US3755581036",
+        "weight_pct": 2.729547673525
+      },
+      {
+        "name": "HCA Healthcare Inc",
+        "cusip": "40412C101",
+        "isin": "US40412C1018",
+        "weight_pct": 1.053561054599
+      },
+      {
+        "name": "Humana Inc",
+        "cusip": "444859102",
+        "isin": "US4448591028",
+        "weight_pct": 0.829808272987
+      },
+      {
+        "name": "IDEXX Laboratories Inc",
+        "cusip": "45168D104",
+        "isin": "US45168D1046",
+        "weight_pct": 0.72256415966
+      },
+      {
+        "name": "Incyte Corp",
+        "cusip": "45337C102",
+        "isin": "US45337C1027",
+        "weight_pct": 0.331024827758
+      },
+      {
+        "name": "Insulet Corp",
+        "cusip": "45784P101",
+        "isin": "US45784P1012",
+        "weight_pct": 0.183504643515
+      },
+      {
+        "name": "Intuitive Surgical Inc",
+        "cusip": "46120E602",
+        "isin": "US46120E6023",
+        "weight_pct": 2.450872474685
+      },
+      {
+        "name": "IQVIA Holdings Inc",
+        "cusip": "46266C105",
+        "isin": "US46266C1053",
+        "weight_pct": 0.561144974166
+      },
+      {
+        "name": "Johnson & Johnson",
+        "cusip": "478160104",
+        "isin": "US4781601046",
+        "weight_pct": 10.63834786201
+      },
+      {
+        "name": "Labcorp Holdings Inc",
+        "cusip": "504922105",
+        "isin": "US5049221055",
+        "weight_pct": 0.399571762503
+      },
+      {
+        "name": "Eli Lilly & Co",
+        "cusip": "532457108",
+        "isin": "US5324571083",
+        "weight_pct": 16.51059185375
+      },
+      {
+        "name": "McKesson Corp",
+        "cusip": "58155Q103",
+        "isin": "US58155Q1031",
+        "weight_pct": 1.580475246271
+      },
+      {
+        "name": "Merck & Co Inc",
+        "cusip": "58933Y105",
+        "isin": "US58933Y1055",
+        "weight_pct": 5.522661108069
+      },
+      {
+        "name": "Mettler-Toledo International Inc",
+        "cusip": "592688105",
+        "isin": "US5926881054",
+        "weight_pct": 0.449267260185
+      },
+      {
+        "name": "Moderna Inc",
+        "cusip": "60770K107",
+        "isin": "US60770K1079",
+        "weight_pct": 0.430331561008
+      },
+      {
+        "name": "Revvity Inc",
+        "cusip": "714046109",
+        "isin": "US7140461093",
+        "weight_pct": 0.215989224672
+      },
+      {
+        "name": "Pfizer Inc",
+        "cusip": "717081103",
+        "isin": "US7170811035",
+        "weight_pct": 2.388181409154
+      },
+      {
+        "name": "Quest Diagnostics Inc",
+        "cusip": "74834L100",
+        "isin": "US74834L1008",
+        "weight_pct": 0.408248756577
+      },
+      {
+        "name": "Regeneron Pharmaceuticals Inc",
+        "cusip": "75886F107",
+        "isin": "US75886F1075",
+        "weight_pct": 1.08414153943
+      },
+      {
+        "name": "ResMed Inc",
+        "cusip": "761152107",
+        "isin": "US7611521078",
+        "weight_pct": 0.491903342502
+      },
+      {
+        "name": "Henry Schein Inc",
+        "cusip": "806407102",
+        "isin": "US8064071025",
+        "weight_pct": 0.140726011164
+      },
+      {
+        "name": "Solventum Corp",
+        "cusip": "83444M101",
+        "isin": "US83444M1018",
+        "weight_pct": 0.197621629937
+      },
+      {
+        "name": "Stryker Corp",
+        "cusip": "863667101",
+        "isin": "US8636671013",
+        "weight_pct": 1.890240689371
+      },
+      {
+        "name": "Thermo Fisher Scientific Inc",
+        "cusip": "883556102",
+        "isin": "US8835561023",
+        "weight_pct": 3.242127454405
+      },
+      {
+        "name": "UnitedHealth Group Inc",
+        "cusip": "91324P102",
+        "isin": "US91324P1021",
+        "weight_pct": 6.568146350325
+      },
+      {
+        "name": "Universal Health Services Inc",
+        "cusip": "913903100",
+        "isin": "US9139031002",
+        "weight_pct": 0.137872539797
+      },
+      {
+        "name": "Veeva Systems Inc",
+        "cusip": "922475108",
+        "isin": "US9224751084",
+        "weight_pct": 0.463671219952
+      },
+      {
+        "name": "Vertex Pharmaceuticals Inc",
+        "cusip": "92532F100",
+        "isin": "US92532F1003",
+        "weight_pct": 2.193855266305
+      },
+      {
+        "name": "Viatris Inc",
+        "cusip": "92556V106",
+        "isin": "US92556V1061",
+        "weight_pct": 0.321799274133
+      },
+      {
+        "name": "Waters Corp",
+        "cusip": "941848103",
+        "isin": "US9418481035",
+        "weight_pct": 0.640736464041
+      },
+      {
+        "name": "West Pharmaceutical Services Inc",
+        "cusip": "955306105",
+        "isin": "US9553061055",
+        "weight_pct": 0.441389590552
+      },
+      {
+        "name": "Zimmer Biomet Holdings Inc",
+        "cusip": "98956P102",
+        "isin": "US98956P1021",
+        "weight_pct": 0.28981806576
+      },
+      {
+        "name": "Zoetis Inc",
+        "cusip": "98978V103",
+        "isin": "US98978V1035",
+        "weight_pct": 0.52422506561
+      },
+      {
+        "name": "Medtronic PLC",
+        "cusip": "000000000",
+        "isin": "IE00BTN1Y115",
+        "weight_pct": 1.747741575358
+      },
+      {
+        "name": "STERIS PLC",
+        "cusip": "000000000",
+        "isin": "IE00BFY8C754",
+        "weight_pct": 0.359374013178
+      }
+    ]
+  }
+]

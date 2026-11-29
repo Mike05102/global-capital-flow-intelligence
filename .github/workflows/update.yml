@@ -5,8 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Weekly sources and daily closes do not require minute-level polling.
-    - cron: '17 2,8,14,20 * * *'
+    # Poll across the US and Japanese reporting windows. Network TTLs
+    # differ by source and remain separate from publication cadence.
+    - cron: '17 2,6,10,14,18,22 * * *'
 
 permissions:
   contents: read
@@ -32,12 +33,15 @@ jobs:
           python-version: '3.12'
           cache: pip
       - id: cache-window
-        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+        run: |
+          hour=$(date -u +%H)
+          echo "slot=$(date -u +%F)-$((10#$hour / 4))" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: .cache/http
-          key: gcfi-http-v2-${{ steps.cache-window.outputs.day }}
+          key: gcfi-http-v3-${{ steps.cache-window.outputs.slot }}
           restore-keys: |
+            gcfi-http-v3-
             gcfi-http-v2-
             gcfi-http-v1-
       - name: Audit requirement coverage

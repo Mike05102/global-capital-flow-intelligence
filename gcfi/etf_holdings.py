@@ -11,7 +11,28 @@ NY = ZoneInfo('America/New_York')
 
 
 def usable_cusip(value):
-    return re.fullmatch(r'[A-Z0-9]{9}', value) and len(set(value)) > 1
+    return bool(value and re.fullmatch(r'[A-Z0-9]{9}', value) and len(set(value)) > 1)
+
+
+def usable_isin(value):
+    if not value or not re.fullmatch(r'[A-Z]{2}[A-Z0-9]{9}[0-9]', value):
+        return False
+    digits = ''.join(char if char.isdigit() else str(ord(char) - 55) for char in value)
+    doubled = [int(char) * (1 if index % 2 == 0 else 2)
+               for index, char in enumerate(reversed(digits))]
+    return sum(n // 10 + n % 10 for n in doubled) % 10 == 0
+
+
+def security_identifier(holding):
+    cusip = holding.get('cusip')
+    isin = holding.get('isin')
+    if usable_isin(isin):
+        # The US/Canadian ISIN embeds the corresponding CUSIP. A conflict
+        # cannot be reconciled safely across filings.
+        if isin[:2] in {'US', 'CA'} and usable_cusip(isin[2:11]):
+            return isin[2:11] if not usable_cusip(cusip) or cusip == isin[2:11] else None
+        return isin
+    return cusip if usable_cusip(cusip) else None
 
 
 def public_holdings(body, ticker, series_id, source, accepted, retrieved):
@@ -20,18 +41,20 @@ def public_holdings(body, ticker, series_id, source, accepted, retrieved):
     if fund is None or fund.findtext('{*}seriesId') != series_id:
         raise ValueError('Unexpected SEC fund series')
     as_of = date.fromisoformat(fund.findtext('{*}repPdDate'))
-    if datetime.fromisoformat(accepted).astimezone(NY).date() < as_of:
+    stamp = datetime.fromisoformat(accepted)
+    if stamp.utcoffset() is None or stamp.astimezone(NY).date() < as_of:
         raise ValueError('SEC acceptance precedes report')
     holdings = []
     for item in root.findall('.//{*}invstOrSec'):
         if (item.findtext('{*}assetCat'), item.findtext('{*}issuerCat'), item.findtext('{*}payoffProfile')) != (
                 'EC', 'CORP', 'Long'):
             continue
-        cusip = item.findtext('{*}cusip', '')
+        isin = item.find('{*}identifiers/{*}isin')
         weight = float(item.findtext('{*}pctVal', 'nan'))
-        if usable_cusip(cusip) and math.isfinite(weight) and 0 < weight <= 100:
-            holdings.append({'name': item.findtext('{*}name'), 'cusip': cusip, 'weight_pct': weight})
-    if not holdings or sum(row['weight_pct'] for row in holdings) > 110:
+        if math.isfinite(weight) and 0 < weight <= 100:
+            holdings.append({'name': item.findtext('{*}name'), 'cusip': item.findtext('{*}cusip', ''),
+                             'isin': isin.get('value') if isin is not None else None, 'weight_pct': weight})
+    if not any(map(security_identifier, holdings)) or sum(row['weight_pct'] for row in holdings) > 110:
         raise ValueError('Invalid or empty SEC equity weights')
     return {'ticker': ticker, 'as_of': as_of.isoformat(), 'accepted': accepted,
             'retrieved_at': retrieved, 'source': source, 'holdings': holdings}
@@ -56,7 +79,8 @@ def lookthrough(session, filings):
         weights = {}
         unidentified = 0
         for holding in filing['holdings']:
-            if not usable_cusip(holding['cusip']):
+            identifier = security_identifier(holding)
+            if identifier is None:
                 unidentified += 1
                 continue
             weight = holding['weight_pct']
@@ -64,16 +88,17 @@ def lookthrough(session, filings):
                 raise ValueError(f'Invalid equity weight for {ticker}')
             # Avoid counting an identical disclosed row twice, while allowing
             # distinct weights for separately disclosed lots of a security.
-            weights.setdefault(holding['cusip'], {})[weight] = holding['name']
+            weights.setdefault(identifier, {})[weight] = holding['name']
         total_weight = math.fsum(weight for lots in weights.values() for weight in lots)
         if total_weight > 100:
             continue  # Long book beyond NAV is outside the allocation model.
         allocated = []
-        for cusip, lots in weights.items():
+        for identifier, lots in weights.items():
             weight = math.fsum(lots)
             amount = daily_flow * weight / 100
-            item = records.setdefault(cusip, {'name': next(iter(lots.values())), 'cusip': cusip,
-                                             'estimated': 0., 'funds': [], 'contributions': []})
+            item = records.setdefault(identifier, {'name': next(iter(lots.values())), 'security_id': identifier,
+                                                   'cusip': identifier if usable_cusip(identifier) else None,
+                                                   'estimated': 0., 'funds': [], 'contributions': []})
             item['estimated'] += amount
             item['funds'].append(ticker)
             item['contributions'].append({'ticker': ticker, 'weight_pct': weight, 'estimated': amount})

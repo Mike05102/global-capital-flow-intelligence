@@ -372,6 +372,8 @@ function monitor() {
   get('monitor-note').textContent = {
     position: 'ネット建玉は契約枚数。直前週との差は資金流入額として集計しません。',
     fx: 'FRB の日次参考値は週単位で公表されます。最新観測日の欠測は「欠測」と表示します。',
+    fundamentals: 'SEC に提出された米国会計基準の四半期データ。公表日時は SEC 提出日と区別します。',
+    spot: 'EIA の日次現物参考値。原則週次で公表され、約定価格として扱いません。',
     rate: 'FRB による観測値。単位は年率 %。',
     flow: '財務省による指定報告機関の週次純取引額。',
     tic: '米財務省 TIC の月次純取引額。国・地域集計を合算しません。',
@@ -450,7 +452,7 @@ async function detail(id) {
       return row.price ?? row.value;
     };
     const displayUnit = item.kind === 'flow' ? '億円' : ['tic', 'mmf'].includes(item.kind) ? '百万 USD' : item.unit;
-    const statsText = item.kind === 'flow'
+    const statsText = item.kind === 'fundamentals' ? `<p class="note">${safe(item.concept)} · SEC 提出 ${safe(latest.published_date)} · ${safe(latest.accession)}</p>` : item.kind === 'spot' ? `<p class="note">掲載版の公表日 ${safe(item.source_edition)} · 日次値の初回公表時刻は未確認</p>` : item.kind === 'flow'
       ? `<p class="note">Z スコア ${dec(stats.zscore)} ｜ 前週からの増減 ${yen(stats.acceleration)} ｜ 連続流出入 ${stats.streak == null ? '欠測' : signed(stats.streak, integer) + '週'} ｜ 収録期間累積 ${yen(stats.cumulative)}</p>`
       : item.kind === 'position' ? `<p class="note">ネット建玉／総建玉 ${pct(stats.net_share)} ｜ 買い ${dec(latest.positions?.long)} 枚 ｜ 売り ${dec(latest.positions?.short)} 枚</p>`
       : item.kind === 'tic' ? `<p class="note">同月の保有残高 ${dollars(latest.holding_value)}。Form SLT の比較可能な純取引額は2023年2月以降です。</p>`

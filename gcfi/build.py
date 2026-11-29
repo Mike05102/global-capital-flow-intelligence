@@ -10,14 +10,16 @@ from urllib.error import URLError
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
 from gcfi.liquidity import LIQUIDITY
+from gcfi.eia import COPYRIGHT, energy_series
+from gcfi.fundamentals import SEC_API, collect_fundamentals
 from gcfi.open_etf import collect_open
 from gcfi.mmf import STATS, archived_mmf, collect_mmf, rotation
 
 MISSING = [
     '国別・地域別 ETF／ファンド純流入と純資産', 'セクター・サブセクター別の ETF フロー',
     '個別株・ETF の価格／売買代金・組入比率', 'MMF の個別ファンド級データ',
-    'JPX 投資部門別売買・空売り・信用残', 'SEC 13F 保有と個別ヘッジファンド売買',
-    '暗号資産・暗号資産 ETF、商品現物価格', 'VIX・信用スプレッド',
+    'JPX 投資部門別売買・空売り・信用残', 'SEC 13F 組入明細、個別ヘッジファンドの実際の取引',
+    '暗号資産の現物フロー・約定価格、エネルギー以外の商品現物価格', 'VIX・信用スプレッド',
     '企業業績・決算・IR', '国内証券会社・暗号資産取引所の商品取扱情報',
 ]
 
@@ -25,6 +27,8 @@ MISSING = [
 def build(output):
     today = datetime.now(timezone.utc).date()
     items = collect(today)
+    items.update(energy_series(today))
+    items.update(collect_fundamentals(today))
     mmf_status = 'observed'
     try:
         items.update(collect_mmf(today))
@@ -109,6 +113,12 @@ def build(output):
          'terms': 'https://fred.stlouisfed.org/legal/',
          'note': 'FRB H.15 の米国債金利。'},
     ]
+    sources.append({'name': '米国 EIA', 'cadence': '日次観測・原則週次公表', 'kind': 'spot',
+                    'terms': COPYRIGHT, 'stale_after_days': 14,
+                    'note': 'WTI・Brent・Henry Hub の現物参考値。日次値の初回公表時刻と約定は未確認。'})
+    sources.append({'name': 'SEC Company Facts', 'cadence': '四半期の提出に随時対応', 'kind': 'fundamentals',
+                    'terms': SEC_API, 'stale_after_days': 125,
+                    'note': '6社の米国会計基準の売上高・純利益。SEC 提出日を確認し、欠けた四半期は補完しない。'})
     sources.extend(liquidity)
     if mmf_status != 'missing':
         sources.append({'name': 'SEC MMF', 'cadence': '月次', 'kind': 'mmf', 'terms': STATS, 'archived': mmf_status == 'archive',

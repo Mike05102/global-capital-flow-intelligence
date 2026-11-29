@@ -1,0 +1,80 @@
+[
+  {
+    "accession": "0001350694-26-000004",
+    "form": "13F-HR",
+    "as_of": "2026-09-30",
+    "accepted": "2026-11-16T21:01:09.000Z",
+    "source": "https://www.sec.gov/Archives/edgar/data/1350694/000135069426000004/primary_doc.xml",
+    "retrieved_at": "2026-11-29T01:10:42+00:00",
+    "manager": "Bridgewater Associates, LP",
+    "cik": 1350694,
+    "table_entries": 974,
+    "reported_usd": 22985792515,
+    "confidential_omitted": false
+  },
+  {
+    "accession": "0001350694-26-000003",
+    "form": "13F-HR",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-14T20:08:20.000Z",
+    "source": "https://www.sec.gov/Archives/edgar/data/1350694/000135069426000003/primary_doc.xml",
+    "retrieved_at": "2026-11-29T01:10:42+00:00",
+    "manager": "Bridgewater Associates, LP",
+    "cik": 1350694,
+    "table_entries": 997,
+    "reported_usd": 24376086530,
+    "confidential_omitted": false
+  },
+  {
+    "accession": "0001037389-26-000062",
+    "form": "13F-HR",
+    "as_of": "2026-09-30",
+    "accepted": "2026-11-12T20:30:12.000Z",
+    "source": "https://www.sec.gov/Archives/edgar/data/1037389/000103738926000062/primary_doc.xml",
+    "retrieved_at": "2026-11-29T01:10:42+00:00",
+    "manager": "RENAISSANCE TECHNOLOGIES LLC",
+    "cik": 1037389,
+    "table_entries": 3151,
+    "reported_usd": 73424247652,
+    "confidential_omitted": false
+  },
+  {
+    "accession": "0001037389-26-000059",
+    "form": "13F-HR",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-13T20:34:33.000Z",
+    "source": "https://www.sec.gov/Archives/edgar/data/1037389/000103738926000059/primary_doc.xml",
+    "retrieved_at": "2026-11-29T01:10:43+00:00",
+    "manager": "RENAISSANCE TECHNOLOGIES LLC",
+    "cik": 1037389,
+    "table_entries": 3140,
+    "reported_usd": 72617871974,
+    "confidential_omitted": false
+  },
+  {
+    "accession": "0001193125-26-463399",
+    "form": "13F-HR",
+    "as_of": "2026-09-30",
+    "accepted": "2026-11-16T21:00:04.000Z",
+    "source": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526463399/primary_doc.xml",
+    "retrieved_at": "2026-11-29T01:10:43+00:00",
+    "manager": "Berkshire Hathaway Inc",
+    "cik": 1067983,
+    "table_entries": 89,
+    "reported_usd": 304196581325,
+    "confidential_omitted": false
+  },
+  {
+    "accession": "0001193125-26-352200",
+    "form": "13F-HR",
+    "as_of": "2026-06-30",
+    "accepted": "2026-08-14T20:05:04.000Z",
+    "source": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526352200/primary_doc.xml",
+    "retrieved_at": "2026-11-29T01:10:43+00:00",
+    "manager": "Berkshire Hathaway Inc",
+    "cik": 1067983,
+    "table_entries": 89,
+    "reported_usd": 299253556246,
+    "confidential_omitted": false
+  }
+]

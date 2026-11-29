@@ -7,10 +7,13 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
+from gcfi.backtest import evaluate
+from gcfi.market_inputs import equity_liquidity, load_market
+from gcfi.sec_filings import collect_filings
 from gcfi.brokers import collect_brokers
 from gcfi.data import download, utc_now
 from gcfi.forecast_gate import forecast_coverage
-from gcfi.etf_holdings import archived_filings, lookthrough
+from gcfi.etf_holdings import lookthrough
 from gcfi.etf_metrics import classify, flow_metrics, same_index_offsets
 
 ORIGIN = 'https://etfiq.com'
@@ -19,6 +22,8 @@ METHOD = ORIGIN + '/methodology/flows'
 ARCHIVE = ORIGIN + '/data/flows/daily/'
 LIVE = ('https://mike05102.github.io/global-capital-flow-intelligence/'
         'etf-open.json')
+FORECAST_ARCHIVE = 'forecast-inputs.json'
+FORECAST_DAYS = 2600
 CREDIT = {'name': 'ETFIQ', 'page': ORIGIN + '/flows/', 'license': LICENSE, 'method': METHOD}
 TICKER = re.compile(r'[A-Z0-9][A-Z0-9.-]{0,11}')
 KEEP = 64
@@ -124,6 +129,7 @@ def fund_profile(doc, ticker, retrieved):
     return {'ticker': ticker, 'retrieved_at': retrieved, 'source': profile_url(ticker),
             'daily': sorted(daily.items())[-400:], 'monthly': sorted(monthly)[-96:],
             'index': str(doc.get('index') or '')[:120] or None,
+            'series_id': doc.get('seriesId'),
             'strategy': str(doc.get('desk') or '')[:60] or None,
             'asset': str(doc.get('category') or '')[:60] or None}
 
@@ -144,6 +150,31 @@ def previous_state():
     if saved.get('schema') != 1 or not isinstance(saved.get('sessions'), list):
         raise ValueError('The published ETF history schema is invalid')
     return saved
+
+
+def archive_forecast(saved, editions, output):
+    archive = {}
+    if saved.get('forecast_archive'):
+        body, _ = download(LIVE.rsplit('/', 1)[0] + '/' + FORECAST_ARCHIVE, 0)
+        old = json.loads(body)
+        if old.get('schema') != 1 or not isinstance(old['sessions'], list):
+            raise ValueError('Invalid published forecast archive')
+        archive = {row['date']: row for row in old['sessions']}
+    for edition in editions:
+        day = edition['date']
+        row = archive.setdefault(day, {
+            'date': day, 'first_seen': edition['first_seen'], 'source': edition['source'],
+            'funds': {ticker: value for ticker in PROFILES if
+                      (value := edition.get('first_values', {}).get(ticker, edition['funds'].get(ticker))) is not None},
+        })
+        if actual_release := edition.get('initial_publication_at'):
+            row.setdefault('initial_publication_at', actual_release)
+    history = [archive[day] for day in sorted(archive)[-FORECAST_DAYS:]]
+    encoded = json.dumps({'schema': 1, 'credit': CREDIT, 'sessions': history}, allow_nan=False, separators=(',', ':'))
+    if len(encoded.encode()) > 10 * 1024 * 1024:
+        raise ValueError('Forecast input archive exceeds size budget')
+    (Path(output) / FORECAST_ARCHIVE).write_text(encoded)
+    return history
 
 
 def merge_snapshot(sessions, edition):
@@ -224,7 +255,7 @@ def collect_open(today, output):
                 state = 'partial'
         # Profiles update round-robin, oldest acquisition first. New editions do
         # not cause a request for every one of the thousands of listed funds.
-        due = [ticker for ticker in PROFILES if ticker not in profiles or 'strategy' not in profiles[ticker] or
+        due = [ticker for ticker in PROFILES if ticker not in profiles or 'series_id' not in profiles[ticker] or
                datetime.now(timezone.utc) - datetime.fromisoformat(profiles[ticker]['retrieved_at']) > timedelta(days=2)]
         due.sort(key=lambda ticker: profiles.get(ticker, {}).get('retrieved_at', ''))
         for ticker in due[:8]:
@@ -261,15 +292,32 @@ def collect_open(today, output):
     editions = [sessions[day] for day in sorted(sessions)[-KEEP:]]
     classify(labels, profiles, leverage, taxonomy)
     used = {ticker for edition in editions for ticker in edition['funds']}
-    filings = archived_filings()
-    exposure = {edition['date']: lookthrough(edition, filings) for edition in editions}
+    sec = collect_filings(profiles, saved.get('sec', {}), today)
+    market = load_market(today)
+    exposure = {edition['date']: equity_liquidity(lookthrough(edition, sec['filings']), market)
+                for edition in editions}
+    forecast_inputs = archive_forecast(saved, editions, output)
+    forecast = evaluate(forecast_inputs, {ticker: feed for ticker, feed in market.items() if ticker in PROFILES})
+    forecast['archived_sessions'] = len(forecast_inputs)
+    files = Path(output) / 'lookthrough'
+    files.mkdir()
+    network = {}
+    for day, record in exposure.items():
+        (files / f'{day}.json').write_text(json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+        rows = record['rows']
+        # The network needs no per-fund weights. Keep the strongest paths of
+        # each sign so playback can run without fetching a day's detail.
+        increasing = [row for row in rows if row['estimated'] > 0][:6]
+        decreasing = [row for row in rows if row['estimated'] < 0][:6]
+        network[day] = [[row.get('ticker', row['name']), row['estimated']] for row in increasing + decreasing]
     result = {'schema': 1, 'credit': CREDIT, 'state': state, 'checked_at': utc_now(), 'sessions': editions,
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
               'profiles': profiles, 'leverage': leverage, 'taxonomy': taxonomy, 'published_dates': published_dates,
               'metrics': flow_metrics(labels, editions, profiles),
               'brokers': collect_brokers(used, saved.get('brokers', {}), today),
               'offsets': same_index_offsets(labels, editions[-1]['funds']) if editions else [],
-              'lookthrough_history': exposure, 'forecast_coverage': forecast_coverage(editions),
+              'lookthrough_network': network, 'forecast_coverage': forecast_coverage(editions),
+              'sec': sec, 'backtest': forecast, 'forecast_archive': FORECAST_ARCHIVE,
               'trade_status': 'NO TRADE'}
     encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     if len(encoded.encode()) > 11 * 1024 * 1024:

@@ -2,6 +2,13 @@
 from datetime import date, datetime, time, timezone
 
 
+def timestamp_with_offset(raw):
+    stamp = datetime.fromisoformat(raw)
+    if stamp.utcoffset() is None:
+        raise ValueError('Timestamps must carry an offset')
+    return stamp
+
+
 def first_observation(edition, ticker, cutoff):
     acquired = datetime.fromisoformat(edition['first_seen'])
     if acquired.tzinfo is None or cutoff.tzinfo is None:
@@ -25,5 +32,5 @@ def forecast_coverage(editions):
     )
     return {'same_utc_day_initial_flows': captured, 'status': 'NO TRADE', 'observed_dates': len(delays),
             'same_utc_day_captures': sum(delay == 0 for delay in delays),
-            'initial_publication_verified_dates': 0, 'verified_executable_prices': 0,
+            'initial_publication_verified_dates': sum(bool(row.get('initial_publication_at')) for row in editions),
             'reason': '初回公表時刻と約定可能価格の照合が未成立'}

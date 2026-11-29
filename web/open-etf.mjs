@@ -43,6 +43,8 @@ let timer;
 let paths = [];
 let scale = 1;
 const scales = new Map();
+const exposureCache = new Map();
+let activeExposure;
 
 function draw(time) {
   const { width: w, height: h, top, bottom } = canvas.getBoundingClientRect();
@@ -57,7 +59,7 @@ function draw(time) {
   ctx.clearRect(0, 0, w, h);
   ctx.font = '600 12px system-ui';
   ctx.fillStyle = '#a9bcd4';
-  ctx.fillText(paths.length ? '設定・交換' : '表示できる推定フローはありません。', 10, 24);
+  ctx.fillText(paths.length ? ($('open-mode').value === 'equity' ? 'ETF の保有比率で配分' : '設定・交換') : '表示できる推定フローはありません。', 10, 24);
   const x0 = 24;
   const x1 = w - 84;
   const m = (x0 + x1) / 2;
@@ -127,13 +129,16 @@ function render() {
     : order === 'in' ? row[0] : order === 'out' ? -row[0] : Math.abs(row[0]);
   matched.sort((a, b) => magnitude(b) - magnitude(a) || a.ticker.localeCompare(b.ticker));
   const entries = matched.filter(({ row }) => row[2] === 'ok');
-  const ordered = (mode === 'fund' ? entries : groupRows(entries, mode)).sort((a, b) => b.row[0] - a.row[0]);
+  const projection = (date) => (data.lookthrough_network?.[date] ?? [])
+    .map(([ticker, amount]) => ({ ticker, row: [amount] }));
+  const diagram = mode === 'equity' ? projection(session.date) : mode === 'fund' ? entries : groupRows(entries, mode);
+  const ordered = diagram.sort((a, b) => b.row[0] - a.row[0]);
   if (!scales.has(mode)) {
     let largest = 1;
     for (const edition of data.sessions) {
       const funds = Object.entries(edition.funds).filter(([, row]) => row[2] === 'ok')
         .map(([ticker, row]) => ({ ticker, row, metadata: data.labels[ticker] }));
-      for (const { row } of mode === 'fund' ? funds : groupRows(funds, mode)) {
+      for (const { row } of mode === 'equity' ? projection(edition.date) : mode === 'fund' ? funds : groupRows(funds, mode)) {
         largest = Math.max(largest, Math.abs(row[0]));
       }
     }
@@ -189,21 +194,86 @@ function researchSummaries() {
   const coverage = data.forecast_coverage;
   const offsets = data.offsets ?? [];
   $('open-offsets').innerHTML = `<div class="section-head"><h2>同じ指数内の反対方向のフロー</h2><span class="badge amber">同時発生</span></div>
-    ${coverage ? `<p class="note">予測判定 NO TRADE · 収録 ${coverage.observed_dates} 日 · 初回公表時刻を検証できた日 ${coverage.initial_publication_verified_dates} 日 · 約定可能価格 ${coverage.verified_executable_prices} 件。</p>` : ''}
+    ${coverage ? `<p class="note">予測判定 NO TRADE · 収録 ${coverage.observed_dates} 日 · 初回公表時刻を検証できた日 ${coverage.initial_publication_verified_dates} 日 · 約定可能価格 ${data.backtest?.verified_executable_prices ?? 0} 件。</p>` : ''}
     <p class="note">最新日の確認済み指数グループ。一方の流入と他方の流出が同時に観測された金額の小さい方を表示します。名義間の移動は未確認です。</p>
     <div class="table-scroll">${table('同じ指数内のフロー', ['指数', '推定総流入', '推定総流出', '重なる金額'],
       offsets.map((group) => [safe(group.index), usd(group.in), usd(-group.out), usd(group.overlap)]))}</div>`;
 }
 
-function renderExposure(day) {
-  const exposure = data.lookthrough_history?.[day];
+async function renderExposure(day) {
+  const panel = $('open-lookthrough');
+  let exposure = exposureCache.get(day);
+  if (!exposure) {
+    activeExposure = null;
+    panel.textContent = `推定配分を取得中 · ${day}`;
+    try {
+      const response = await fetch(`./lookthrough/${encodeURIComponent(day)}.json`, {cache: 'no-cache'});
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      exposure = await response.json();
+      if (exposure.date !== day) throw new Error('対象日が一致しません');
+      if (exposureCache.size >= 8) exposureCache.delete(exposureCache.keys().next().value);
+      exposureCache.set(day, exposure);
+    } catch (error) {
+      if (data.sessions[index].date === day) panel.textContent = `推定配分を取得できません · ${day}`;
+      return;
+    }
+    if (data.sessions[index].date !== day) return;
+  }
+  activeExposure = exposure;
   const holdings = exposure?.rows ?? [];
-  $('open-lookthrough').innerHTML = `<div class="section-head"><h2>半導体株への潜在的な配分</h2><span class="badge amber">保有比率モデル</span></div>
-    <p class="note">対象日 ${safe(exposure?.date ?? '欠測')}。SEC の提出済み保有比率に ETF の日次推定フローを掛ける試算です。対象日以前に受理された明細で遡及計算しています。推定フローの初回公表時刻、実取引、平均売買代金との比較、価格への影響は未確認です。</p>
-    ${holdings.length ? `<div class="table-scroll">${table('個別株への推定配分', ['会社', 'CUSIP', '推定配分', '対象 ETF'],
-      holdings.slice(0, 15).map((row) => [safe(row.name), safe(row.cusip), usd(row.estimated), row.contributions.map((part) => `${safe(part.ticker)} ${usd(part.estimated)}`).join(' ｜ ')]))}</div>` : '<p class="note">条件を満たす公開保有明細がありません。</p>'}
+  const concentration = exposure?.allocation_concentration;
+  $('open-lookthrough').innerHTML = `<div class="section-head"><h2>ETF フローの個別株への波及</h2><span class="badge amber">推定配分</span></div>
+    <p class="note">対象日 ${safe(exposure?.date ?? '欠測')} · SEC の受理済み保有比率 × ETF 日次推定フロー。実際の株式取引や価格への因果効果は未確認です。</p>
+    ${concentration ? `<p class="note">上位5銘柄の集中度 ${pct(100 * concentration.top5_share)} · 対象 ${holdings.length} 銘柄 · HHI ${fmt.format(concentration.hhi * 10000)}（10,000点換算、純配分の絶対額で集計）</p>` : ''}
+    ${holdings.length ? `<div class="table-scroll">${table('個別株への推定配分', ['会社', '証券識別子', '推定配分', '平均売買代金比'],
+      holdings.slice(0, 25).map((row) => [`<button type="button" class="table-link" data-equity="${safe(row.security_id)}">${safe(row.name)}</button>`,
+        safe(row.security_id), usd(row.estimated), pct(row.flow_to_turnover_pct)]))}</div>` : '<p class="note">条件を満たす公開保有明細がありません。</p>'}
     <p class="note">${(exposure?.sources ?? []).map((row) =>
       `<a href="${safe(row.source)}">${safe(row.ticker)} SEC 明細</a> ${safe(row.as_of)}（対象日） ${safe(row.accepted)}（受理 UTC） · 識別子不明で除外 ${row.unidentified_rows} 件`).join(' ｜ ')}</p>`;
+}
+
+function selectEquity(event) {
+  const trigger = event.target.closest('[data-equity]');
+  if (!trigger) return;
+  const exposure = activeExposure;
+  if (!exposure) return;
+  const row = exposure.rows.find((item) => item.security_id === trigger.dataset.equity);
+  const panel = $('open-detail');
+  panel.hidden = false;
+  panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(row.name)}</h2>
+    <button type="button" id="open-close">閉じる</button></div>
+    <p class="note">${safe(exposure.date)} · ${safe(row.security_id)} · 推定配分 ${usd(row.estimated)} · 監視対象</p>
+    <p class="note">平均売買代金（直前20日） ${usd(row.avg_turnover_usd)} · 平均売買代金比 ${pct(row.flow_to_turnover_pct)} · 時価総額 ${usd(row.market_cap_usd)} · 直近の日次価格変化 ${pct(row.prior_return_pct)}</p>
+    <div class="table-scroll">${table('ETF 別の推定寄与', ['ETF', '開示比率', '推定配分'], row.contributions.map((part) =>
+      [safe(part.ticker), pct(part.weight_pct), usd(part.estimated)]))}</div>`;
+  $('open-detail-title').focus();
+  $('open-close').addEventListener('click', () => { panel.hidden = true; trigger.focus(); });
+}
+
+function renderBacktest() {
+  const report = data.backtest;
+  if (!report) return;
+  const tested = report.results.filter((row) => row.status === 'evaluated');
+  $('open-backtest').innerHTML = `<div class="section-head"><h2>ETF 予測の独立検証</h2><span class="badge amber">${safe(report.status)}</span></div>
+    <p class="note">価格・出来高モデルとフロー追加モデルを比較 · 対象 ${report.horizons.join('・')} 営業日 · 適格データのある登録銘柄 ${report.registered} · 独立検証 ${tested.length} 件</p>
+    ${tested.length ? `<div class="table-scroll">${table('独立期間の比較', ['ETF', '営業日', '件数', '勝率（95% CI）', '期待収益', '価格モデルとの差', '補正 p'],
+      tested.map((row) => [safe(row.ticker), row.horizon, row.augmented.sample,
+        row.augmented.sample ? `${pct(100 * row.augmented.win_rate)}（${row.augmented.wilson95.map((x) => pct(100 * x)).join('–')}）` : '—',
+        row.augmented.sample ? pct(100 * row.augmented.expected_return) : '—', pct(100 * row.paired_mean), safe(row.adjusted_p)]))}</div>`
+      : '<p class="note">公表時刻付き初回フロー、約定価格、円換算用の執行可能レートがそろった検証データはありません。</p>'}`;
+}
+
+function renderManagers() {
+  const sec = data.sec;
+  if (!sec) return;
+  const index = new Map([...sec.manager_index, ...sec.manager_reports].map((r) => [r.accession, r]));
+  const records = [...index.values()].sort((a, b) => b.accepted.localeCompare(a.accepted));
+  $('open-sec').innerHTML = `<div class="section-head"><h2>機関投資家の報告 · SEC 13F</h2><span class="badge">${sec.status === 'ok' ? '取得済み' : '取得先の一部に障害'}</span></div>
+    <p class="note">保有報告の対象日と SEC 受理時刻を掲載。対象証券の保有額は資金フローと区別します。報告外資産、空売り、期間内の実際の取引は確認できません。</p>
+    ${records.length ? `<div class="table-scroll">${table('機関投資家の 13F 報告', ['運用者', '対象日', '受理（UTC）', '報告額', '件数'],
+      records.map((r) => [`<a href="${safe(r.source)}">${safe(r.manager)} · ${safe(r.form)}</a>`, safe(r.as_of), safe(r.accepted),
+        usd(r.reported_usd), safe(r.table_entries ?? '—')]))}</div>` : '<p class="note">有効な提出記録を取得できませんでした。</p>'}
+    <p class="note"><a href="https://www.jpx.co.jp/markets/statistics-equities/investor-type/index.html">JPX 投資部門別売買の原典</a> · <a href="https://www.jpx.co.jp/english/term-of-use/index.html">JPX 利用条件</a></p>`;
 }
 
 function showFund(ticker) {
@@ -302,7 +372,10 @@ async function init() {
       const button = event.target.closest('button[data-open-ticker]');
       if (button) showFund(button.dataset.openTicker);
     });
+    $('open-lookthrough').addEventListener('click', selectEquity);
     researchSummaries();
+    renderBacktest();
+    renderManagers();
     render();
   } catch {
     $('open-state').textContent = '自動 ETF データを読み込めませんでした。';

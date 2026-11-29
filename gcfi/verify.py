@@ -5,7 +5,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from gcfi.etf_holdings import usable_cusip
+from gcfi.etf_holdings import usable_cusip, usable_isin
 
 
 def verify(output):
@@ -34,7 +34,7 @@ def verify(output):
             source_url, retrieved = doc['imports'][row['source']]
             if row['status'] not in {'observed', 'missing'} or not source_url.startswith('https://') or not retrieved:
                 raise ValueError(f'Invalid provenance: {item["id"]}')
-            value = row.get('net_flow') if item['kind'] in {'flow', 'tic', 'mmf'} else row.get('price') if item['kind'] == 'fx' else row.get('value')
+            value = row.get('net_flow') if item['kind'] in {'flow', 'tic', 'mmf'} else row.get('price') if item['kind'] in {'fx', 'spot'} else row.get('value')
             if (value is None) != (row['status'] == 'missing'):
                 raise ValueError(f'Missingness disagrees with value: {item["id"]}')
             observed += value is not None
@@ -47,6 +47,9 @@ def verify(output):
         expected.add('mmf')
     if any(item['kind'] == 'liquidity' for item in data['catalog']):
         expected.add('liquidity')
+    for optional in ('spot', 'fundamentals'):
+        if any(item['kind'] == optional for item in data['catalog']):
+            expected.add(optional)
     if kinds != expected:
         raise ValueError('Missing expected source types')
     etfs = json.loads((output / 'etf-open.json').read_text())
@@ -62,14 +65,23 @@ def verify(output):
                 raise ValueError(f'Invalid ETF snapshot for {ticker}')
             if status != 'ok' and rate is not None:
                 raise ValueError(f'An excluded ETF has a flow rate: {ticker}')
-    history = etfs['lookthrough_history']
+    history = etfs['lookthrough_network']
     if set(history) != set(days) or etfs['forecast_coverage']['status'] != 'NO TRADE':
         raise ValueError('Missing exposure history or unsupported forecast')
     for edition in sessions:
-        exposure = history[edition['date']]
+        exposure = json.loads((output / 'lookthrough' / (edition['date'] + '.json')).read_text())
+        if exposure['date'] != edition['date']:
+            raise ValueError('Each equity allocation file must match its session')
+        if history[edition['date']] and not exposure['rows']:
+            raise ValueError('Missing equity allocation detail')
+        gross = math.fsum(abs(row['estimated']) for row in exposure['rows'])
+        concentration = exposure['allocation_concentration']
+        if (concentration is None) != (gross == 0) or (concentration and
+                not math.isclose(concentration['absolute_net_usd'], gross)):
+            raise ValueError('Allocation concentration does not reconcile')
         amounts = {}
         for equity in exposure['rows']:
-            if not usable_cusip(equity['cusip']):
+            if not (usable_cusip(equity['security_id']) or usable_isin(equity['security_id'])):
                 raise ValueError('Placeholder security identifier in allocation')
             contributions = equity['contributions']
             if not math.isclose(math.fsum(x['estimated'] for x in contributions), equity['estimated'], abs_tol=.000001):
@@ -88,6 +100,14 @@ def verify(output):
                 raise ValueError('Fund allocation exceeds or disagrees with source')
         if amounts:
             raise ValueError('Missing fund provenance for allocation')
+    forecast = etfs['backtest']
+    tape = json.loads((output / etfs['forecast_archive']).read_text())['sessions']
+    tape_days = [row['date'] for row in tape]
+    if (tape_days != sorted(set(tape_days)) or not set(days).issubset(tape_days)
+            or forecast['archived_sessions'] != len(tape) or forecast['status'] != 'NO TRADE'
+            or len(forecast['results']) != forecast['registered'] * len(forecast['horizons'])
+            or (forecast['registered'] == 0 and forecast['verified_executable_prices'] != 0)):
+        raise ValueError('Invalid point-in-time forecast audit')
     brokers = etfs['brokers']
     if set(brokers) != {'monex', 'rakuten'}:
         raise ValueError('Missing broker verification records')
