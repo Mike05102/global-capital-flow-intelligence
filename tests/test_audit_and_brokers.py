@@ -55,3 +55,19 @@ class BrokerTest(unittest.TestCase):
         self.assertEqual(result['rakuten']['status'], 'unavailable')
         self.assertEqual(result['rakuten']['retrieved_at'], retrieved)
         self.assertEqual(result['rakuten']['available'], ['QQQ'])
+
+    def test_monex_403_uses_only_recent_dated_evidence(self):
+        import json
+        from datetime import datetime, timedelta
+
+        with Path('data/monex-cash-evidence.json').open() as source:
+            saved = json.load(source)
+        day = datetime.fromisoformat(saved['retrieved_at']).date()
+        unavailable = HTTPError(MONEX, 403, 'forbidden', None, None)
+        with patch('gcfi.brokers.download', side_effect=unavailable):
+            current = collect_brokers({'QQQ', 'SOXX'}, {}, day)
+            expired = collect_brokers({'QQQ', 'SOXX'}, {}, day + timedelta(days=31))
+        self.assertEqual(current['monex']['status'], 'unavailable')
+        self.assertEqual(current['monex']['available'], ['QQQ'])
+        self.assertEqual(current['monex']['as_of'], saved['as_of'])
+        self.assertEqual(expired['monex']['available'], [])

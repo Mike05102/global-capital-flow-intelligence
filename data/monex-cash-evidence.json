@@ -1,0 +1,15 @@
+{
+  "name": "マネックス証券",
+  "url": "https://mxp1.monex.co.jp/pc/pdfroot/public/50/99/Monex_US_LIST.csv",
+  "scope": "保存済み現物掲載記録（確認した6銘柄）",
+  "available": [
+    "IVV",
+    "QQQ",
+    "SMH",
+    "SPY",
+    "VOO",
+    "VTI"
+  ],
+  "as_of": "2026-11-27",
+  "retrieved_at": "2026-11-29T00:23:03+00:00"
+}

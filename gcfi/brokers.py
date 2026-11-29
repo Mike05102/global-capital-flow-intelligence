@@ -1,9 +1,11 @@
 """Verify published cash ETF listings without copying broker tables."""
 import csv
 import io
+import json
 import re
-from datetime import date
+from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
@@ -89,5 +91,16 @@ def collect_brokers(tickers, previous, today):
                            'as_of': as_of, 'status': 'ok'}
         except (URLError, OSError, ValueError) as exc:
             print(f'Broker availability unconfirmed for {key}: {exc}')
-            result[key] = {**source, **previous.get(key, {}), 'status': 'unavailable'}
+            candidates = [previous.get(key, {})]
+            if key == 'monex':
+                candidates.append(json.loads(Path('data/monex-cash-evidence.json').read_text()))
+            recent = []
+            for cached in candidates:
+                if cached.get('retrieved_at'):
+                    acquired = datetime.fromisoformat(cached['retrieved_at']).date()
+                    if timedelta(0) <= today - acquired <= timedelta(days=30):
+                        recent.append(cached)
+            known = max(recent, key=lambda record: record['retrieved_at'], default={})
+            result[key] = {**source, **known, 'available': sorted(set(known.get('available', [])) & tickers),
+                           'status': 'unavailable'}
     return result
