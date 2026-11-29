@@ -161,8 +161,10 @@ def collect_brokers(previous, today):
             output[name] = broker_record(body, stamp, name, url)
         except (OSError, ValueError) as error:
             print(f'TSM listing {name}: {error}')
-            saved = previous.get(name)
-            if saved and timedelta(0) <= today-date.fromisoformat(saved['retrieved_at'][:10]) <= timedelta(days=30):
+            saved = previous.get(name, {})
+            retrieved_at = saved.get('retrieved_at')
+            if (saved.get('status') in {'listed', 'archived'} and saved.get('source') == url and retrieved_at
+                    and timedelta(0) <= today-date.fromisoformat(retrieved_at[:10]) <= timedelta(days=30)):
                 output[name] = {**saved, 'status': 'archived'}
             else:
                 output[name] = {'broker': name, 'source': url, 'status': 'unverified'}

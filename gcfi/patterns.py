@@ -143,6 +143,8 @@ def pattern_report(profiles, returns):
                                     key=lambda row: direction*row['return'])[:2],
                     limitation='初回公表時刻の履歴がなく、取得遅れ・取引コスト・円転の実証がない参考検証',
                     source=returns[ticker]['source'], source_as_of=returns[ticker]['as_of'])
+        if peer:
+            item.update(peer_source=returns[peer]['source'], peer_as_of=returns[peer]['as_of'])
         item['p'] = binomtest(success, len(sample), .5, alternative='greater').pvalue if len(sample) >= MIN_SAMPLE else 1.
     running = 0.
     for i, item in enumerate(sorted(research, key=lambda r: r.get('p', 1.))):
@@ -218,5 +220,9 @@ def forward_report(previous, tape, profiles, returns, checked):
         if selected(key, flow[edition], z, other_z, drawdown):
             cases.append({'rule': key, 'signal': edition, 'first_seen': first_version['observed_at'],
                           'sealed_at': checked, 'source': returns[ticker]['source'],
-                          'source_as_of': returns[ticker]['as_of'], 'result': None})
+                          'source_as_of': returns[ticker]['as_of'],
+                          'peer_source': returns[peer]['source'] if peer else None,
+                          'features': {'flow_usd': flow[edition], 'flow_z': z,
+                                       'peer_flow_z': other_z, 'total_return_5': drawdown},
+                          'result': None})
     return result

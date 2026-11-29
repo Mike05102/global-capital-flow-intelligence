@@ -113,3 +113,10 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - 初版の研究は固定ルールを用い、条件成立日から2収録日後に始まり5収録日後までの間の総収益指数の変化を参照する。保有窓が重複する標本を除外し、方向一致率とWilson 95％区間、負けた事例を掲載する。厳密な価格単独モデルと資金フロー追加モデルの比較、約定価格・費用を要する判定は既存の別系統で運用する。参考集計を投資実績・優位性の証拠には使わない。
 - 資金の同時流入・流出と保有比率による推定配分は市場調査として扱う。日次記事をnote向けMarkdown、週間版をMarkdown、X向けをPNGで生成する。外部媒体への投稿と決済機能の分離を維持する。[金融庁の事業内容別ガイド](https://www.fsa.go.jp/policy/marketentry/guidebook/02.html)
 - G05-03、G06-01、G06-02、G09-02の追加証拠。約定検証とは独立した参考研究で、最新の初回版を照合時に固定し、登録日より後の総収益指数を使って追跡する。結果確定までの状態と取得時刻をJSON・レポート・端末に表示する。GitHub Pagesは一般向けの無償公開に使い、販売用ホスティングや決済はこの構成の対象外とする。[GitHub Pages利用制限](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
+### 2026-11-29 情報商品の本番証拠
+
+- コミット `7b3a2f7` を公開し、本番のETF・台湾株のJSON、日次・週間Markdown、共有用PNGをすべてHTTP 200で照合した。ETFは3,152銘柄・16収録日。日次版の対象日は11月25日。有効2,771銘柄の推定純設定・交換は+4,723.3百万USD。台湾は11月27日のTWSE 1,310件、TPEx 1,006件、TPEx主体別差額との一致862件。[本番レポート](https://mike05102.github.io/global-capital-flow-intelligence/#briefing) · [公開ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46234630570)
+- 5現象の参考研究の非重複標本数は、急落後反発11、流入先行15、セクターローテーション6、個別株集中0、流出先行14。初回公表時刻・約定・コスト・円転の証明と最低標本数を満たす条件は0。全5条件が研究中、NO TRADEを維持。[日次記事](https://mike05102.github.io/global-capital-flow-intelligence/reports/note.md)
+- 単体・統合チェック、Chromiumのモバイル縦横、iPhone 13相当のWebKit縦横と公開コミット照合に合格。GitHubの既存成果物316,527,060バイト、追加圧縮見積16,946,365バイトを400 MiB上限内で確認した。実機の操作試験と有償配信の確認は未実施。[本番テストログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46234630570)
+- G07-02、G09-02、G10-01の障害試験。台湾株ADRの証券会社照会が継続してHTTP 403を返した場合、取得時刻のない未確認レコードを保持して次の公開を継続する回帰試験を追加。取得日のある取扱確認値は30日以内を保存値として扱う。G05-03の参考研究は発生時のフロー・総収益指数由来の特徴量を固定し、相対比較の両銘柄に出典を付与する。[障害時のログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46234909778)

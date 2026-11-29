@@ -123,7 +123,11 @@ def pattern_markdown(patterns):
     for item in patterns:
         failures = '、'.join(f"{row['signal']}（{percent(row['return'])}）" for row in item['failures'])
         examples = '、'.join(f"{row['signal']}（{percent(row['return'])}）" for row in item['examples'])
-        evidence = f" [ETFIQ {item['ticker']}の総収益指数]({item['source']})" if item.get('source') else ''
+        evidence = ''
+        if item.get('source'):
+            evidence = f" [ETFIQ {item['ticker']}の総収益指数・{item['source_as_of']}]({item['source']})"
+        if item.get('peer_source'):
+            evidence += f" · [ETFIQ {item['peer']}の総収益指数・{item['peer_as_of']}]({item['peer_source']})"
         lines.append(f"- **{item['name']}**　{item['rule']}。"
                      f" 失敗例 {failures or '集計対象なし'}。直近の類似例 {examples or '集計対象なし'}。{item['limitation']}。{evidence}")
     return '\n'.join(lines)

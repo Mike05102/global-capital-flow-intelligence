@@ -1,10 +1,12 @@
 import unittest
 from datetime import date, timedelta
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 from gcfi.market_reference import research_reference
 from gcfi.patterns import LICENSE, forward_report, parse_index, pattern_report
 from gcfi.reports import brief, daily_text, weekly_text
-from gcfi.taiwan import institution_rows, quote_rows
+from gcfi.taiwan import JAPAN, collect_brokers, institution_rows, quote_rows
 
 TODAY = date(2026, 11, 29)
 CREDIT = {'license': LICENSE}
@@ -72,6 +74,7 @@ class BriefingTest(unittest.TestCase):
         self.assertEqual(len(study['cases']), 1)
         case = study['cases'][0]
         self.assertEqual(case['signal'], origin)
+        self.assertEqual(case['features']['flow_usd'], 100.)
         self.assertIsNone(case['result'])
         tape['checked_at'] = later + 'T12:00:00+00:00'
         next_study = forward_report(study, tape, profile, {
@@ -80,6 +83,14 @@ class BriefingTest(unittest.TestCase):
         self.assertEqual(len(next_study['cases']), 1)
         self.assertEqual(case['result']['entry'], calendar[28])
         self.assertEqual(case['result']['exit'], calendar[33])
+
+    @patch('gcfi.taiwan.download', side_effect=HTTPError('https://example.com', 403, 'Forbidden', None, None))
+    def test_broker_unverified_record_is_safe_to_retry(self, _download):
+        original = collect_brokers({}, TODAY)
+        self.assertEqual(collect_brokers(original, TODAY), original)
+        broker, source = next(iter(JAPAN.items()))
+        original[broker].update(status='listed', retrieved_at='2026-11-27T12:00:00+00:00', source=source)
+        self.assertEqual(collect_brokers(original, TODAY)[broker]['status'], 'archived')
 
     def test_tpex_derives_net_from_actual_categories_and_rejects_disagreement(self):
         quotes, trades = [], []

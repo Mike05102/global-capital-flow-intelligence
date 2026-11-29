@@ -30,7 +30,8 @@ function patternRows() {
     const interval = item.interval?.map(percent).join(' – ') ?? '—';
     const examples = item.failures.map(({signal, return: value}) => `${signal}（${percent(value)}）`).join('、');
     const similar = item.examples.map(({signal, return: value}) => `${signal}（${percent(value)}）`).join('、');
-    const source = item.source ? `<p class="note"><a href="${escape(item.source)}">ETFIQ ${escape(item.ticker)} 総収益指数</a> · ${escape(item.source_as_of)}</p>` : '';
+    const peer = item.peer_source ? ` · <a href="${escape(item.peer_source)}">ETFIQ ${escape(item.peer)} 総収益指数</a> · ${escape(item.peer_as_of)}` : '';
+    const source = item.source ? `<p class="note"><a href="${escape(item.source)}">ETFIQ ${escape(item.ticker)} 総収益指数</a> · ${escape(item.source_as_of)}${peer}</p>` : '';
     return `<details class="brief-rule"><summary><strong>${escape(item.name)}</strong><span>${escape(item.status)} · 非重複 ${item.sample} 件</span></summary>
       <p class="note">${escape(item.rule)}。</p>
       <div class="brief-stats"><span>発生 ${item.occurrences} 件</span><span>方向一致 ${percent(item.win_rate)}</span>
