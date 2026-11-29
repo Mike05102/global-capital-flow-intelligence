@@ -46,6 +46,50 @@ const scales = new Map();
 const exposureCache = new Map();
 let activeExposure;
 
+function drawSankey(ctx, width, height, time) {
+  const midpoint = width/2;
+  const ends = { in: paths.filter(({row}) => row[0] > 0), out: paths.filter(({row}) => row[0] < 0) };
+  const max = Math.max(1, ...paths.map(({row}) => Math.abs(row[0])));
+  ctx.font = '600 12px system-ui';
+  ctx.fillStyle = '#a9bcd4';
+  ctx.fillText('推定解約', Math.max(8, midpoint - 88), 22);
+  ctx.fillText('推定設定', midpoint + 29, 22);
+  for (const [direction, items] of Object.entries(ends)) {
+    const incoming = direction === 'in';
+    const color = incoming ? '#5aebc2' : '#ff9c92';
+    const central = incoming ? midpoint+18 : midpoint-18;
+    const edge = incoming ? width-57 : 57;
+    const bend = (central+edge)/2;
+    const centerY = height/2+12;
+    ctx.fillStyle = color;
+    if (items.length) ctx.fillRect(central-2, centerY-40, 4, 80);
+    items.forEach(({ticker, row}, i) => {
+      const strength = Math.abs(row[0])/max;
+      const outerY = 34+(i+.5)*(height-45)/items.length;
+      const innerY = centerY + (i-(items.length-1)/2)*11;
+      ctx.lineWidth = Math.max(1, 19*strength);
+      ctx.strokeStyle = color;
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = color;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(edge, outerY);
+      ctx.bezierCurveTo(bend, outerY, bend, innerY, central, innerY);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.setLineDash([]);
+      const run = motion.matches ? .55 : (time*(.0001 + strength*.0003)+i*.18)%1;
+      const t = incoming ? 1-run : run;
+      const u = 1-t;
+      ctx.beginPath();
+      ctx.arc(u**3*edge + 3*t*u*bend + t**3*central,
+        (u**3+3*u*u*t)*outerY+(3*u*t*t+t**3)*innerY, 2.2, 0, 2*Math.PI);
+      ctx.fill();
+      ctx.fillText(ticker, incoming ? edge+5 : 8, outerY+4, 49);
+    });
+  }
+}
+
 function draw(time) {
   const { width: w, height: h, top, bottom } = canvas.getBoundingClientRect();
   if (!w || !h) return;
@@ -57,6 +101,13 @@ function draw(time) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpi, 0, 0, dpi, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  if ($('open-mode').value === 'sankey') {
+    drawSankey(ctx, w, h, time);
+    if (paths.length && !motion.matches && !document.hidden && top < innerHeight && bottom > 0) {
+      frame = requestAnimationFrame(draw);
+    }
+    return;
+  }
   ctx.font = '600 12px system-ui';
   ctx.fillStyle = '#a9bcd4';
   ctx.fillText(paths.length ? ($('open-mode').value === 'equity' ? 'ETF の保有比率で配分' : '設定・交換') : '表示できる推定フローはありません。', 10, 24);
@@ -131,14 +182,14 @@ function render() {
   const entries = matched.filter(({ row }) => row[2] === 'ok');
   const projection = (date) => (data.lookthrough_network?.[date] ?? [])
     .map(([ticker, amount]) => ({ ticker, row: [amount] }));
-  const diagram = mode === 'equity' ? projection(session.date) : mode === 'fund' ? entries : groupRows(entries, mode);
+  const diagram = mode === 'equity' ? projection(session.date) : ['fund', 'sankey'].includes(mode) ? entries : groupRows(entries, mode);
   const ordered = diagram.sort((a, b) => b.row[0] - a.row[0]);
   if (!scales.has(mode)) {
     let largest = 1;
     for (const edition of data.sessions) {
       const funds = Object.entries(edition.funds).filter(([, row]) => row[2] === 'ok')
         .map(([ticker, row]) => ({ ticker, row, metadata: data.labels[ticker] }));
-      for (const { row } of mode === 'equity' ? projection(edition.date) : mode === 'fund' ? funds : groupRows(funds, mode)) {
+      for (const { row } of mode === 'equity' ? projection(edition.date) : ['fund', 'sankey'].includes(mode) ? funds : groupRows(funds, mode)) {
         largest = Math.max(largest, Math.abs(row[0]));
       }
     }

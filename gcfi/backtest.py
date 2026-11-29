@@ -162,7 +162,8 @@ def predict(family, training, tests, feature_set):
     y = np.array([row.long for row in training])
     test = np.array([features(row) for row in tests])
     if family == 'condition':
-        return condition(x, y, test, feature_set == 'augmented')
+        return condition(x, y, test, feature_set == 'augmented',
+                         [row.regime for row in training], [row.regime for row in tests])
     estimators = {
         'ridge': make_pipeline(StandardScaler(), Ridge(alpha=10)),
         'tree': DecisionTreeRegressor(max_depth=2, min_samples_leaf=15, random_state=0),
@@ -178,36 +179,43 @@ FEATURES = ('return_1', 'return_5', 'return_20', 'volatility', 'volume_ratio',
             'flow_rate', 'flow_acceleration', 'flow_5', 'flow_streak', 'flow_z')
 
 
-def condition(x, y, test, with_flow):
-    def candidates(matrix):
-        for index in range(matrix.shape[1]):
-            lo, hi = np.quantile(x[:, index], [.25, .75])
+def condition(x, y, test, with_flow, train_regimes, test_regimes):
+    train_regimes, test_regimes = np.array(train_regimes), np.array(test_regimes)
+    best = (0., None, None, None)
+    for regime in (None, 'up', 'down'):
+        base = np.ones(len(x), dtype=bool) if regime is None else train_regimes == regime
+        if base.sum() < 20:
+            continue
+        pool = []
+        for index in range(x.shape[1]):
+            lo, hi = np.quantile(x[base, index], [.25, .75])
             if lo < hi:
-                yield (index, 'le', float(lo)), matrix[:, index] <= lo
-                yield (index, 'ge', float(hi)), matrix[:, index] >= hi
-
-    best = (0., None, None)
-    pool = list(candidates(x))
-    for i, (rule, mask) in enumerate(pool):
-        options = [((rule,), mask)]
-        options.extend(((rule, second), mask & other) for second, other in pool[i+1:]
-                       if second[0] != rule[0])
-        for rules, selected in options:
-            if with_flow and all(index < 5 for index, _, _ in rules):
-                continue
-            if selected.sum() < 20:
-                continue
-            returns = y[selected]
-            # Rank by a variance-penalized average using training labels alone.
-            score = float(returns.mean() - returns.std(ddof=1) / sqrt(len(returns)))
-            if score > best[0]:
-                best = (score, rules, float(returns.mean()))
+                pool.extend([((index, 'le', float(lo)), x[:, index] <= lo),
+                             ((index, 'ge', float(hi)), x[:, index] >= hi)])
+        for i, (rule, mask) in enumerate(pool):
+            options = [((rule,), mask)]
+            options.extend(((rule, second), mask & other) for second, other in pool[i+1:]
+                           if second[0] != rule[0])
+            for rules, selected in options:
+                if with_flow and all(index < 5 for index, _, _ in rules):
+                    continue
+                selected = selected & base
+                if selected.sum() < 20:
+                    continue
+                returns = y[selected]
+                # Estimate all thresholds and select the regime in training.
+                score = float(returns.mean() - returns.std(ddof=1) / sqrt(len(returns)))
+                if score > best[0]:
+                    best = (score, rules, float(returns.mean()), regime)
 
     estimates = np.zeros(len(test))
     if best[1] is None:
         return estimates, None
     selected = np.ones(len(test), dtype=bool)
     rules = []
+    if best[3] is not None:
+        selected &= test_regimes == best[3]
+        rules.append({'feature': 'market_regime', 'operator': 'eq', 'threshold': best[3]})
     for index, op, threshold in best[1]:
         selected &= test[:, index] <= threshold if op == 'le' else test[:, index] >= threshold
         rules.append({'feature': FEATURES[index], 'operator': op, 'threshold': threshold})

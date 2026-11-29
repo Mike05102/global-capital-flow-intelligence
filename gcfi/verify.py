@@ -6,8 +6,9 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from gcfi.etf_holdings import usable_cusip, usable_isin
-from gcfi import prospective
+from gcfi import prospective, taiwan
 from gcfi.open_etf import ARCHIVE
+from gcfi.reports import FILES
 
 
 def verify(output):
@@ -127,6 +128,32 @@ def verify(output):
         codes = entry.get('available', [])
         if codes != sorted(set(codes)):
             raise ValueError('Duplicate broker availability tickers')
+    regional = json.loads((output / taiwan.FILE).read_text())
+    if (regional['trade_status'] != 'NO TRADE' or regional['license'] != taiwan.LICENSE
+            or regional['credit'] != {key: list(row) for key, row in taiwan.CREDIT.items()}
+            or data['taiwan']['markets'] != {key: value['date'] for key, value in regional['markets'].items()}):
+        raise ValueError('Taiwan market attribution or public date disagrees')
+    for venue, item in regional['markets'].items():
+        for row in item['rows'].values():
+            net = row['net']
+            if net is not None and (venue != 'tpex' or len(net) != 4 or sum(net[:3]) != net[3]):
+                raise ValueError('Invalid regional TPEx net trade')
+    for study in regional['reference'].values():
+        if study['trade_status'] != 'NO TRADE' or study['currency'] != 'TWD':
+            raise ValueError('Unverified Taiwan execution claim')
+    reports = output / 'reports'
+    briefing = json.loads((reports / 'index.json').read_text())
+    if sessions:
+        if (briefing['as_of'] != days[-1] or briefing['status'] != 'ready'
+                or briefing['trade_status'] != 'NO TRADE' or len(briefing['patterns']) != 5
+                or briefing['files'] != FILES or any(row['status'] != '研究中' for row in briefing['patterns'])):
+            raise ValueError('Published product references an unsupported ETF signal')
+        if not (reports / FILES['image']).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
+            raise ValueError('Missing briefing graphic')
+        for kind in ('daily', 'weekly'):
+            text = (reports / FILES[kind]).read_text()
+            if 'ETFIQ' not in text or 'NO TRADE' not in text or briefing['as_of'] not in text:
+                raise ValueError('Missing briefing provenance or restrictions')
     print(f'Verified ETF history: {len(sessions)} editions, {len(etfs["labels"]):,} tickers')
     print(f'Verified {len(data["catalog"]):,} series, {total:,} observations, {size / 1024**2:.1f} MiB')
 

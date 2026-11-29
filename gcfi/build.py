@@ -10,7 +10,8 @@ from urllib.error import URLError
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
 from gcfi.credit import TERMS as CREDIT_TERMS, collect_credit
-from gcfi import pink_sheet
+from gcfi import pink_sheet, taiwan
+from gcfi.reports import build_reports
 from gcfi.liquidity import LIQUIDITY
 from gcfi.eia import COPYRIGHT, energy_series
 from gcfi.fundamentals import SEC_API, collect_fundamentals
@@ -75,6 +76,8 @@ def build(output):
         shutil.rmtree(stage)
     shutil.copytree(Path('web'), stage)
     collect_open(today, stage, sec_client)
+    build_reports(stage, today, items)
+    taiwan_report = taiwan.collect(today, items.get('DEXJPUS', {}).get('rows', []), stage)
     detail = stage / 'series'
     detail.mkdir()
     catalog = []
@@ -144,6 +147,8 @@ def build(output):
         sources.append({'name': 'SEC MMF', 'cadence': '月次', 'kind': 'mmf', 'terms': STATS, 'archived': mmf_status == 'archive',
                         'note': 'SEC Form N-MFP 公表集計。純設定額は申込額から解約額を控除。流入率は前月末純資産を分母として計算。'})
     summary = {'version': 1, 'revision': os.getenv('GITHUB_SHA'), 'built_at': utc_now(), 'catalog': catalog, 'sources': sources,
+               'taiwan': {'file': taiwan.FILE,
+                          'markets': {key: value['date'] for key, value in taiwan_report['markets'].items()}},
                'mmf_status': mmf_status, 'mmf_rotation': rotation(catalog), 'mmf_rotation_history': history,
                'missing': MISSING, 'trade_status': 'NO TRADE'}
     (stage / 'snapshot.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, separators=(',', ':')))

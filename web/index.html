@@ -9,24 +9,55 @@
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
   <script type="module" src="./etf-ui.mjs"></script>
+  <script type="module" src="./taiwan.mjs"></script>
+  <script type="module" src="./briefing.mjs"></script>
   <script type="module" src="./open-etf.mjs"></script>
 </head>
 <body>
   <header class="masthead">
     <a href="#overview" class="brand"><span class="mark" aria-hidden="true">↗</span> GCFI <span class="brand-name">GLOBAL CAPITAL FLOW INTELLIGENCE</span></a>
     <nav aria-label="メインナビゲーション">
-      <a href="#world-etf">世界 ETF</a><a href="#etf">ETF 検証</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
+      <a href="#briefing">フロー通信</a><a href="#world-etf">世界 ETF</a><a href="#etf">ETF 検証</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
     </nav>
   </header>
   <main>
+    <section id="briefing">
+      <div class="section-head"><div><p class="eyebrow">GCFI FLOW BRIEF</p><h1>世界の資金フロー通信</h1></div><span class="badge amber">市場調査</span></div>
+      <p class="muted" id="brief-date" role="status">最新号を読み込み中…</p>
+      <div id="brief-body" hidden>
+        <div class="brief-grid">
+          <article class="panel brief-story"><div class="brief-stats">
+            <div><span>推定純設定・交換</span><strong id="brief-net"></strong></div>
+            <div><span>流入上位5本の集中度</span><strong id="brief-concentration"></strong></div>
+            <div><span>今週の集計</span><strong id="brief-week"></strong></div>
+          </div><div class="brief-download">
+            <a href="./reports/note.md" download>note向け日次記事</a>
+            <a href="./reports/weekly.md" download>週間レポート</a>
+            <a href="./reports/x.png" download>X向け画像</a>
+          </div><p class="note">ETFIQの推定値から集計。<a href="https://etfiq.com/flows/">出典</a> · <a href="https://etfiq.com/license/">利用条件</a></p></article>
+          <picture><img id="brief-image" width="1600" height="900" alt="対象日のETF推定流入・流出上位を比較したGCFIの画像"></picture>
+        </div>
+        <article class="panel">
+          <div class="section-head"><h2>資金集中ヒートマップ</h2><label>分類 <select id="brief-dimension">
+            <option value="sector">業種</option><option value="region">地域</option><option value="segment">サブセクター</option><option value="strategy">投資戦略</option>
+          </select></label></div>
+          <div class="brief-heat" id="brief-heat"></div>
+        </article>
+        <article class="panel">
+          <div class="section-head"><h2>再現性を調べる5つの条件</h2><span class="badge amber">研究中</span></div>
+          <p class="note">初回公表時点、約定価格、コスト込みの確認は別に評価します。ここでは条件後の総収益指数を参考表示します。</p>
+          <div id="brief-patterns"></div>
+        </article>
+      </div>
+    </section>
     <section id="world-etf">
-      <div class="section-head"><div><p class="eyebrow">ETF CAPITAL FLOWS</p><h1>世界の ETF 資金フロー</h1></div><span class="badge amber">NO TRADE</span></div>
+      <div class="section-head"><div><p class="eyebrow">ETF CAPITAL FLOWS</p><h2>世界の ETF 資金フロー</h2></div><span class="badge amber">NO TRADE</span></div>
       <p class="muted" id="open-state" role="status">ETF フローを読み込み中…</p>
       <div id="open-market" hidden>
         <div class="summary" id="open-summary"></div>
         <article class="panel">
           <div class="section-head panel-head"><h2>個別ファンドの推定純設定</h2><span class="badge amber">口数と NAV から推定</span></div>
-          <div class="time-control"><label>ネットワーク <select id="open-mode"><option value="fund">ファンド</option><option value="sector">業種</option><option value="region">国・地域</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" aria-live="polite"></output></div>
+          <div class="time-control"><label>ネットワーク <select id="open-mode"><option value="fund">ファンド</option><option value="sankey">流入・流出サンキー</option><option value="sector">業種</option><option value="region">国・地域</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" aria-live="polite"></output></div>
           <canvas id="open-network" aria-hidden="true"></canvas>
           <p class="note">各表示単位の純流入・純流出の上位を描画します。線幅の尺度は表示単位ごとに固定しています。「未分類」は分類データが確認できていないETFです。ファンド間や分類間の直接経路は未確認です。</p>
         </article>
@@ -48,6 +79,23 @@
       </div>
       <p class="note">データ提供 <a href="https://etfiq.com/flows/">ETFIQ</a> · <a href="https://etfiq.com/data/flows/daily/latest.json">日次原表</a> · <a href="https://etfiq.com/license/">利用条件</a> · <a href="https://etfiq.com/methodology/flows">算出方法</a></p>
       <p class="note">米国上場 ETF が対象です。海外市場の分類は投資対象地域。日本の証券会社の現物取扱はファンド詳細で確認できます。取引価格を使った検証は未実施です。</p>
+    </section>
+    <section id="taiwan">
+      <div class="section-head"><div><p class="eyebrow">TAIWAN MARKET</p><h2>台湾の取引と投資主体</h2></div><span class="badge amber">NO TRADE</span></div>
+      <article class="panel">
+        <div class="filters">
+          <label>市場 <select id="tw-venue"><option value="tpex">TPEx（店頭市場）</option><option value="twse">TWSE（証券取引所）</option></select></label>
+          <label>銘柄種別 <select id="tw-type"><option value="">全銘柄</option><option>個別株</option><option>ETF</option></select></label>
+          <label>銘柄コードまたは名称 <input id="tw-filter" type="search" placeholder="例　00679B"></label>
+          <label>順位 <select id="tw-order"><option value="net">機関純買越株数（絶対値）</option><option value="turnover">売買代金</option></select></label>
+        </div>
+        <p id="tw-status" class="note" role="status">台湾の公式データを読み込み中</p>
+        <p class="note">機関の純買越は市場内の買いと売りの差（株または口）。ETF の設定・解約の純流入とは別の指標です。</p>
+        <div id="tw-ranks" class="table-scroll"></div>
+        <div id="tw-detail" hidden></div>
+      </article>
+      <article class="panel" id="tw-adr"></article>
+      <details class="panel"><summary>データ提供元と利用条件</summary><ul id="tw-sources"></ul></details>
     </section>
     <section id="etf">
       <div class="section-head"><div><p class="eyebrow">ETF FLOW RESEARCH</p><h2>個別 ETF のフローと検証</h2></div><span class="badge amber">NO TRADE</span></div>

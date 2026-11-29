@@ -20,3 +20,21 @@
 #open-time{accent-color:var(--cyan);width:clamp(8rem,44vw,32rem);vertical-align:middle}
 #open-detail-title:focus{outline:0}
 #open-summary .metric strong{white-space:normal;overflow-wrap:anywhere}
+.brief-grid{display:grid;grid-template-columns:1fr minmax(290px,1.15fr);align-items:stretch;gap:1rem;margin:1rem 0}
+.brief-grid picture{display:block;min-width:0}.brief-grid img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #294357}
+.brief-story{margin:0;display:grid;align-content:space-between;gap:1rem;background:linear-gradient(135deg,#142c42,#101929 75%)}
+.brief-stats{display:flex;flex-wrap:wrap;gap:.8rem 1.4rem;font-variant-numeric:tabular-nums}
+.brief-stats div{display:grid;gap:.2rem}.brief-stats span{font-size:.79rem;color:var(--muted)}
+.brief-stats strong{font-size:clamp(1.05rem,2.8vw,1.65rem);color:var(--white)}
+.brief-download{display:flex;flex-wrap:wrap;gap:.6rem}.brief-download a{display:inline-flex;align-items:center;min-height:44px;border:1px solid #3a6476;padding:.45rem .75rem;border-radius:8px;text-decoration:none;color:#8df3e8;background:#112638}
+.brief-download a:focus-visible,.brief-download a:hover{border-color:#8df3e8}
+.brief-heat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));gap:.48rem}
+.brief-cell{display:grid;gap:.2rem;border:1px solid #263951;border-radius:7px;padding:.52rem;overflow-wrap:anywhere;background:#102234;font-variant-numeric:tabular-nums}
+.brief-cell.positive{background:rgba(46,183,154,calc(.08 + var(--amount)*.19))}
+.brief-cell.negative{background:rgba(208,90,104,calc(.08 + var(--amount)*.18))}
+.brief-cell strong{font-size:.87rem}.brief-cell span{color:#c6d6ea;font-size:.8rem}
+.brief-rule{border-top:1px solid var(--line);padding:.55rem .15rem;margin-top:.5rem}
+.brief-rule summary{min-height:44px;padding:.28rem 0;color:var(--white)}.brief-rule summary span{float:right;margin-left:.55rem;font-size:.82rem;color:var(--amber)}
+.brief-rule .brief-stats{margin:.48rem 0}
+#tw-detail:not([hidden]){margin-top:.8rem;padding-top:.65rem;border-top:1px solid var(--line)}
+@media(max-width:720px){.brief-grid{grid-template-columns:1fr}.brief-grid picture{order:-1}.brief-rule summary span{float:none}}

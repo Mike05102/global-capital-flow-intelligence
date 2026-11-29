@@ -28,6 +28,15 @@ def check(base_url):
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base_url)
+            expect(page.get_by_role('heading', name='世界の資金フロー通信')).to_be_visible()
+            if page.locator('#brief-body').count():
+                expect(page.get_by_role('link', name='X向け画像')).to_be_visible()
+                page.locator('#brief-dimension').select_option('region')
+                expect(page.locator('#brief-heat')).not_to_be_empty()
+                first_rule = page.locator('#brief-patterns summary').first
+                first_rule.tap()
+                expect(page.locator('#brief-patterns details').first).to_contain_text('方向一致')
+                expect(page.locator('#brief-image')).to_have_attribute('src', './reports/x.png')
             expect(page.locator('#trade')).to_have_text('NO TRADE')
             expect(page.get_by_role('table', name='資産別フローヒートマップ')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), orientation
@@ -81,6 +90,8 @@ def check(base_url):
             page.locator('#etf-play').tap()
             expect(page.locator('#etf-day')).to_have_js_property('value', '2025-01-07')
             if page.get_by_role('table', name='世界 ETF フローランキング').count():
+                page.locator('#open-mode').select_option('sankey')
+                expect(page.locator('#open-mode')).to_have_value('sankey')
                 page.locator('#open-mode').select_option('sector')
                 expect(page.locator('#open-mode')).to_have_value('sector')
                 expect(page.get_by_role('heading', name='ETF フローの個別株への波及')).to_be_visible()

@@ -19,7 +19,16 @@ def verify_live(base, revision):
             if data['revision'] != revision:
                 raise ValueError('Pages is still serving an earlier revision')
             flow = json.loads(fetch('series/out-equity.json'))
+            taiwan = json.loads(fetch('taiwan-market.json'))
+            if (data['taiwan']['markets'] != {key: venue['date'] for key, venue in taiwan['markets'].items()}
+                    or taiwan['trade_status'] != 'NO TRADE'):
+                raise ValueError('Published Taiwan market data disagrees')
             etfs = json.loads(fetch('etf-open.json'))
+            briefing = json.loads(fetch('reports/index.json'))
+            if (briefing['as_of'] != etfs['sessions'][-1]['date'] or briefing['trade_status'] != 'NO TRADE'
+                    or not fetch('reports/x.png').startswith(b'\x89PNG')
+                    or any(b'ETFIQ' not in fetch(file) for file in ('reports/note.md', 'reports/weekly.md'))):
+                raise ValueError('Published briefing or attribution disagrees')
             recent = json.loads(fetch('prospective-etf.json'))
             report = etfs['backtest']['prospective']
             if (recent['checked_at'] != report['checked_at'] or len(recent['observations']) != report['days']

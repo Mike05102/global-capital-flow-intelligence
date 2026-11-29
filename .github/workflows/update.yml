@@ -58,10 +58,14 @@ jobs:
           fi
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs
+      - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs
       - run: node --test tests/etf-analysis.test.mjs
-      - name: Install the official report text reader
-        run: command -v pdftotext || (sudo apt-get update -q && sudo apt-get install -y --no-install-recommends poppler-utils)
+      - name: Prepare the report text reader and Japanese fonts
+        run: |
+          if ! command -v pdftotext || [ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk
+          fi
       - run: python -m gcfi.build
       - run: python -m gcfi.verify dist
       - name: iPhone WebKit smoke test

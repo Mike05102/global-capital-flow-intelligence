@@ -1,0 +1,63 @@
+const $ = (id) => document.getElementById(id);
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const formatter = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
+const number = (x) => x == null ? '—' : formatter.format(x);
+const percent = (x) => x == null ? '—' : `${number(x*100)}％`;
+const amount = (x) => x == null ? '—' : `${x > 0 ? '+' : ''}${number(x/1e6)} 百万 USD`;
+const state = {ok: '取得済み', partial: '一部取得', stale: '保存済み・取得障害', missing: '欠測'};
+const dimensions = {region: '地域', sector: '業種', segment: 'サブセクター', strategy: '投資戦略'};
+const groups = {
+  'us-stocks': '米国株', 'international-stocks': '海外株', 'sector-stocks': 'セクター株',
+  'aggregate-bonds': '総合債券', 'equity-income': '株式インカム', 'technology': 'テクノロジー',
+  'treasury': '米国債', 'investment-grade': '投資適格債', core: 'コア', active: 'アクティブ',
+  'buffer': '下値保護', leverage: 'レバレッジ', 'emerging-markets': '新興国'
+};
+let report;
+
+function heatmap() {
+  const dimension = $('brief-dimension').value;
+  const block = report.groups[dimension];
+  const max = Math.max(1, ...[...block.in, ...block.out].map(([, value]) => Math.abs(value)));
+  $('brief-heat').innerHTML = [...block.in, ...block.out].map(([name, value]) =>
+    `<div class="brief-cell ${value > 0 ? 'positive' : 'negative'}" style="--amount:${Math.abs(value)/max}">
+      <span>${escape(groups[name] ?? name)}</span><strong>${escape(amount(value))}</strong></div>`).join('')
+    || '<p class="note">この分類のフローは欠測です。</p>';
+}
+
+function patternRows() {
+  $('brief-patterns').innerHTML = report.patterns.map(item => {
+    const interval = item.interval?.map(percent).join(' – ') ?? '—';
+    const examples = item.failures.map(({signal, return: value}) => `${signal}（${percent(value)}）`).join('、');
+    const similar = item.examples.map(({signal, return: value}) => `${signal}（${percent(value)}）`).join('、');
+    const source = item.source ? `<p class="note"><a href="${escape(item.source)}">ETFIQ ${escape(item.ticker)} 総収益指数</a> · ${escape(item.source_as_of)}</p>` : '';
+    return `<details class="brief-rule"><summary><strong>${escape(item.name)}</strong><span>${escape(item.status)} · 非重複 ${item.sample} 件</span></summary>
+      <p class="note">${escape(item.rule)}。</p>
+      <div class="brief-stats"><span>発生 ${item.occurrences} 件</span><span>方向一致 ${percent(item.win_rate)}</span>
+      <span>95％区間 ${interval}</span><span>平均 ${percent(item.mean_return)}</span><span>条件なし ${percent(item.benchmark_return)}</span></div>
+      <p class="note">検証期間 ${escape(item.period?.join(' 〜 ') ?? '—')} · 失敗例 ${escape(examples || '集計対象なし')}</p>
+      <p class="note">直近の類似例 ${escape(similar || '集計対象なし')}。 ${escape(item.limitation)}。</p>${source}</details>`;
+  }).join('');
+}
+
+async function init() {
+  try {
+    const response = await fetch('./reports/index.json', { cache: 'no-cache' });
+    if (!response.ok) throw Error('briefing unavailable');
+    report = await response.json();
+    if (report.status !== 'ready') throw Error('briefing unavailable');
+    $('brief-date').textContent = `対象日 ${report.as_of} · ${state[report.feed_state] ?? '確認中'} · ${report.coverage.toLocaleString('ja-JP')} 銘柄の推定フロー`;
+    $('brief-net').textContent = amount(report.net_usd);
+    $('brief-concentration').textContent = percent(report.top_inflow_share);
+    $('brief-week').textContent = `${report.week.dates.length} 収録日`;
+    $('brief-image').src = './reports/x.png';
+    $('brief-dimension').addEventListener('change', heatmap);
+    heatmap();
+    patternRows();
+    $('brief-body').hidden = false;
+  } catch {
+    $('brief-date').textContent = '最新レポートがありません。';
+  }
+}
+
+init();
