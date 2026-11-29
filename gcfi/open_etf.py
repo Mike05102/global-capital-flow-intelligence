@@ -217,7 +217,7 @@ def leverage_labels():
     return result
 
 
-def collect_open(today, output):
+def collect_open(today, output, sec_client=None):
     saved = previous_state()
     sessions = {edition['date']: edition for edition in saved['sessions']}
     labels = saved['labels']
@@ -292,7 +292,7 @@ def collect_open(today, output):
     editions = [sessions[day] for day in sorted(sessions)[-KEEP:]]
     classify(labels, profiles, leverage, taxonomy)
     used = {ticker for edition in editions for ticker in edition['funds']}
-    sec = collect_filings(profiles, saved.get('sec', {}), today)
+    sec = collect_filings(profiles, saved.get('sec', {}), today, sec_client)
     market = load_market(today)
     exposure = {edition['date']: equity_liquidity(lookthrough(edition, sec['filings']), market)
                 for edition in editions}

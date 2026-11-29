@@ -8,9 +8,10 @@ from gcfi.backtest import HORIZONS, Opportunity, evaluate, holm, instrument_tria
 from gcfi.eia import parse
 from gcfi.etf_holdings import security_identifier, usable_isin
 from gcfi.market_inputs import equity_liquidity
-from gcfi.fundamentals import quarter_facts
+from gcfi.fundamentals import collect_fundamentals, quarter_facts
 from gcfi.open_etf import archive_forecast
 from gcfi.sec_filings import manager_report, series_map
+from urllib.error import HTTPError
 
 START = datetime(2020, 1, 6, 14, 30, tzinfo=timezone.utc)
 
@@ -112,6 +113,24 @@ class IntegratedTest(unittest.TestCase):
         [observed] = results['net-income'][2]
         self.assertEqual((observed['value'], observed['published_date']), (100, '2026-05-03'))
         self.assertIsNone(observed['published_at'])
+
+    def test_sec_fundamentals_stop_at_403_and_retain_dated_archive(self):
+        class BlockedSec:
+            def __init__(self):
+                self.blocked = set()
+                self.calls = 0
+
+            def fetch(self, url, _ttl):
+                self.calls += 1
+                self.blocked.add('data.sec.gov')
+                raise HTTPError(url, 403, 'Forbidden', {}, None)
+
+        client = BlockedSec()
+        series = collect_fundamentals(date(2026, 11, 29), client)
+        self.assertEqual(client.calls, 1)
+        self.assertEqual(len({item['group'] for item in series.values()}), 6)
+        self.assertTrue(all(item['archived'] for item in series.values()))
+        self.assertFalse(collect_fundamentals(date(2027, 1, 1), client))
 
     def test_forecast_archive_preserves_initial_version_and_missing_liquidity(self):
         with TemporaryDirectory() as folder:

@@ -452,7 +452,7 @@ async function detail(id) {
       return row.price ?? row.value;
     };
     const displayUnit = item.kind === 'flow' ? '億円' : ['tic', 'mmf'].includes(item.kind) ? '百万 USD' : item.unit;
-    const statsText = item.kind === 'fundamentals' ? `<p class="note">${safe(item.concept)} · SEC 提出 ${safe(latest.published_date)} · ${safe(latest.accession)}</p>` : item.kind === 'spot' ? `<p class="note">掲載版の公表日 ${safe(item.source_edition)} · 日次値の初回公表時刻は未確認</p>` : item.kind === 'flow'
+    const statsText = item.kind === 'fundamentals' ? `<p class="note">${safe(item.concept)} · SEC 提出 ${safe(latest.published_date)} · ${safe(latest.accession)}${item.archived ? ' · 保存済み公表値' : ''}</p>` : item.kind === 'spot' ? `<p class="note">掲載版の公表日 ${safe(item.source_edition)} · 日次値の初回公表時刻は未確認</p>` : item.kind === 'flow'
       ? `<p class="note">Z スコア ${dec(stats.zscore)} ｜ 前週からの増減 ${yen(stats.acceleration)} ｜ 連続流出入 ${stats.streak == null ? '欠測' : signed(stats.streak, integer) + '週'} ｜ 収録期間累積 ${yen(stats.cumulative)}</p>`
       : item.kind === 'position' ? `<p class="note">ネット建玉／総建玉 ${pct(stats.net_share)} ｜ 買い ${dec(latest.positions?.long)} 枚 ｜ 売り ${dec(latest.positions?.short)} 枚</p>`
       : item.kind === 'tic' ? `<p class="note">同月の保有残高 ${dollars(latest.holding_value)}。Form SLT の比較可能な純取引額は2023年2月以降です。</p>`
