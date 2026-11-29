@@ -41,6 +41,42 @@ function patternRows() {
   }).join('');
 }
 
+async function assets() {
+  const get = async (file) => {
+    const response = await fetch(file, {cache: 'no-cache'});
+    if (!response.ok) throw new Error('asset unavailable');
+    return response.json();
+  };
+  await Promise.allSettled([
+    get('./reports/research.json').then((data) => {
+      const evaluated = data.candidates.filter((item) => item.evaluation !== null).length;
+      const dismissed = data.candidates.filter((item) => item.status === '棄却').length;
+      $('brief-discovery').textContent = `候補探索 ${data.candidates.length} 条件 · 独立期間の集計 ${evaluated} 件 · 棄却 ${dismissed} 件 · 採用 ${data.accepted} 件`;
+    }),
+    get('./media/index.json').then((data) => {
+      if (data.status !== 'ready' || data.as_of !== report.as_of) throw new Error('edition mismatch');
+      const select = $('film-format');
+      const player = $('film-player');
+      const choose = () => {
+        const key = select.value;
+        const video = data.files[key];
+        if (!video || video.path !== `${key}.mp4` || video.transcript !== `${key}.txt`) return;
+        player.src = `./media/${key}.mp4`;
+        player.poster = key === 'vertical' ? '' : './media/poster.jpg';
+        player.classList.toggle('portrait', key === 'vertical');
+        $('film-download').href = player.src;
+        $('film-transcript').href = `./media/${key}.txt`;
+        const duration = video.duration >= 60 ? `${video.duration / 60}分` : `${video.duration}秒`;
+        $('film-status').textContent = `${data.as_of} 対象 · ${video.width}×${video.height} · ${video.fps} fps · ${duration} · ${number(video.bytes / 1e6)} MB`;
+      };
+      select.addEventListener('change', choose);
+      choose();
+      select.disabled = false;
+      $('film-body').hidden = false;
+    }).catch(() => { $('film-status').textContent = 'この対象日の動画は公開準備中です。'; })
+  ]);
+}
+
 async function init() {
   try {
     const response = await fetch('./reports/index.json', { cache: 'no-cache' });
@@ -61,6 +97,7 @@ async function init() {
       $('brief-forward').textContent = `前向き参考研究 · 条件確認 ${Object.keys(study.reviewed_through).length} 種類 · 登録 ${study.cases.length} 件 · 結果確定 ${settled} 件`;
     }
     $('brief-body').hidden = false;
+    await assets();
   } catch {
     $('brief-date').textContent = '最新レポートがありません。';
   }

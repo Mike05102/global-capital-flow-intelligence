@@ -166,6 +166,12 @@ def verify(output):
             text = (reports / FILES[kind]).read_text()
             if 'ETFIQ' not in text or 'NO TRADE' not in text or briefing['as_of'] not in text:
                 raise ValueError('Missing briefing provenance or restrictions')
+        discovery = json.loads((reports / 'research.json').read_text())
+        keys = [(row['ticker'], row['family']) for row in discovery['candidates']]
+        if (len(keys) != 60 or len(set(keys)) != len(keys) or discovery['accepted'] != 0
+                or any(row['status'] not in {'研究中', '棄却'} for row in discovery['candidates'])
+                or 'NO TRADE' not in (reports / 'research.md').read_text()):
+            raise ValueError('Invalid discovery publication')
     print(f'Verified ETF history: {len(sessions)} editions, {len(etfs["labels"]):,} tickers')
     print(f'Verified {len(data["catalog"]):,} series, {total:,} observations, {size / 1024**2:.1f} MiB')
 

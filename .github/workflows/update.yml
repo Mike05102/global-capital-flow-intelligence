@@ -21,7 +21,7 @@ jobs:
   build:
     if: ${{ github.event.repository.full_name == 'Mike05102/global-capital-flow-intelligence' && github.event.repository.visibility == 'public' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -60,14 +60,17 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs
       - run: node --test tests/etf-analysis.test.mjs
-      - name: Prepare the report text reader and Japanese fonts
+      - name: Prepare the report text reader, Japanese fonts and media tools
         run: |
-          if ! command -v pdftotext || [ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]; then
+          if ! command -v pdftotext || ! command -v ffmpeg || [ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]; then
             sudo apt-get update -q
-            sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk
+            sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk ffmpeg
           fi
       - run: python -m gcfi.build
       - run: python -m gcfi.verify dist
+      - name: Generate and verify the video edition
+        timeout-minutes: 10
+        run: python -m gcfi.video dist
       - name: iPhone WebKit smoke test
         if: github.event_name != 'schedule'
         run: |

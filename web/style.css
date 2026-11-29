@@ -38,3 +38,9 @@
 .brief-rule .brief-stats{margin:.48rem 0}
 #tw-detail:not([hidden]){margin-top:.8rem;padding-top:.65rem;border-top:1px solid var(--line)}
 @media(max-width:720px){.brief-grid{grid-template-columns:1fr}.brief-grid picture{order:-1}.brief-rule summary span{float:none}}
+
+.film-panel { scroll-margin-top: 6rem; }
+.film-panel h2 { margin-bottom: 0; }
+#film-player { display: block; width: min(100%, 61rem); max-height: min(72svh, 45rem); margin: .75rem auto 1rem; aspect-ratio: 16 / 9; border: 1px solid #243951; background: #070d19; border-radius: .5rem; }
+#film-player.portrait { width: min(100%, 22rem); aspect-ratio: 9 / 16; }
+#film-body .brief-download { justify-content: center; }

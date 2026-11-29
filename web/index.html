@@ -17,7 +17,7 @@
   <header class="masthead">
     <a href="#overview" class="brand"><span class="mark" aria-hidden="true">↗</span> GCFI <span class="brand-name">GLOBAL CAPITAL FLOW INTELLIGENCE</span></a>
     <nav aria-label="メインナビゲーション">
-      <a href="#briefing">フロー通信</a><a href="#world-etf">世界 ETF</a><a href="#etf">ETF 検証</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
+      <a href="#briefing">フロー通信</a><a href="#media">動画</a><a href="#world-etf">世界 ETF</a><a href="#etf">ETF 検証</a><a href="#overview">資金フロー</a><a href="#mmf">MMF</a><a href="#monitor">市場監視</a><a href="#quant">クオンツ</a><a href="#sources">出典</a>
     </nav>
   </header>
   <main>
@@ -34,9 +34,27 @@
             <a href="./reports/note.md" download>note向け日次記事</a>
             <a href="./reports/weekly.md" download>週間レポート</a>
             <a href="./reports/x.png" download>X向け画像</a>
+            <a href="./reports/research.md" download>パターン研究レポート</a>
           </div><p class="note">ETFIQの推定値から集計。<a href="https://etfiq.com/flows/">出典</a> · <a href="https://etfiq.com/license/">利用条件</a></p></article>
           <picture><img id="brief-image" width="1600" height="900" alt="対象日のETF推定流入・流出上位を比較したGCFIの画像"></picture>
         </div>
+        <article class="panel film-panel" id="media">
+          <div class="section-head"><div><p class="eyebrow">GCFI DOCUMENTARY</p><h2>動画で見る資金フロー</h2></div>
+            <label>動画形式 <select id="film-format" disabled>
+              <option value="x-video">横型短尺 · X</option><option value="vertical">縦型短尺 · Shorts／TikTok</option>
+              <option value="documentary">詳細分析 · YouTube</option>
+            </select></label>
+          </div>
+          <p class="note" id="film-status" role="status">動画を照合中…</p>
+          <div id="film-body" hidden>
+            <video id="film-player" controls playsinline preload="none" aria-label="日本語ナレーション付き資金フロー動画"></video>
+            <div class="brief-download">
+              <a id="film-download" download>MP4を保存</a>
+              <a id="film-transcript" download>文字起こしを保存</a>
+            </div>
+            <p class="note">音声 Mei · MMDAgent Project / Nagoya Institute of Technology · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>
+          </div>
+        </article>
         <article class="panel">
           <div class="section-head"><h2>資金集中ヒートマップ</h2><label>分類 <select id="brief-dimension">
             <option value="sector">業種</option><option value="region">地域</option><option value="segment">サブセクター</option><option value="strategy">投資戦略</option>
@@ -48,6 +66,7 @@
           <p class="note">初回公表時点、約定価格、コスト込みの確認は別に評価します。ここでは条件後の総収益指数を参考表示します。</p>
           <div id="brief-patterns"></div>
           <p class="note" id="brief-forward"></p>
+          <p class="note" id="brief-discovery"></p>
         </article>
       </div>
     </section>

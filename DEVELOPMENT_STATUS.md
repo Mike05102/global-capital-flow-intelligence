@@ -121,3 +121,8 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - 単体・統合チェック、Chromiumのモバイル縦横、iPhone 13相当のWebKit縦横と公開コミット照合に合格。GitHubの既存成果物316,527,060バイト、追加圧縮見積16,946,365バイトを400 MiB上限内で確認した。実機の操作試験と有償配信の確認は未実施。[本番テストログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46234630570)
 - G07-02、G09-02、G10-01の障害試験。台湾株ADRの証券会社照会が継続してHTTP 403を返した場合、取得時刻のない未確認レコードを保持して次の公開を継続する回帰試験を追加。取得日のある取扱確認値は30日以内を保存値として扱う。G05-03の参考研究は発生時のフロー・総収益指数由来の特徴量を固定し、相対比較の両銘柄に出典を付与する。[障害時のログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46234909778)
 - 公開版 `9e00f00` でPython 43件、JavaScript 3件、iPhone 13相当のWebKit縦横、実データのビルド、公開コミット照合に合格。マネックスの403を未確認として扱い、公開を継続した。ETF原系列から2,771銘柄の合計+4,723,262,315 USDを独立再計算し、日次・週間・画像のHTTP 200と一致を確認した。前向きの参考研究で4条件を照合し、IWMの流出1件を2026-11-29 06:58:01 UTCに登録。確定済み参考リターン0件、厳密検証の合格0件、NO TRADE。定期設定はUTCで4時間ごと。この版の定刻起動の実績は未照合。[公開ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46235642520) · [公開データ](https://mike05102.github.io/global-capital-flow-intelligence/reports/index.json)
+
+### 動画と新規候補探索の統合
+
+- G05-03・G06-01・G06-03・G06-04。12 ETFと5種類の価格・フロー条件を組み合わせて60仮説を登録。前半55％で閾値を選択し、境界をまたぐ保有期間を除外して後半45％で価格単独条件と比較する。欠測を含む全登録条件にHolm補正を適用する。総収益指数から参考値を計算し、採用判定には初回公表時刻・費用・約定・円転の別途検証を要する。集計、理由、個別銘柄の出典、失敗例は `gcfi/discovery.py` から配信する。[ETFIQの利用条件](https://etfiq.com/license/)
+- G08-01〜G08-04・G09-02・G10-01。動画では同日の流入・流出を独立した符号付き集計として描画。線幅はモード内の金額に対応し、粒子、投影カメラ、実際の収録日別ランキング、保有比率別の企業配分を切り替える。FFmpegとOpen JTalkを使い、映像のレート上限および公開素材26 MiB、生成工程10分の制限を設定した。公開初版は横・縦の短尺を1080p・30 fps、詳細版を720p・30 fpsとし、4K原版の生成・配布は未検証。モデル音声はMeiのCC BY 3.0に従ってクレジットを表示する。[音声モデルの利用条件](https://github.com/tsukumijima/pyopenjtalk-plus/blob/master/pyopenjtalk/htsvoice/LICENSE_mei_normal.htsvoice)

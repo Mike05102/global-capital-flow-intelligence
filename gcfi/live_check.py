@@ -4,7 +4,7 @@ import os
 import time
 from urllib.error import URLError
 from urllib.parse import urljoin
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 
 def verify_live(base, revision):
@@ -29,6 +29,19 @@ def verify_live(base, revision):
                     or not fetch('reports/x.png').startswith(b'\x89PNG')
                     or any(b'ETFIQ' not in fetch(file) for file in ('reports/note.md', 'reports/weekly.md'))):
                 raise ValueError('Published briefing or attribution disagrees')
+            media = json.loads(fetch('media/index.json'))
+            research = json.loads(fetch('reports/research.json'))
+            if (media['status'] != 'ready' or media['as_of'] != briefing['as_of'] or research['accepted'] != 0
+                    or len(research['candidates']) != 60 or b'NO TRADE' not in fetch('reports/research.md')):
+                raise ValueError('Published media or research disagrees with the briefing')
+            for name in ('x-video', 'vertical', 'documentary'):
+                record = media['files'][name]
+                url = urljoin(base.rstrip('/')+'/', f'media/{name}.mp4?revision={revision}')
+                with urlopen(Request(url, headers={'Range':'bytes=0-31'}), timeout=15) as response:
+                    if b'ftyp' not in response.read(32) or response.headers.get_content_type() != 'video/mp4':
+                        raise ValueError('Published MP4 did not return an iPhone-compatible header')
+                if not fetch(f'media/{name}.vtt').startswith(b'WEBVTT') or record['bytes'] < 10000:
+                    raise ValueError('Published video metadata or caption missing')
             recent = json.loads(fetch('prospective-etf.json'))
             report = etfs['backtest']['prospective']
             if (recent['checked_at'] != report['checked_at'] or len(recent['observations']) != report['days']

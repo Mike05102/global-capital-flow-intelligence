@@ -43,9 +43,9 @@ def parse_index(doc, ticker, today):
             'points': dict(zip(days[-520:], values[-520:]))}
 
 
-def indices(today):
+def indices(today, tickers=TICKERS):
     result = {}
-    for ticker in TICKERS:
+    for ticker in tickers:
         source = f'{ORIGIN}/data/series/{ticker.lower()}.json'
         try:
             body, _ = download(source, 6*3600, cache=Path('.cache/etfiq-series'), timeout=12, max_attempts=2)

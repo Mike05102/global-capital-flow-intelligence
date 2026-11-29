@@ -10,7 +10,8 @@ from urllib.parse import urljoin
 from PIL import Image, ImageDraw, ImageFont
 
 from gcfi.data import download, utc_now
-from gcfi.patterns import forward_report, indices, pattern_report
+from gcfi import discovery
+from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
 
 FILES = {'daily': 'note.md', 'weekly': 'weekly.md', 'image': 'x.png'}
@@ -204,6 +205,10 @@ def daily_text(report):
 
 {forward_markdown(report)}
 
+## 候補条件の探索
+
+銘柄、価格の動き、フローの方向を組み合わせた条件を探索し、別の時期のデータで評価する。価格条件だけで評価した結果、失敗例、標本数を研究版に掲載。[パターン研究レポート]({urljoin(MARKET_LINK, "reports/research.md")})
+
 ## 出典
 
 ETFIQ算出の推定フロー・総収益指数。フロー対象日 {report['as_of']}。[ETFIQ Flows]({report['source']}) · [対象データ]({report['source_edition']}) · [利用条件]({report['license']})
@@ -289,7 +294,7 @@ def share_image(path, report):
 
 def build_reports(output, today, market):
     etfs = json.loads((output / 'etf-open.json').read_text())
-    returns = indices(today)
+    returns = indices(today, tuple(dict.fromkeys(TICKERS + discovery.FUNDS)))
     signals = pattern_report(etfs['profiles'], returns)
     try:
         body, _ = download(urljoin(MARKET_LINK, 'reports/index.json'), 0, timeout=10, max_attempts=2)
@@ -306,6 +311,9 @@ def build_reports(output, today, market):
     directory = output / 'reports'
     directory.mkdir()
     if summary['status'] == 'ready':
+        study = discovery.evaluate(etfs['profiles'], returns)
+        (directory / 'research.json').write_text(json.dumps(study, ensure_ascii=False, allow_nan=False))
+        (directory / 'research.md').write_text(discovery.research_markdown(study, summary))
         (directory / FILES['daily']).write_text(daily_text(summary))
         (directory / FILES['weekly']).write_text(weekly_text(summary))
         share_image(directory / FILES['image'], summary)
