@@ -128,3 +128,8 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - G08-01〜G08-04・G09-02・G10-01。動画では同日の流入・流出を独立した符号付き集計として描画。線幅はモード内の金額に対応し、粒子、投影カメラ、実際の収録日別ランキング、保有比率別の企業配分を切り替える。FFmpegとOpen JTalkを使い、映像のレート上限および公開素材26 MiB、生成工程10分の制限を設定した。公開初版は横・縦の短尺を1080p・30 fps、詳細版を720p・30 fpsとし、4K原版の生成・配布は未検証。モデル音声はMeiのCC BY 3.0に従ってクレジットを表示する。[音声モデルの利用条件](https://github.com/tsukumijima/pyopenjtalk-plus/blob/master/pyopenjtalk/htsvoice/LICENSE_mei_normal.htsvoice)
 - 公開版 `35db2fb` で11月25日の実データから横・縦の40秒版と詳細180秒版を生成。MP4計21,126,165バイト、字幕などを含む公開素材計21,205,932バイト。3サイズのH.264/AAC、30 fps、HTTP 206、ダウンロード後のハッシュ、字幕と音声トラック、同一版の再利用を確認。Python 46件、JavaScript、iPhone 13相当のWebKit縦横およびChromiumのモバイル縦横での3本の実再生に合格。既存成果物と今回の見積は400 MiB以内。実機と4K原版は未検証。[動画一覧](https://mike05102.github.io/global-capital-flow-intelligence/#media) · [公開ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46237717345)
 - 60候補のうち14件を独立期間で集計。方向調整後平均が非正の10件は再検証の優先度を下げ、採用0件、NO TRADEを維持。SOXXの上昇＋推定流入条件は独立期間の非重複標本11件で方向一致率81.8％、平均+4.75％。30件基準、初回公表時刻、コスト、約定に関する実証が不足。[パターン研究レポート](https://mike05102.github.io/global-capital-flow-intelligence/reports/research.md)
+
+### 分析優先と日本語音声の更新
+
+- G03-02・G05-03・G06-01。流入率、流入率の加速度、連続流入、価格と流入率の標準化差、複数ETFの同時流入を登録する。既存の60候補を含む120候補を独立区間で評価する。日次SOXXの閾値を前向き観測に固定し、N-PORTの月次フローは提出日・対象月を保持する別コホートで評価する。`gcfi/discovery.py`、`gcfi/flow_history.py`。[ETFIQの流入算定](https://etfiq.com/methodology/flows)
+- G08-01・G08-02・G09-02。全形式の出力を1080p・30 fpsに統一。資金フローの異常値、同一指数で分かれた流入・流出、金額上位の順で当日特集を選ぶ。冒頭に特集を配置し、企業章には保有明細のファンド別推定寄与を表示する。商用利用を確認したオフラインのKokoro-82Mを対象に、金融用語辞書、音量処理、実音声と字幕の同期を実装する。生成モデルと設定はバージョン・SHA-256で固定。`gcfi/narration.py`、`gcfi/video_scene.py`。[Kokoroのライセンス](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/LICENSE)

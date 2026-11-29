@@ -3,3 +3,9 @@ scipy==1.15.3
 scikit-learn==1.6.1
 Pillow==13.0.0
 pyopenjtalk-plus==0.4.1.post10
+onnxruntime==1.24.4
+misaki==0.9.4
+fugashi==1.5.2
+jaconv==0.5.0
+mojimoji==0.0.13
+unidic-lite==1.0.8

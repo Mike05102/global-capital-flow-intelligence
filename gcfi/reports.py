@@ -10,7 +10,7 @@ from urllib.parse import urljoin
 from PIL import Image, ImageDraw, ImageFont
 
 from gcfi.data import download, utc_now
-from gcfi import discovery
+from gcfi import discovery, flow_history
 from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
 
@@ -41,6 +41,32 @@ def groups(values, labels):
     return out
 
 
+def lead_story(values, odd, fields, offsets):
+    if odd and abs(odd[0][1]) >= 3:
+        ticker, z, value = odd[0]
+        action = '流入' if value > 0 else '流出'
+        rate = fields[ticker][1]
+        rate_text = '' if rate is None else f'。前回純資産に対して{rate:+.2f}％'
+        spoken_name = {'IHI':'米国の医療機器ETF', 'SOXX':'米国の半導体ETF'}.get(ticker, ticker)
+        return {'key':'anomaly', 'ticker':ticker, 'value':value, 'headline':f'{ticker}に異例の{action}',
+                'detail':f'{amount_usd(value)} · {z:+.2f}σ',
+                'lead':f'{ticker}の推定{action}は{amount_usd(value)}。直前20収録日比で{z:+.2f}標準偏差'
+                       f'{rate_text}。金額順位とは別に、銘柄自身の平常時からの差を確認する。',
+                'speech':f'{spoken_name}で、異例の資金{action}です。', 'mode':'fund'}
+    offset = max(offsets, key=lambda row: min(row['in'], row['out']), default=None)
+    if offset and min(offset['in'], offset['out']) >= 1_000_000_000:
+        index = offset['index']
+        return {'key':'offset', 'ticker':None, 'value':None, 'headline':f'{index}に同時流入と流出',
+                'detail':f"流入 {amount_usd(offset['in'])} · 流出 {amount_usd(-offset['out'])}",
+                'lead':f'{index}連動ETFの集計では推定の流入と流出が両側に出た。指数全体でまとめると、この分かれ方が見えにくくなる。',
+                'speech':'同じ指数に連動するETFで、資金の動きが分かれました。', 'mode':'fund'}
+    ticker, value = max(values.items(), key=lambda item: abs(item[1]))
+    action = '流入' if value > 0 else '流出' if value < 0 else '純設定ゼロ'
+    return {'key':'largest', 'ticker':ticker, 'value':value, 'headline':f'{ticker}の{action}が最大',
+            'detail':amount_usd(value), 'lead':f'推定純設定の絶対額で{ticker}が首位。流入と流出を分けた順位、関連業種の集中度と照合する。',
+            'speech':f'最大の資金変動は、{ticker}でした。', 'mode':'fund'}
+
+
 def brief(etfs, signals, exposure, market=None):
     if not etfs['sessions']:
         return {'status': 'missing', 'generated_at': utc_now(), 'patterns': signals}
@@ -61,7 +87,8 @@ def brief(etfs, signals, exposure, market=None):
     odd = [(ticker, etfs['metrics'][ticker]['z'], flow) for ticker, flow in todays.items()
            if etfs['metrics'].get(ticker, {}).get('z') is not None and abs(etfs['metrics'][ticker]['z']) >= 2]
     odd.sort(key=lambda item: (-abs(item[1]), item[0]))
-    equities = [{'name': row['name'], 'amount_usd': row['estimated'], 'funds': row['funds']}
+    equities = [{'name': row['name'], 'amount_usd': row['estimated'], 'funds': row['funds'],
+                 'contributions': row.get('contributions', [])[:4]}
                 for row in exposure.get('rows', [])[:5]]
     context = []
     for key in ('DEXJPUS', 'DGS10', 'eia-wti'):
@@ -82,6 +109,7 @@ def brief(etfs, signals, exposure, market=None):
             'net_usd': fsum(todays.values()), 'gross_positive_usd': gross_positive,
             'top_inflow_share': fsum(value for _, value in leaders['in'])/gross_positive if gross_positive else None,
             'funds': leaders, 'groups': groups(todays, etfs['labels']), 'anomalies': odd[:8], 'equities': equities,
+            'topic': lead_story(todays, odd, session['funds'], etfs.get('offsets', [])),
             'week': {'start': start, 'through': day.isoformat(), 'dates': [row['date'] for row in week],
                      'coverage': len(combined), 'net_usd': fsum(combined.values()), 'funds': ranked(combined),
                      'groups': groups(combined, etfs['labels'])},
@@ -156,6 +184,10 @@ def daily_text(report):
     context = '\n'.join(f"- {safe_md(row['name'])}　{row['value']:,.3g} {row['unit']}（{row['as_of']}）。[原資料]({row['source']})"
                         for row in report['context']) or '- 比較できる公表系列は欠測'
     return f"""# 世界のETF資金フロー 日次版 {report['as_of']}
+
+## {safe_md(report['topic']['headline'])}
+
+{safe_md(report['topic']['lead'])} [対象データ]({report['source_edition']})
 
 米国上場ETFの推定純設定・交換は**{amount_usd(report['net_usd'])}**。{report['coverage']:,}銘柄を集計し、収録{report['available_funds']:,}銘柄のうち残りは欠測・検証除外。流入上位5本はプラス側合計の{percent(report['top_inflow_share'])}。取得 {report['retrieved_at']}。
 
@@ -269,7 +301,7 @@ def share_image(path, report):
 
     draw.rectangle((64, 58, 65+1480, 62), fill='#35dbcc')
     label(64, 77, 'GCFI  /  MARKET RESEARCH', 22, '#6be6d9', True)
-    label(62, 123, '世界のETF資金フロー', 61, '#f1f5fc', True)
+    label(62, 123, report['topic']['headline'][:34], 54, '#f1f5fc', True)
     label(65, 209, f"対象日 {report['as_of']}   ｜   推定純設定・交換   ｜   {report['coverage']:,} 銘柄", 27, '#a4b7cf')
     label(66, 268, amount_usd(report['net_usd']), 48, '#f1f5fc', True)
     label(1030, 275, f"流入上位5本の集中度  {percent(report['top_inflow_share'])}", 24, '#a4b7cf')
@@ -311,7 +343,10 @@ def build_reports(output, today, market):
     directory = output / 'reports'
     directory.mkdir()
     if summary['status'] == 'ready':
-        study = discovery.evaluate(etfs['profiles'], returns)
+        rates, coverage = flow_history.known_rates(etfs, returns, etfs['profiles'], today)
+        study = discovery.evaluate(etfs['profiles'], returns, rates, discovery.peer_signs(etfs))
+        study['flow_rate_coverage'] = coverage
+        study['soxx_long'] = flow_history.soxx_long(etfs['profiles'].get('SOXX'), returns.get('SOXX'))
         (directory / 'research.json').write_text(json.dumps(study, ensure_ascii=False, allow_nan=False))
         (directory / 'research.md').write_text(discovery.research_markdown(study, summary))
         (directory / FILES['daily']).write_text(daily_text(summary))

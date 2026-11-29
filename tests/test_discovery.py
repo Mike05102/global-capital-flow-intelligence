@@ -2,7 +2,9 @@ from datetime import date, timedelta
 import unittest
 from unittest.mock import patch
 
-from gcfi.discovery import Event, evaluate, split_events
+from gcfi.discovery import Event, evaluate, peer_signs, split_events
+from gcfi.flow_history import distinct_filings
+from gcfi.narration import reading
 from gcfi.video_scene import signed_rows
 from gcfi.video_story import archive
 
@@ -23,7 +25,7 @@ class DiscoveryTest(unittest.TestCase):
         with patch('gcfi.discovery.opportunities', return_value=events):
             study = evaluate({'SPY':{}}, {'SPY':{'source':'https://etfiq.com/funds/spy'}})
         row = next(item for item in study['candidates'] if item['ticker']=='SPY' and item['family']=='rebound')
-        self.assertEqual(len(study['candidates']), 60)
+        self.assertEqual(len(study['candidates']), 120)
         self.assertEqual(row['status'], '棄却')
         self.assertEqual(row['evaluation']['win_rate'], 0.)
         self.assertEqual(study['accepted'], 0)
@@ -35,6 +37,23 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(len(frames),1)
         chapter = type('Mode', (), {'mode':'replay'})()
         self.assertEqual(signed_rows(frames[0], chapter, {}), [[['X',300]],[['Y',-400]]])
+
+    def test_same_day_peers_discard_stale_scope_and_multiday_rows(self):
+        editions = [{'date':'2026-11-02', 'funds':{'SOXX':[12,None,'ok'],'SMH':[13,None,'ok'],
+                                                         'SOXL':[None,None,'multi']}}]
+        profiles = {'SOXL':{'daily_single_session':True,'daily':[['2026-11-02',14],['2026-10-20',11]]},
+                    'SOXX':{'daily':[['2026-10-20',27]]}}
+        self.assertEqual(peer_signs({'sessions':editions,'profiles':profiles})['SOXX'],{'2026-11-02':2})
+
+    def test_filing_groups_dedupe_later_amendments_and_same_filing_day(self):
+        months = [['2024-01',10,'2024-04-20','original'], ['2024-02',11,'2024-04-20','original'],
+                  ['2024-02',999,'2024-07-30','amendment'], ['2024-03',-3,'2024-05-21','later']]
+        self.assertEqual(distinct_filings(months), [('2024-04-20','2024-02',11,'original'),
+                                                     ('2024-05-21','2024-03',-3,'later')])
+
+    def test_voice_replaces_tickers_and_decimal_without_editing_caption(self):
+        caption = 'ETFのSOXXで、純資産比0.5％。N-PORTのNAVを確認。'
+        self.assertEqual(reading(caption),'イーティーエフのソックスで、じゅんしさん比0てんごパーセント。エヌポートのきじゅんかがくを確認。')
 
 
 if __name__ == '__main__':

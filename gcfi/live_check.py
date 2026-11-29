@@ -32,7 +32,8 @@ def verify_live(base, revision):
             media = json.loads(fetch('media/index.json'))
             research = json.loads(fetch('reports/research.json'))
             if (media['status'] != 'ready' or media['as_of'] != briefing['as_of'] or research['accepted'] != 0
-                    or len(research['candidates']) != 60 or b'NO TRADE' not in fetch('reports/research.md')):
+                    or 'Kokoro-82M' not in media.get('voice','') or len(research['candidates']) != 120
+                    or b'NO TRADE' not in fetch('reports/research.md')):
                 raise ValueError('Published media or research disagrees with the briefing')
             for name in ('x-video', 'vertical', 'documentary'):
                 record = media['files'][name]

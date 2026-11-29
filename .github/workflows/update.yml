@@ -21,7 +21,7 @@ jobs:
   build:
     if: ${{ github.event.repository.full_name == 'Mike05102/global-capital-flow-intelligence' && github.event.repository.visibility == 'public' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -68,8 +68,13 @@ jobs:
           fi
       - run: python -m gcfi.build
       - run: python -m gcfi.verify dist
+      - id: restore-voice
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/voice
+          key: gcfi-voice-kokoro-fbae9257
       - name: Generate and verify the video edition
-        timeout-minutes: 10
+        timeout-minutes: 13
         run: python -m gcfi.video dist
       - name: iPhone WebKit smoke test
         if: github.event_name != 'schedule'
@@ -94,7 +99,8 @@ jobs:
             exit 1
           fi
           cache_usage=$(gh api "repos/$GCFI_REPOSITORY/actions/cache/usage" --jq '.active_caches_size_in_bytes')
-          cache_incoming=$(du -sb .cache/http | cut -f1)
+          mkdir -p .cache/voice
+          cache_incoming=$(du -sb .cache/http .cache/voice | awk '{sum += $1} END {printf "%.0f", sum}')
           echo "Cache: existing $cache_usage, new uncompressed $cache_incoming, budget 8589934592 bytes"
           if [ "$((cache_usage + cache_incoming + 1048576))" -le 8589934592 ]; then
             echo "save-cache=true" >> "$GITHUB_OUTPUT"
@@ -105,6 +111,12 @@ jobs:
         with:
           path: .cache/http
           key: gcfi-http-v3-${{ steps.cache-window.outputs.slot }}
+      - name: Save the pinned voice model within the free budget
+        if: steps.storage.outputs.save-cache == 'true' && steps.restore-voice.outputs.cache-hit != 'true' && hashFiles('.cache/voice/model.onnx') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/voice
+          key: gcfi-voice-kokoro-fbae9257
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -115,7 +115,7 @@ def fund_profile(doc, ticker, retrieved):
     for raw in doc.get('daily', []):
         day = date.fromisoformat(raw['d']).isoformat()
         flow = finite(raw.get('flow'))
-        if flow is not None and raw.get('src') in {'history', 'capture'}:
+        if flow is not None and raw.get('src') in {'history', 'capture'} and raw.get('spanDays', 1) == 1:
             if day in daily and daily[day] != flow:
                 raise ValueError(f'Conflicting historical flows for {ticker} on {day}')
             daily[day] = flow
@@ -128,7 +128,7 @@ def fund_profile(doc, ticker, retrieved):
                 and filed and date.fromisoformat(filed).isoformat() >= month + '-01'):
             monthly.append([month, flow, filed, accession])
     return {'ticker': ticker, 'retrieved_at': retrieved, 'source': profile_url(ticker),
-            'daily': sorted(daily.items())[-400:], 'monthly': sorted(monthly)[-96:],
+            'daily': sorted(daily.items())[-400:], 'daily_single_session': True, 'monthly': sorted(monthly)[-96:],
             'index': str(doc.get('index') or '')[:120] or None,
             'series_id': doc.get('seriesId'),
             'strategy': str(doc.get('desk') or '')[:60] or None,

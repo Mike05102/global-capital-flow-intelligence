@@ -59,7 +59,12 @@ def signed_rows(frame, chapter, brief):
         return [sorted(((name, value) for name, value in rows if value*sign > 0),
                        key=lambda row: -abs(row[1]))[:4] for sign in (1, -1)]
     source = frame['groups']['fund' if chapter.mode == 'replay' else chapter.mode]
-    return [source['in'][:4], source['out'][:4]]
+    rows = [source['in'][:4], source['out'][:4]]
+    key = getattr(chapter, 'ticker', None)
+    if key and (top := brief.get('topic', {}).get('value')):
+        index = int(top < 0)
+        rows[index] = [(key, top), *(pair for pair in rows[index] if pair[0] != key)][:4]
+    return rows
 
 
 def bezier(x, start, ctrl1, ctrl2, end):
@@ -67,11 +72,11 @@ def bezier(x, start, ctrl1, ctrl2, end):
     return tuple(y**3*p+3*x*y*y*q+3*x*x*y*r+x**3*s for p,q,r,s in zip(start, ctrl1, ctrl2, end))
 
 
-def network(draw, area, rows, scale, stamp, progress, zoom):
+def network(draw, area, rows, scale, stamp, progress, zoom, focus, local):
     left, top, width, height = area
     half = width/2
     pan = (zoom-.5)*.16
-    yaw = sin(stamp*.44)*.19 + pan
+    yaw = sin(stamp*.31)*.16 + pan
     spacing = min(height*.17, width*.124)
     distance = min(half*.77, height*.92)
     depth = min(half*.33, height*.42)
@@ -80,7 +85,7 @@ def network(draw, area, rows, scale, stamp, progress, zoom):
         turned = x*cos(yaw)-z*sin(yaw)
         z = x*sin(yaw)+z*cos(yaw)
         perspective = 1+z/max(width*.90, 1)
-        magnification = 1.02+.14*sin(progress*pi)**2
+        magnification = 1.02+.14*sin(progress*pi)**2 + (.12*(1-ease(local/3)) if focus else 0)
         return (left+half+((turned-(zoom-.5)*width*.11)*magnification)/perspective,
                 top+height*.48+((y-z*.19)*magnification)/perspective)
 
@@ -96,7 +101,7 @@ def network(draw, area, rows, scale, stamp, progress, zoom):
         for ring in (15, 11, 7):
             ox, oy = origin
             draw.ellipse((ox-ring,oy-ring/2,ox+ring,oy+ring/2), outline=tuple(int(ch*.42) for ch in color))
-        for i, (_, value) in reversed(list(enumerate(side))):
+        for i, (ticker, value) in reversed(list(enumerate(side))):
             v = min(1, abs(value)/scale)
             location = ((i-(len(side)-1)/2)*spacing)
             dest = project(side_sign*distance*(.85+.05*i), location, (i-1.5)*depth*.46)
@@ -104,10 +109,10 @@ def network(draw, area, rows, scale, stamp, progress, zoom):
             control2 = project(side_sign*distance*.65, location, (i-1.5)*depth*.47)
             path = (origin, control1, control2, dest)
             pts = [bezier(j/24, *path) for j in range(25)]
-            line = max(1, round(9*v*min(1.,width/800)))
+            line = max(1, round(11*v*min(1.,width/800)))
             for extra, strength in ((13,.11),(7,.19),(0,.76)):
                 draw.line(pts, width=line+extra, fill=tuple(int(ch*strength) for ch in color))
-            for particle in range(7+round(v*20)):
+            for particle in range(12+round(v*24)):
                 f = (stamp*(.20+.42*v)+particle*.137+i*.17+col*.21) % 1.
                 x, y = bezier(f if col == 0 else 1-f, *path)
                 intensity = .62+.38*sin((f+.1)*pi)**2
@@ -116,6 +121,40 @@ def network(draw, area, rows, scale, stamp, progress, zoom):
             x,y = dest
             draw.ellipse((x-5,y-5,x+5,y+5), outline=color, width=1)
             draw.ellipse((x-2,y-2,x+2,y+2), fill=color)
+            if ticker == focus:
+                for radius in (9, 14, 20):
+                    draw.ellipse((x-radius,y-radius*.56,x+radius,y+radius*.56),
+                                 outline=tuple(max(8, round(ch*(.65-radius*.018))) for ch in color))
+
+
+def allocations(draw, area, equities, stamp):
+    left, top, width, height = area
+    records = [(name, edge) for row in equities[:3] if (name := row['name'])
+               for edge in row.get('contributions', [])[:2] if edge['estimated']]
+    if not records:
+        draw.text((left+14,top+52),'ファンド別の寄与は欠測',font=font(16),fill=MUTED)
+        return
+    names = list(dict.fromkeys(name for name, _ in records))
+    funds = list(dict.fromkeys(edge['ticker'] for _, edge in records))
+    peak = max(abs(edge['estimated']) for _,edge in records)
+    a, b = left+width*.22, left+width*.69
+    draw.text((left+8,top+1),'ETF → 企業  推定寄与',font=font(14,True),fill=MUTED)
+    for name, edge in records:
+        y0 = top+height*(.22+.57*(funds.index(edge['ticker'])+.5)/len(funds))
+        y1 = top+height*(.22+.57*(names.index(name)+.5)/len(names))
+        value = abs(edge['estimated'])/peak
+        color = CYAN if edge['estimated'] > 0 else CORAL
+        curve = ((a,y0),(a+width*.19,y0-height*.09),(b-width*.14,y1+height*.08),(b,y1))
+        dark = tuple(round(ch*.27) for ch in color)
+        for point in range(0, 30, 2):
+            segment = [bezier((point+delta)/30,*curve) for delta in (0.,.82)]
+            draw.line(segment,fill=dark,width=4+round(6*value))
+            draw.line(segment,fill=color,width=max(1,round(3*value)))
+        for i in range(8+round(12*value)):
+            x,y = bezier((stamp*(.22+.36*value)+i*.11)%1,*curve)
+            draw.ellipse((x-1,y-1,x+1.5,y+1.5),fill=color)
+        fit(draw,(left+6,y0-9),edge['ticker'],width*.20,13,fill=WHITE,bold=True)
+        fit(draw,(b+8,y1-9),name,width*.28,13,fill=WHITE,bold=True)
 
 
 def layout(width, height, chapter, brief, historic, at, peak, caption):
@@ -164,7 +203,7 @@ def layout(width, height, chapter, brief, historic, at, peak, caption):
         if not side:
             draw.text((x+10,y+39),'該当データなし',font=font(13),fill=MUTED)
 
-    y = 657 if is_vertical else 430
+    y = 657 if is_vertical else 418
     draw.text((pad,y),f'{active["date"]}   ·   収録 {at+1:02d} / {len(historic):02d}',font=font(13,True),fill=CYAN)
     width_track = width-2*pad
     draw.line((pad,y+26,pad+width_track,y+26), fill='#2c405b',width=2)
@@ -176,14 +215,15 @@ def layout(width, height, chapter, brief, historic, at, peak, caption):
         if len(caption)>1:
             fit(draw,(pad,y+72),caption[1],width_track,17,fill=WHITE,bold=True)
     elif caption:
-        fit(draw,(pad,y+36),'　'.join(caption),width_track,16,fill=WHITE,bold=True)
+        for i, line in enumerate(caption):
+            fit(draw,(pad,y+33+i*20),line,width_track,17,fill=WHITE,bold=True)
     else:
         fit(draw,(pad,y+(47 if is_vertical else 36)),chapter.interpretation,width_track,16,fill=WHITE,bold=True)
     apply = '推定値／直接移動の確認なし'
     credit = chapter.credit.removeprefix('https://')
     footer = f'{apply}   ·   ETFIQ {brief["as_of"]}   ·   {credit}'
     fit(draw,(pad,height-46),footer,width_track,12,fill=MUTED)
-    fit(draw,(pad,height-26),'音声 Mei · MMDAgent Project / Nagoya Institute of Technology · CC BY 3.0',width_track,11,fill=MUTED)
+    fit(draw,(pad,height-24),'音声 Kokoro-82M · Kumo / hexgrad · Apache 2.0',width_track,11,fill=MUTED)
     return im, region, rows
 
 
@@ -196,8 +236,14 @@ def renderer(width, height, brief, historic, peak):
         at = min(len(historic)-1, int(progress*len(historic))) if chapter.mode == 'replay' else len(historic)-1
         base, region, rows = plate(chapter, at, caption)
         image = base.copy()
-        network(ImageDraw.Draw(image), region, rows, peak[chapter.mode], stamp, progress,
-                .5+.4*sin(stamp*.21))
+        draw = ImageDraw.Draw(image)
+        if chapter.mode == 'equity':
+            allocations(draw, region, brief['equities'], stamp)
+        else:
+            lean = (1 if brief['topic'].get('value',0) > 0 else -1) if chapter.ticker else 0
+            local = stamp if chapter.ticker else 4.
+            network(draw, region, rows, peak[chapter.mode], stamp, progress,
+                    .5+.25*lean*(1-ease(local/4))+.14*sin(stamp*.21), chapter.ticker, local)
         return image
 
     return render

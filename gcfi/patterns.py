@@ -24,6 +24,9 @@ RULES = (
     ('concentration', '個別株への資金集中', None, None, 1, 'ETFから個別株への推定配分が当日の上位に集中'),
     ('outflow', '資金流出の先行', 'IWM', None, -1, 'IWMの推定純設定が直前20収録日の平均を1標準偏差以上下回る'),
 )
+FORWARD_RULES = RULES + (
+    ('soxx_joint', 'SOXXの上昇と流入', 'SOXX', None, 1, '価格5収録日比が＋1％以上、同日の推定純設定が＋0.5σ以上'),
+)
 
 
 def parse_index(doc, ticker, today):
@@ -39,8 +42,9 @@ def parse_index(doc, ticker, today):
             or any(type(v) not in (int, float) or not isfinite(v) or v <= 0 for v in values)):
         raise ValueError('Invalid calculated ETF total return series')
     # No vendor close or distribution amount survives normalization.
+    depth = len(days) if ticker == 'SOXX' else 520
     return {'source': citation['page'], 'as_of': days[-1],
-            'points': dict(zip(days[-520:], values[-520:]))}
+            'points': dict(zip(days[-depth:], values[-depth:]))}
 
 
 def indices(today, tickers=TICKERS):
@@ -64,6 +68,8 @@ def flow_z(series, days):
 
 
 def selected(rule, current_flow, z, other_z, drawdown):
+    if rule == 'soxx_joint':
+        return drawdown is not None and drawdown >= .01 and z is not None and z >= .5
     if rule == 'rebound':
         return drawdown is not None and drawdown <= -.05 and current_flow is not None and current_flow > 0
     if rule == 'rotation':
@@ -165,7 +171,7 @@ def forward_report(previous, tape, profiles, returns, checked):
               'reviewed_through': reviewed, 'cases': cases}
     if previous and datetime.fromisoformat(checked) < datetime.fromisoformat(previous['checked_at']):
         raise ValueError('Forward study clock moved backwards')
-    definitions = {key: (ticker, peer) for key, _, ticker, peer, _, _ in RULES}
+    definitions = {key: (ticker, peer) for key, _, ticker, peer, _, _ in FORWARD_RULES}
     for case in cases:
         if case['result'] is not None:
             continue

@@ -18,16 +18,16 @@ import numpy as np
 from PIL import Image
 
 from gcfi.reports import MARKET_LINK
+from gcfi.narration import VOICE, VOICE_LICENSE, Synthesizer, model_root, prepare
 from gcfi.video_scene import ease, renderer, signed_rows
 from gcfi.video_story import archive, chapters
 
 MANIFEST = 'media/index.json'
-VOICE_LICENSE = 'https://creativecommons.org/licenses/by/3.0/'
-MEDIA_BUDGET = 26 * 1024 * 1024
+MEDIA_BUDGET = 13 * 1024 * 1024
 PROFILES = {
-    'x-video': (1920, 1080, 960, 540, 40, 950),
-    'vertical': (1080, 1920, 486, 864, 40, 950),
-    'documentary': (1280, 720, 960, 540, 180, 420),
+    'x-video': (1920, 1080, 960, 540, 40, 475),
+    'vertical': (1080, 1920, 486, 864, 40, 475),
+    'documentary': (1920, 1080, 960, 540, 180, 280),
 }
 FPS = 30
 Cue = namedtuple('Cue', 'start end text')
@@ -38,14 +38,19 @@ def key_for(brief, frames, stories):
                'frames': frames, 'profiles': PROFILES, 'fps': FPS,
                'stories': {key: [asdict(part) for part in story] for key, story in stories.items()}}
     generator = Path(__file__).parent
-    code = b''.join((generator/name).read_bytes() for name in ('video.py', 'video_scene.py', 'video_story.py'))
+    code = b''.join((generator/name).read_bytes() for name in ('video.py', 'video_scene.py', 'video_story.py',
+                                                              'narration.py'))
     return sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()+code).hexdigest()
 
 
-def write_wav(target, story, runtime):
-    # Imported only when rendering a new edition. The pinned wheel includes its own dictionary.
-    from pyopenjtalk import tts
+def accelerate(sound, ratio):
+    result = subprocess.run(['ffmpeg','-v','error','-f','f32le','-ar','48000','-ac','1','-i','pipe:0',
+                             '-af',f'atempo={ratio:.5f}','-f','f32le','pipe:1'],
+                            input=sound.astype('<f4').tobytes(), check=True, capture_output=True, timeout=8)
+    return np.frombuffer(result.stdout, dtype='<f4')
 
+
+def write_wav(target, story, runtime, voice):
     hz = 48000
     audio = np.zeros(hz*runtime, dtype=np.float32)
     interval = runtime/len(story)
@@ -54,27 +59,23 @@ def write_wav(target, story, runtime):
         start = number*interval
         phrases = []
         for text in chapter.narration:
-            sound, rate = tts(text, speed=1.04)
-            if rate != hz or not sound.size:
-                raise ValueError('Unexpected Mei sample rate or empty narration')
-            phrases.append((text, sound))
+            phrases.append((text, voice.speak(text)))
         spoken = sum(len(snd) for _, snd in phrases)/hz
-        available = interval - 1.05 - .38*(len(phrases)-1)
-        cursor = start+.48
+        available = interval-.80-.28*(len(phrases)-1)
+        cursor = start+.20
         for text, sound in phrases:
             if spoken > available:
-                length = max(1, round(len(sound)*available/spoken))
-                sound = np.interp(np.linspace(0,len(sound)-1,length), np.arange(len(sound)), sound)
+                sound = accelerate(sound, spoken/available)
             begin = round(cursor*hz)
             end = begin + len(sound)
-            peak = max(float(np.max(np.abs(sound))), 1.)
-            audio[begin:end] += sound.astype(np.float32)*(.55/peak)
+            if end > min(len(audio), round((start+interval-.07)*hz)):
+                raise ValueError('Narration and chapter timestamps disagree')
+            audio[begin:end] += sound
             finish = end/hz
             cues.append(Cue(cursor, finish, text))
-            cursor = finish+.38
-        # Procedural low-volume cue marks a new chapter. No third-party recording.
-        t = np.arange(hz//2, dtype=np.float32)/hz
-        effect = .041*np.exp(-9*t)*(np.sin(2*pi*220*t)+.45*np.sin(2*pi*440*t))
+            cursor = finish+.28
+        t = np.arange(hz//3, dtype=np.float32)/hz
+        effect = .017*np.exp(-13*t)*(np.sin(2*pi*220*t)+.32*np.sin(2*pi*440*t))
         trigger = round(start*hz)
         audio[trigger:trigger+len(t)] += effect
     with wave.open(str(target), 'wb') as output:
@@ -123,7 +124,7 @@ def caption_lines(text):
     return text[:pivot], text[pivot:]
 
 
-def render_file(key, args, story, brief, frames, media):
+def render_file(key, args, story, brief, frames, media, voice):
     width, height, draw_width, draw_height, runtime, maxrate = args
     peak = {mode: max(1, max((abs(value) for frame in frames
                              for side in signed_rows(frame, part, brief) for _, value in side), default=1))
@@ -132,7 +133,7 @@ def render_file(key, args, story, brief, frames, media):
     target = media / f'{key}.mp4'
     with TemporaryDirectory() as temp:
         audio = Path(temp) / 'narration.wav'
-        cues = write_wav(audio, story, runtime)
+        cues = write_wav(audio, story, runtime, voice)
         (media / f'{key}.vtt').write_text(vtt(cues))
         (media / f'{key}.txt').write_text('\n\n'.join(f"{part.title}\n"+'\n'.join(part.narration)
                                                        for part in story) + '\n')
@@ -140,8 +141,8 @@ def render_file(key, args, story, brief, frames, media):
         command = ['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_threads','2',
                    '-f','rawvideo','-pix_fmt','rgb24','-s',f'{draw_width}x{draw_height}','-r',str(FPS),'-i','pipe:0',
                    '-i',str(audio),'-vf',f'scale={width}:{height}:flags=lanczos','-c:v','libx264','-threads','4',
-                   '-preset','veryfast','-crf','20','-maxrate',f'{maxrate}k','-bufsize',f'{maxrate*2}k',
-                   '-pix_fmt','yuv420p','-g',str(FPS*2),'-c:a','aac','-b:a','64k',
+                   '-preset','fast','-crf','20','-maxrate',f'{maxrate}k','-bufsize',f'{maxrate}k',
+                   '-pix_fmt','yuv420p','-g',str(FPS*3),'-c:a','aac','-b:a','48k',
                    '-movflags','+faststart','-t',str(runtime),str(target)]
         cue_at = 0
         with pipe_video(command) as stream:
@@ -253,11 +254,12 @@ def build(output, *, try_reuse=True):
             stories = {key: chapters(brief, frames, research, detailed=key == 'documentary') for key in PROFILES}
             fingerprint = key_for(brief, frames, stories)
             if not (try_reuse and reuse(temporary, fingerprint)):
-                files = {key: render_file(key, size, stories[key], brief, frames, temporary)
+                voice = Synthesizer(prepare(model_root()))
+                files = {key: render_file(key, size, stories[key], brief, frames, temporary, voice)
                          for key, size in PROFILES.items()}
                 manifest = {'status':'ready','as_of':brief['as_of'],'fingerprint':fingerprint,'files':files,
                             'source':brief['source'],'source_edition':brief['source_edition'],
-                            'voice':'Mei, MMDAgent Project / Nagoya Institute of Technology',
+                            'voice':VOICE,
                             'voice_license':VOICE_LICENSE}
                 (temporary/'index.json').write_text(json.dumps(manifest, ensure_ascii=False))
                 verify(temporary)

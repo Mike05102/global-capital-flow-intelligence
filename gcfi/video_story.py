@@ -13,6 +13,7 @@ class Chapter:
     narration: tuple[str, ...]
     mode: str
     credit: str = SOURCE
+    ticker: str | None = None
 
 
 def display_amount(value):
@@ -53,6 +54,7 @@ def chapters(brief, frames, research, *, detailed):
     sector, sector_value = leading(brief['groups']['sector'], 'in', known=True)
     concentration = brief['top_inflow_share']
     concentration_label = '欠測' if concentration is None else f'{concentration:.1%}'
+    theme = brief['topic']
     anomaly = next(iter(brief['anomalies']), None)
     company = next(iter(brief['equities']), None)
     sample = max((p for p in brief['patterns'] if p['sample']), key=lambda p: p['sample'], default=None)
@@ -66,6 +68,10 @@ def chapters(brief, frames, research, *, detailed):
             f'{day_read}の資金フローです。米国上場イーティーエフの推定純設定は、{speech_amount(brief["net_usd"])}でした。',
             '対象地域は分散しています。集計根拠は口数と純資産価格で、取引所の売買代金とは異なります。',
         ), 'fund')
+    opening = Chapter('今日の資金フロー', theme['headline'], theme['detail'],
+                      '金額順位と平常時からの差を比較', (theme['speech'],
+                      f'対象は{day_read}。集計できたETFは{brief["coverage"]}銘柄です。'),
+                      theme['mode'], ticker=theme['ticker'])
     rank = Chapter(
         '流入と流出の上位', f'{up}  /  {down}', f'流入 {up_value}　流出 {down_value}',
         f'流入上位5本の集中度 {concentration_label}', (
@@ -93,11 +99,16 @@ def chapters(brief, frames, research, *, detailed):
              f'{"流入側" if anomaly[1] > 0 else "流出側"}にあります。材料との因果関係は確認中です。'
              if anomaly else 'この版では、算出できた対象に、絶対値が二標準偏差を超えるフローはありません。'),
         ), 'sector')
+    top_edges = sorted((company or {}).get('contributions', []), key=lambda row: -abs(row['estimated']))
+    edge = top_edges[0] if top_edges else None
     equity = Chapter(
         '企業への推定波及', company['name'] if company else '企業別は欠測',
-        display_amount(company['amount_usd']) if company else '利用できる保有比率が不足',
+        (f"{edge['ticker']}  組入 {edge['weight_pct']:.1f}％  寄与 {display_amount(edge['estimated'])}"
+         if edge else display_amount(company['amount_usd']) if company else '利用できる保有比率が不足'),
         '取引実測ではなく保有比率による試算', (
-            '公開されているイーティーエフの保有比率を、推定純設定額に掛けて、企業ごとの配分を試算します。',
+            ('保有する割合から、会社ごとの資金配分を推定します。'
+             if not edge else f"この会社が{edge['ticker']}に占める割合は、およそ{edge['weight_pct']:.1f}パーセント。"
+             'この割合から、資金配分を推定します。'),
             ('表示中の企業は試算の上位です。明細の公表後に組入比率が変わることがあり、実際の取引額は別に確認する必要があります。'
              if company else 'この対象日に企業別推定に使える明細がなかったため、企業の数値は欠測です。'),
         ), 'equity', 'https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets')
@@ -126,11 +137,14 @@ def chapters(brief, frames, research, *, detailed):
             '次の版で推定フローの集中が続くかを確認します。結果と失敗事例は、ジーシーエフアイの研究レポートで確認できます。',
         ), 'fund')
     if detailed:
-        return overview, replay, rank, sector_story, geography, equity, backdrop, history, close
-    texts = (f'{day_read}のETF推定純設定は、{speech_amount(brief["net_usd"])}です。',
-             f'流入首位は{up}、流出首位は{down}でした。',
-             f'収録された{len(frames)}日間を比較。金額に沿って線が変わります。',
+        front = (sector_story, replay, rank) if theme['key']=='anomaly' else (rank, overview, replay)
+        return (opening, *front, geography, equity, backdrop, history, close)
+    second = sector_story if theme['key']=='anomaly' else rank
+    texts = (theme['speech'],
+             (f'{anomaly[0]}のフローは、平常時から大きく外れました。' if second==sector_story
+              else f'流入首位は{up}。流出首位は{down}です。'),
+             f'{len(frames)}収録日を比較します。',
              '企業への配分は保有比率から推定しています。',
-             '現在はノー・トレードです。検証結果は公開レポートへ。')
+             '条件と失敗例は、ジーシーエフアイの研究レポートへ。')
     return tuple(replace(part, narration=(line,)) for part, line in
-                 zip((overview, rank, replay, equity, close), texts))
+                 zip((opening, second, replay, equity, close), texts))
