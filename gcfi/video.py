@@ -144,9 +144,13 @@ def caption_lines(text):
     if len(text) < 26:
         return (text,)
     pivot = len(text)//2
-    tokens = [m.span() for m in re.finditer(r'\d[\d,.]*(?:億[\d,]*)?(?:万)?(?:米ドル|円|％|件|収録日|営業日|倍)?', text)]
-    allowed = [i for i in range(1,len(text)) if all(not a<i<b for a,b in tokens)]
-    options = [i for i in allowed if text[i-1] in '、。' and abs(i-pivot) <= 11]
+    tokens = [m.span() for m in re.finditer(
+        r'\d[\d,.]*(?:億[\d,]*)?(?:万)?(?:米ドル|円|％|件|収録日|営業日|週間|倍)?|[A-Za-z][A-Za-z0-9&.-]*',text)]
+    leading = '）)］」』】、。！？ぁぃぅぇぉっゃゅょァィゥェォッャュョー'
+    trailing = '（(［「『【'
+    allowed = [i for i in range(1,len(text)) if text[i] not in leading and text[i-1] not in trailing
+               and all(not a<i<b for a,b in tokens)]
+    options = [i for i in allowed if text[i-1] in '、。）)' and abs(i-pivot) <= 11]
     pivot = min(options or allowed, key=lambda i: abs(i-pivot), default=pivot)
     return text[:pivot], text[pivot:]
 

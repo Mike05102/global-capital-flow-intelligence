@@ -6,7 +6,8 @@ from time import sleep
 from urllib.error import HTTPError
 
 from gcfi.data import download, utc_now
-from gcfi.open_etf import CREDIT, LIVE, ORIGIN, computed, finite, fund_profile, profile_url
+from gcfi.etf_source import CREDIT, LIVE, ORIGIN, computed, finite
+from gcfi.open_etf import fund_profile, profile_url
 
 FILENAME = 'flow-history.json'
 COVERAGE = f'{ORIGIN}/data/flows/index.json'
@@ -48,7 +49,7 @@ def collect_long(etfs, today):
     for code,row in (seed | previous.get('history',{})).items():
         if code in etfs['labels'] and (item := accepted(code,row,as_of)):
             history[code] = item
-    # A six-hour release cadence does not poll the nightly fund files six times a day.
+    # A deployment may be requested several times per day. Only one builds the nightly batch.
     checked = previous.get('batch_day')
     if checked != today.isoformat() and len(history) < LIMIT:
         try:

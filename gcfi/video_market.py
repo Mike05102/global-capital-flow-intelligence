@@ -22,7 +22,11 @@ def display(value):
 def spoken(value):
     if value is None:
         return '欠測'
-    money = amount_ja(value, rounded=True, spoken=True)
+    magnitude=abs(value)
+    if magnitude>=500_000_000:
+        money=f'{round(magnitude/100_000_000)}億ドル'
+    else:
+        money=amount_ja(value, rounded=True, spoken=True)
 
     def kanji(match):
         count = int(match[0])
@@ -44,17 +48,21 @@ def movement(value):
     return '純流入' if value > 0 else '純流出' if value < 0 else '収支均衡'
 
 
+def plain_direction(value):
+    return '入りました' if value>0 else '出ました'
+
+
 def change_spoken(value):
     return f'約{spoken(value)}'+('増加' if value>0 else '減少') if value else 'ゼロ'
 
 
 def sections(edition, *, detailed):
     net = edition['net']
-    opening = (f'米国上場ETFは、約{spoken(net)}の{movement(net)}です。'
-               if net else '米国上場ETFの推定純流入はゼロです。')
+    opening = (f'米国の上場ファンドでは、差し引き約{spoken(net)}分のお金が{plain_direction(net)}。'
+               if net else '米国の上場ファンドでは、出入りした資金が同額でした。')
     first = [Beat('headline',f'米国上場ETFの推定純流入は{display(net)}。',opening)]
     paths = [Beat('arrows','緑の粒子は流入、赤は流出。中心は仮想資金プールです。',
-                  '緑が流入、赤が流出。中央は、仮想の資金プールです。')]
+                  '緑の粒は、お金が入る動き。赤の粒は、お金が出る動きです。')]
     regions = edition['groups']['region_ja']
     sectors = edition['groups']['sector_ja']
 
@@ -64,8 +72,7 @@ def sections(edition, *, detailed):
         lead = items[0]
         name = lead['name']
         value=lead['net']
-        sound=(f'約{spoken(value)}が流入しました。' if value>0 else
-               f'約{spoken(value)}が流出しました。' if value<0 else '収支は均衡しました。')
+        sound=f'約{spoken(value)}分のお金が{plain_direction(value)}。' if value else '出入りしたお金が同額でした。'
         label='人工知能' if name=='AI' else name.replace('AI','エーアイ')
         items_text = [Beat(topic,f'{name}の推定純流入は{display(value)}。',f'{label}では、{sound}')]
         if detailed:
@@ -80,17 +87,19 @@ def sections(edition, *, detailed):
     code = focus['ticker']
     flow=focus['flow']
     name=READINGS.get(code,'このファンド')
-    sound=(f'{name}に、約{spoken(flow)}が流入しました。' if flow>0 else
-           f'{name}から、約{spoken(flow)}が流出しました。' if flow<0 else
-           f'{name}の純流入はゼロでした。')
+    sound=(f'{name}では、約{spoken(flow)}分のお金が{plain_direction(flow)}。'
+           if flow else f'{name}では、出入りしたお金が同額でした。')
     funds = [Beat('rank',f'{focus["name"]}の推定純流入は{display(flow)}。',sound)]
     period=edition.get('period_example')
     if period:
         values=period['values']
         text='、'.join(f'{week}週間は{movement(values[week])}' for week in ('1','4','13'))
-        reading='、'.join(f'{word}は{movement(values[week])}' for week,word in
-                         (('1','一週間'),('4','四週間'),('13','十三週間')))
-        history=[Beat('windows',f'{period["name"]}の累積。{text}です。',reading+'です。')]
+        sides={}
+        for week,word in (('1','一週間'),('4','四週間'),('13','十三週間')):
+            phrase=plain_direction(values[week]) if values[week] else '出入りが同額でした'
+            sides.setdefault(phrase,[]).append(word)
+        reading='。'.join('と'.join(words)+'では'+phrase for phrase,words in sides.items())+'。'
+        history=[Beat('windows',f'{period["name"]}の累積。{text}です。',reading)]
     else:
         history=[Beat('trend','収録日の推定純流入を比較。対象ファンド数は日によって変わります。')]
     if detailed:

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from scipy.stats import binomtest
 
 from gcfi.data import download
-from gcfi.open_etf import LICENSE, ORIGIN
+from gcfi.etf_source import LICENSE, ORIGIN
 
 HOLD = 5
 LAG = 2

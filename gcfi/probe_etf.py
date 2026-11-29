@@ -4,7 +4,7 @@ import json
 import os
 
 from gcfi.data import download
-from gcfi.open_etf import ARCHIVE, LIVE, daily_snapshot
+from gcfi.etf_source import ARCHIVE, LIVE, daily_snapshot
 from gcfi.starter import FILENAME, fingerprint
 
 

@@ -91,6 +91,8 @@ function show(payload) {
   header.after(context);
   const lead=article('全体の動き');
   lead.append(el('strong',money(net),tone(net)),el('p',net>0 ? '流入が流出を上回りました。' : net<0 ? '流出が流入を上回りました。' : '流入と流出は同額でした。'));
+  const assets=payload.assets;
+  if(assets) lead.append(el('p',`ファンド規模の概算は同日の${number.format(assets.same_day)}本。別日に確認した参考値は${number.format(assets.previous_only)}本。`,'note'));
   const cards=[lead];
   for (const [side,title] of [['in','資金が集まった先'],['out','資金が離れた先']]) {
     const box=article(title);

@@ -7,7 +7,7 @@ import json
 from statistics import mean
 
 from gcfi.data import download
-from gcfi.open_etf import ORIGIN, computed, finite
+from gcfi.etf_source import ORIGIN, computed, finite
 from gcfi.patterns import independent, wilson
 
 SOXX_PAGE = f'{ORIGIN}/funds/soxx'
