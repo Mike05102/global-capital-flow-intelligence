@@ -3,14 +3,22 @@ const num = new Intl.NumberFormat('ja-JP', {maximumFractionDigits: 2});
 const scaled = new Intl.NumberFormat('ja-JP', {maximumFractionDigits: 1});
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 export const signed = (n) => n == null ? '欠測' : `${n > 0 ? '+' : ''}${num.format(n)}`;
-export const cash = (n, sign = true) => {
+let conversion = 1;
+let yen = false;
+export function useCurrency(rate) {
+  yen = rate !== 1;
+  conversion = rate;
+}
+export function money(n, sign=true, inYen=false) {
   if (!Number.isFinite(n)) return '欠測';
   const value = Math.abs(n);
   const prefix = n < 0 ? '−' : sign && n > 0 ? '+' : '';
-  if (value >= 100e6) return `${prefix}${scaled.format(value / 100e6)}億米ドル`;
-  if (value < 1e4) return `${prefix}${num.format(value)}米ドル`;
-  return `${prefix}${scaled.format(value / 1e4)}万米ドル`;
-};
+  const unit = inYen ? '円' : '米ドル';
+  if (value >= 100e6) return `${prefix}${scaled.format(value / 100e6)}億${unit}`;
+  if (value < 1e4) return `${prefix}${num.format(value)}${unit}`;
+  return `${prefix}${scaled.format(value / 1e4)}万${unit}`;
+}
+export const cash = (n, sign=true) => money(n == null ? null : n*conversion,sign,yen);
 const el = (tag, value, cls) => {
   const node = document.createElement(tag);
   if (value != null) node.textContent = value;
@@ -21,13 +29,46 @@ const direction = (value) => value > 0 ? 'positive' : value < 0 ? 'negative' : '
 const usable = (row) => row?.[2] === 'ok' && Number.isFinite(row[0]);
 export const amount = (row) => usable(row) ? row[0] : null;
 export const description = (ticker, labels) => `${ticker}（${labels[ticker]?.ja ?? '投資対象未確認'}）`;
-export const aum = (row) => {
+export const aumRange = (row) => {
   const value = amount(row), rate = row?.[1];
-  // ETFIQ publishes the computed percentage to two decimal places.
-  // Smaller rates can imply more than ~10% rounding error.
-  if (!value || !Number.isFinite(rate) || Math.abs(rate) < .05 || Math.sign(value) !== Math.sign(rate)) return null;
-  return value * 100 / rate;
+  if (!value || !Number.isFinite(rate) || Math.abs(rate) < .02 || Math.sign(value) !== Math.sign(rate)) return null;
+  const numerator = 100*Math.abs(value);
+  const rounded = Math.abs(rate);
+  return [numerator/rounded,numerator/(rounded+.005),numerator/(rounded-.005)];
 };
+export const aum = (row) => aumRange(row)?.[0] ?? null;
+
+export function windowMetrics(days, flows) {
+  const latest = flows.at(-1);
+  const previous = flows.at(-2);
+  const currentDay = days.at(-1);
+  if (!currentDay) return {previous:null, change:null, streak:null, ratios:{}, typical:null};
+  const delta = latest == null || previous == null ? null : latest-previous;
+  let streak = latest == null ? null : 0;
+  if (latest) {
+    for (const value of [...flows].reverse()) {
+      if (!value || Math.sign(value)!==Math.sign(latest)) break;
+      streak += Math.sign(latest);
+    }
+  }
+  const reference = flows.slice(-21,-1);
+  let typical = null;
+  if (reference.length===20 && reference.every(Number.isFinite)) {
+    const sorted=reference.map(Math.abs).sort((a,b) => a-b);
+    const median=(sorted[9]+sorted[10])/2;
+    if (median>0 && latest!=null) typical=Math.abs(latest)/median;
+  }
+  const dayMs=86400000;
+  const end=Date.parse(currentDay), first=Date.parse(days[0]);
+  const ratios=Object.fromEntries([7,28,91].map((distance) => {
+    const cutoff=end-distance*dayMs;
+    const window=flows.filter((_,i) => Date.parse(days[i])>cutoff);
+    const result=first<=cutoff && window.length && window.every(Number.isFinite)
+      ? window.reduce((total,n) => total+n,0) : null;
+    return [distance,result];
+  }));
+  return {previous,change:delta,streak,ratios,typical};
+}
 
 export function aggregation(entries, key) {
   const groups = new Map();
@@ -80,14 +121,18 @@ function summary(entries) {
   $('flow-group-summary').replaceChildren(...sections);
 }
 
-function heat(entries) {
-  const groups = aggregation(entries,$('flow-heat-group').value);
+function heat(entries, selectGroup, selected) {
+  const key=$('flow-heat-group').value;
+  const groups=aggregation(key==='maturity_ja' ? entries.filter(({metadata}) => metadata.asset_ja==='債券') : entries,key);
   const unknown = groups.find((group) => group.name === '分類未確認');
   const sorted = groups.filter((group) => group !== unknown).sort((a,b) => Math.abs(b.net)-Math.abs(a.net));
   const max = Math.max(1,...sorted.map((group) => Math.abs(group.net)));
   if (unknown) sorted.push(unknown);
   const cards = sorted.map((group) => {
-    const card = el('div',null,`brief-cell ${direction(group.net)}`);
+    const card = el('button',null,`brief-cell ${direction(group.net)}`);
+    card.type='button';
+    card.setAttribute('aria-pressed',String(selected?.name===group.name && selected.key===$('flow-heat-group').value));
+    card.addEventListener('click',() => selectGroup($('flow-heat-group').value,group.name));
     card.style.setProperty('--amount',Math.min(1,Math.abs(group.net)/max));
     card.append(el('span',group.name),el('strong',cash(group.net)),el('span',`${num.format(group.count)} ファンド`));
     return card;
@@ -130,7 +175,7 @@ function fundMap(data, cohort, onSelect) {
   const observations = data.sessions.flatMap(({funds}) => all.map((ticker) => funds[ticker]));
   const assetsScale = Math.max(1,...observations.map((row) => aum(row) ?? 0));
   const flowScale = Math.max(1,...observations.map((row) => Math.abs(amount(row) ?? 0)));
-  let entries = [], frame = 0, visible = false, edition, lastEdition;
+  let entries = [], frame = 0, visible = false, edition, lastEdition, active;
   const narrow = () => root.clientWidth < 630;
   function redraw() {
     cancelAnimationFrame(frame);
@@ -151,7 +196,11 @@ function fundMap(data, cohort, onSelect) {
         button.type = 'button';
         button.style.left = `${x*100}%`;
         button.style.top = `${y*100}%`;
-        button.title = `${description(ticker,data.labels)} · ${cash(amount(row))} · 起点純資産 ${cash(aum(row),false)}`;
+        button.setAttribute('aria-pressed',String(active===ticker));
+        const estimated=aumRange(row);
+        const detail=estimated ? ` · 概算幅 ${cash(estimated[1],false)}〜${cash(estimated[2],false)}` : '';
+        button.title = `${description(ticker,data.labels)} · ${cash(amount(row))} · 起点純資産 ${cash(aum(row),false)}${detail}`;
+        button.append(el('small',cash(amount(row)),`node-amount ${direction(amount(row))}`));
         button.addEventListener('click',() => onSelect(ticker));
         return {x,y,row,previous:lastEdition?.funds[ticker],button};
       });
@@ -164,10 +213,11 @@ function fundMap(data, cohort, onSelect) {
     const {ctx,w,h} = surface(canvas);
     const small = narrow();
     const cx = w/2, cy = h/2;
-    const maxRadius = small ? 24 : 33;
-    const interpolation = motion.matches ? 1 : Math.min(1,(time-changed)/420);
+    const maxRadius = small ? 21 : 28;
+    const progress = motion.matches ? 1 : Math.max(0,Math.min(1,(time-changed)/560));
+    const interpolation = progress*progress*(3-2*progress);
     for (const {x,y,row,previous} of entries) {
-      const px=x*w, py=y*h-maxRadius-4;
+      const px=x*w, py=y*h-maxRadius-9;
       const value=amount(row);
       const base=aum(row);
       const prior=aum(previous);
@@ -179,7 +229,7 @@ function fundMap(data, cohort, onSelect) {
       if (value) {
         ctx.strokeStyle=color;
         ctx.globalAlpha=.25+.58*power;
-        ctx.lineWidth=.65+7*power;
+        ctx.lineWidth=.75+11*power;
         ctx.setLineDash([4,5]);
         ctx.beginPath();
         ctx.moveTo(cx,cy);
@@ -189,9 +239,9 @@ function fundMap(data, cohort, onSelect) {
         ctx.fillStyle=color;
         ctx.shadowColor=color;
         ctx.shadowBlur=8;
-        const count=motion.matches ? 1 : 3+Math.round(power*7);
+        const count=motion.matches ? 1 : 2+Math.round(power*28);
         for (let i=0; i<count; i++) {
-          const phase=motion.matches ? .57 : (time*(.00016+.0005*power)+i/count)%1;
+          const phase=motion.matches ? .57 : (time*(.00015+.00075*power)+i/count)%1;
           const t=value>0 ? phase : 1-phase;
           const u=1-t;
           circle(ctx,u**3*cx+3*u*t*bend+t**3*px,(u**3+3*u*u*t)*cy+(3*u*t*t+t**3)*py,1.25+1.6*power);
@@ -208,8 +258,7 @@ function fundMap(data, cohort, onSelect) {
         ctx.fill();
         ctx.stroke();
         if (value) {
-          const progress = motion.matches ? 1 : .35+.65*((time/1300)%1);
-          const modeled=Math.max(0,display+value*progress);
+          const modeled=Math.max(0,display+value*interpolation);
           const reaction=maxRadius*Math.sqrt(modeled/assetsScale);
           ctx.strokeStyle=color;
           ctx.shadowColor=color;
@@ -231,13 +280,14 @@ function fundMap(data, cohort, onSelect) {
   new IntersectionObserver(([entry]) => { visible=entry.isIntersecting; redraw(); }).observe(root);
   document.addEventListener('visibilitychange',redraw);
   motion.addEventListener('change',redraw);
-  return (index) => {
+  return (index, ticker) => {
     const next = data.sessions[index];
     if (next !== edition) {
       lastEdition=edition;
       edition=next;
       changed=performance.now();
     }
+    active=ticker;
     reflow();
   };
 }
@@ -282,12 +332,13 @@ function drawChart(canvas, values, bars) {
   });
 }
 
-export function homeOverview(data, showFund) {
+export function homeOverview(data, showFund, filterGroup) {
   const cohort = candidates(data.sessions);
   const choices = [...new Set([...cohort.in,...cohort.out])];
   const select = $('flow-chart-fund');
   let ticker = choices[0] ?? Object.keys(data.sessions.at(-1).funds)[0];
-  let index = data.sessions.length-1, entries = [], prices = {};
+  let index = data.sessions.length-1, entries = [], prices = {}, bars = [], mode = 'fund', selected;
+  const clock = new Intl.DateTimeFormat('ja-JP',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tokyo'});
   let charts = [];
   const chartsResize = new ResizeObserver(() => {
     for (const {canvas,values,bars} of charts) drawChart(canvas,values,bars);
@@ -296,6 +347,8 @@ export function homeOverview(data, showFund) {
   function selectFund(next, scroll=false) {
     if (!data.labels[next]) return;
     ticker=next;
+    if (mode==='fund') updateMap(index,ticker);
+    rankingBars();
     renderChart();
     if (scroll) {
       $('flow-trends').scrollIntoView({behavior:motion.matches ? 'auto' : 'smooth'});
@@ -303,6 +356,58 @@ export function homeOverview(data, showFund) {
     }
   }
   const updateMap = fundMap(data,cohort,(fund) => selectFund(fund,true));
+  function rankingBars() {
+    const max=Math.max(1,...bars.map(({row}) => Math.abs(row[0])));
+    $('flow-ranking-bars').replaceChildren(...bars.map(({ticker:code,row}) => {
+      const button=el('button',null,'rank-item');
+      button.type='button';
+      button.setAttribute('aria-pressed',String(ticker===code));
+      const track=el('span',null,'track');
+      const fill=el('i',null,direction(row[0]));
+      fill.style.width=`${100*Math.abs(row[0])/max}%`;
+      track.append(fill);
+      button.append(el('span',description(code,data.labels)),el('strong',cash(row[0]),direction(row[0])),track);
+      button.addEventListener('click',() => selectFund(code,true));
+      return button;
+    }));
+  }
+
+  function selectGroup(key,name) {
+    selected=selected?.key===key && selected?.name===name ? undefined : {key,name};
+    filterGroup(selected);
+    $('flow-ranking').scrollIntoView({behavior:motion.matches ? 'auto' : 'smooth'});
+  }
+
+  function renderReferences() {
+    const kind=$('flow-reference-period').value;
+    const selector=$('flow-reference-series'), before=selector.value;
+    const list=(data.context?.references ?? []).filter((item) => item.frequency===kind);
+    selector.replaceChildren(...list.map((item) => {
+      const option=el('option',item.name);
+      option.value=item.id;
+      return option;
+    }));
+    const item=list.find((row) => row.id===before) ?? list[0];
+    const note=$('flow-reference-note');
+    const result=$('flow-reference-results');
+    if (!item) {
+      note.textContent='この公表頻度のデータは欠測です。';
+      result.replaceChildren();
+      return;
+    }
+    selector.value=item.id;
+    const latest=item.values.filter(([,value]) => value!=null).at(-1)?.[0] ?? '欠測';
+    note.textContent=`${item.basis} · 最新の観測 ${latest} · 取得 ${clock.format(new Date(item.retrieved_at))} JST · 異なる公表系列は合算しません。 `;
+    const source=el('a','出典');
+    source.href=item.source;
+    note.append(source);
+    const table=gridTable('公表系列の履歴',['対象期末',item.currency==='JPY' ? '純取引額（円）' : '公表額（米ドル）']);
+    const body=table.createTBody();
+    for (const [date,value] of item.values.slice(-16).reverse()) {
+      body.append(headingRow([date,money(value,true,item.currency==='JPY')]));
+    }
+    result.replaceChildren(table);
+  }
   function renderChart() {
     if (!ticker) return;
     const options = [...new Set([ticker,...choices])].map((code) => {
@@ -361,22 +466,29 @@ export function homeOverview(data, showFund) {
     note.append(' ',detail);
   }
   select.addEventListener('change',() => selectFund(select.value));
-  $('flow-heat-group').addEventListener('change',() => heat(entries));
+  $('flow-heat-group').addEventListener('change',() => heat(entries,selectGroup,selected));
+  $('flow-reference-period').addEventListener('change',renderReferences);
+  $('flow-reference-series').addEventListener('change',renderReferences);
+  renderReferences();
   fetch('./etf-chart.json',{cache:'no-cache'}).then((r) => r.ok ? r.json() : {}).then((document) => {
     prices=document.series ?? {};
     renderChart();
   }).catch(() => {});
-  return {selectFund, update(next,funds, mode) {
+  return {selectFund, update(next,funds,nextMode,ranked,filter) {
     index=next;
     entries=funds;
+    bars=ranked.slice(0,6);
+    mode=nextMode;
+    selected=filter;
     $('fund-map').hidden=mode!=='fund';
     $('open-network').hidden=mode==='fund';
     $('map-caption').textContent=mode==='fund'
-      ? '最新号の流入・流出上位を固定して再生します。円の面積は起点純資産（AUM）の概算、色付きの輪はフロー分を加減したときの面積、小さい点はAUM欠測。破線は仮想資金プールとの模式図で、ファンド間の直接移動は未確認です。'
+      ? '最新号の流入・流出上位を固定して再生します。塗り円は日ごとの起点純資産（AUM）概算、色付きの輪はフローだけを加減した演出です。小さい点はAUM欠測。仮想資金プールとの破線は模式図です。'
       : 'この分類の推定流出入を表示します。線は模式図で、表示対象間の直接経路は未確認です。';
-    if (mode==='fund') updateMap(index);
+    if (mode==='fund') updateMap(index,ticker);
     summary(entries);
-    heat(entries);
+    heat(entries,selectGroup,selected);
+    rankingBars();
     renderChart();
   }};
 }

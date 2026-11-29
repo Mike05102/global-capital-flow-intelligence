@@ -7,7 +7,7 @@ import numpy as np
 from gcfi.discovery import Event, evaluate, peer_signs, split_events
 from gcfi.flow_history import distinct_filings
 from gcfi.narration import clean, reading
-from gcfi.video import SCENES, caption_lines, chapter_spans, verify_audio
+from gcfi.video import caption_lines, chapter_spans, verify_audio
 from gcfi.video_evidence import amount_ja, analogues, episode
 from gcfi.video_story import chapters
 
@@ -48,7 +48,8 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual([(company['fund'],company['symbol']) for company in story['companies']],[('IHI','ABT')])
         for detailed in (True,False):
             scenes=chapters(story,detailed=detailed)
-            self.assertEqual(tuple(row.key for row in scenes),SCENES)
+            self.assertEqual(tuple(row.key for row in scenes),
+                             ('finding','flow','baseline','companies','history','watch'))
             self.assertIn('相手先は確認できません',scenes[1].beats[0].caption)
             self.assertNotIn('Unrelated',''.join(beat.caption for scene in scenes for beat in scene.beats))
 

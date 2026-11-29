@@ -25,10 +25,12 @@ def verify_live(base, revision):
                 raise ValueError('Published Taiwan market data disagrees')
             etfs = json.loads(fetch('etf-open.json'))
             charts = json.loads(fetch('etf-chart.json'))['series']
+            context = json.loads(fetch('flow-context.json'))
             page = fetch('')
             sections = [page.find(f'id="{name}"'.encode()) for name in (
                 'fund-map', 'flow-summary', 'flow-ranking', 'flow-trends', 'flow-heatmap', 'detail-analysis')]
             if (not charts or not etfs['labels'] or sections[0] < 0 or sections != sorted(set(sections))
+                    or not context['calendar'] or context['date'] != etfs['sessions'][-1]['date']
                     or any(not item.get('ja') for item in etfs['labels'].values())):
                 raise ValueError('Published homepage or Japanese names are incomplete')
             briefing = json.loads(fetch('reports/index.json'))
@@ -49,8 +51,8 @@ def verify_live(base, revision):
                     or 'Kokoro-82M' not in media.get('voice','') or len(research['candidates']) != 120
                     or b'NO TRADE' not in fetch('reports/research.md')):
                 raise ValueError('Published media or research disagrees with the briefing')
-            if (media['story_protocol'] != 'single-fund-v1' or media['subject'] != briefing['episode']['fund']
-                    or storyboard['fund'] != media['subject'] or storyboard['as_of'] != media['as_of']):
+            if (media['story_protocol'] != 'market-map-v1' or briefing['market_video']['date'] != media['as_of']
+                    or storyboard['market'] != media['subject'] or storyboard['as_of'] != media['as_of']):
                 raise ValueError('Published video has an inconsistent editorial subject')
             for name in ('x-video', 'vertical', 'documentary'):
                 record = media['files'][name]

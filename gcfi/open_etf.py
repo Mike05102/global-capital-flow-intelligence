@@ -28,7 +28,7 @@ FORECAST_ARCHIVE = 'forecast-inputs.json'
 FORECAST_DAYS = 2600
 CREDIT = {'name': 'ETFIQ', 'page': ORIGIN + '/flows/', 'license': LICENSE, 'method': METHOD}
 TICKER = re.compile(r'[A-Z0-9][A-Z0-9.-]{0,11}')
-KEEP = 64
+KEEP = 96
 BACKFILL = 6
 LEVERAGE = ORIGIN + '/data/leverage.json'
 BOOKS = ORIGIN + '/data/books/index.json'
@@ -263,7 +263,7 @@ def collect_open(today, output, sec_client=None):
         archive, _ = download(ARCHIVE, 6 * 3600)
         dates = set(re.findall(r'/data/flows/daily/(\d{4}-\d{2}-\d{2})\.json', archive.decode()))
         published_dates = sorted(dates)
-        cutoff = (today - timedelta(days=75)).isoformat()
+        cutoff = (today - timedelta(days=150)).isoformat()
         eligible = set(sorted(sessions.keys() | {day for day in dates if cutoff <= day < current['date']})[-KEEP:])
         missing = sorted(eligible - sessions.keys(), reverse=True)[:BACKFILL]
         for day in missing:
@@ -353,7 +353,7 @@ def collect_open(today, output, sec_client=None):
               'prospective_archive': prospective.ARCHIVE,
               'trade_status': 'NO TRADE'}
     encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
-    if len(encoded.encode()) > 11 * 1024 * 1024:
+    if len(encoded.encode()) > 15 * 1024 * 1024:
         raise ValueError('ETF history exceeds size budget')
     (Path(output) / 'etf-open.json').write_text(encoded)
     print(f'ETFIQ {state}: {len(editions)} editions, {len(used)} distinct tickers, {len(profiles)} profiles')

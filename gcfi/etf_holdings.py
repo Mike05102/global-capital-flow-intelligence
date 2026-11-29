@@ -57,7 +57,16 @@ def public_holdings(body, ticker, series_id, source, accepted, retrieved):
     if not any(map(security_identifier, holdings)) or sum(row['weight_pct'] for row in holdings) > 110:
         raise ValueError('Invalid or empty SEC equity weights')
     return {'ticker': ticker, 'as_of': as_of.isoformat(), 'accepted': accepted,
-            'retrieved_at': retrieved, 'source': source, 'holdings': holdings}
+            'retrieved_at': retrieved, 'source': source, 'holdings': holdings,
+            'net_assets_usd': filed_net_assets(root)}
+
+
+def filed_net_assets(root):
+    raw = root.findtext('.//{*}fundInfo/{*}netAssets')
+    if raw is None:
+        return None
+    value = float(raw)
+    return value if math.isfinite(value) and value > 0 else None
 
 
 def lookthrough(session, filings):

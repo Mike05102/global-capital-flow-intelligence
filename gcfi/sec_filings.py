@@ -133,7 +133,8 @@ def collect_filings(profiles, saved, today, client=None):
                             if filing['accession'] in accessions and filing['as_of'] >= cutoff),
                            key=lambda row: row['accepted'], reverse=True)
             # Obtain the newest unseen accession for each fund on this visit.
-            missing = [row for row in match if (ticker, row['source']) not in filings]
+            missing = [row for row in match if 'net_assets_usd' not in
+                       filings.get((ticker,row['source']),{})]
             for filing in missing[:1]:
                 body, retrieved = client.fetch(filing['source'], 30*86400)
                 row = public_holdings(body, ticker, series, filing['source'], filing['accepted'], retrieved)

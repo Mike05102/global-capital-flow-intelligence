@@ -65,12 +65,9 @@ async function assets() {
     }),
     get('./media/index.json').then((data) => {
       if (data.status !== 'ready' || data.as_of !== report.as_of) throw new Error('edition mismatch');
-      if (report.episode && report.episode.fund === data.subject) {
-        const {fund, name, display, amount, structure} = report.episode;
-        const direction = amount < 0 ? '推定流出' : amount > 0 ? '推定流入' : '推定純設定ゼロ';
-        const current = structure?.returns[fund]?.pp;
-        const comparison = current == null ? '' : ` · 同日総収益 ${current > 0 ? '+' : ''}${number(current)}％`;
-        $('film-finding').textContent = `${display ?? `${fund}（${name}）`}の${direction}${comparison}`;
+      if (data.story_protocol === 'market-map-v1' && report.market_video) {
+        const edition=report.market_video;
+        $('film-finding').textContent = `${data.subject} · 推定純流入 ${amount(edition.net)} · 対象 ${number(edition.coverage)} 本`;
       }
       const select = $('film-format');
       const player = $('film-player');

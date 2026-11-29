@@ -7,9 +7,10 @@ from pathlib import Path
 
 from gcfi.etf_holdings import usable_cusip, usable_isin
 from gcfi import prospective, taiwan
-from gcfi.open_etf import ARCHIVE
+from gcfi.open_etf import ARCHIVE, KEEP
 from gcfi.patterns import FORWARD_PROTOCOL, NEW_YORK
 from gcfi.reports import FILES
+from gcfi.flow_dashboard import market_edition, QUARTERLY
 
 
 def verify(output):
@@ -59,13 +60,23 @@ def verify(output):
     etfs = json.loads((output / 'etf-open.json').read_text())
     sessions = etfs['sessions']
     days = [session['date'] for session in sessions]
-    if etfs['credit']['name'] != 'ETFIQ' or days != sorted(set(days)) or len(days) > 64:
+    if etfs['credit']['name'] != 'ETFIQ' or days != sorted(set(days)) or len(days) > KEEP:
         raise ValueError('Invalid ETF attribution or snapshot chronology')
     labels = etfs['labels']
     if any(item.get('instrument_id') != f'US:ETF:{ticker}' or not item.get('ja') or not item.get('name')
            or item.get('market') != '米国上場' for ticker,item in labels.items()):
         raise ValueError('Fund naming or identity is missing')
     charts = json.loads((output / 'etf-chart.json').read_text())['series']
+    context = json.loads((output / 'flow-context.json').read_text())
+    if context['date'] != (days[-1] if days else '') or context['calendar'] != sorted(set(context['calendar'])):
+        raise ValueError('Public flow calendar does not match its ETF editions')
+    for reference in context['references']:
+        values = reference['values']
+        if ([day for day,_ in values] != sorted({day for day,_ in values}) or
+                not reference['source'].startswith('https://') or not reference['retrieved_at'] or
+                any(date.fromisoformat(day)>now or (value is not None and not math.isfinite(value)) for day,value in values) or
+                reference['frequency']=='四半期' and reference['id'] not in QUARTERLY):
+            raise ValueError('Invalid public flow reference')
     for ticker, chart in charts.items():
         if (ticker not in labels or chart['source'] != f'https://etfiq.com/funds/{ticker.lower()}'
                 or set(chart) != {'points','source'}
@@ -172,6 +183,8 @@ def verify(output):
                 or briefing['files'] != FILES or any(row['status'] != '研究中' for row in briefing['patterns'])):
             raise ValueError('Published product references an unsupported ETF signal')
         episode = briefing['episode']
+        if briefing['market_video'] != market_edition(etfs, context['calendar']):
+            raise ValueError('Market video evidence does not reconcile to the daily archive')
         actual = sessions[-1]['funds'][episode['fund']]
         if (episode['date'] != days[-1] or episode['amount'] != actual[0] or actual[2] != 'ok'
                 or episode['classification'] != 'estimated' or episode['counterparty'] != 'unverified'

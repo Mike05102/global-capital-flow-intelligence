@@ -16,6 +16,7 @@ from gcfi.open_etf import fund_profile, profile_url
 from gcfi.names import INDICES, fund_label, equity_label
 from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
+from gcfi.flow_dashboard import write_flow_context
 
 FILES = {'daily': 'note.md', 'weekly': 'weekly.md', 'image': 'x.png'}
 SOURCE = 'https://etfiq.com/flows/'
@@ -412,4 +413,5 @@ def build_reports(output, today, market):
                                   if etfs['sessions'][0]['date'] <= day <= last}}
               for ticker, feed in returns.items() if last and ticker in etfs['labels']}
     (output / 'etf-chart.json').write_text(json.dumps({'series': charts}, allow_nan=False, separators=(',',':')))
+    summary['market_video'] = write_flow_context(output,market,etfs,returns,today)
     (directory / 'index.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False))

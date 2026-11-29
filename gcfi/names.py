@@ -167,6 +167,33 @@ def describe_funds(labels):
         if not asset and (item.get('strategy') == 'company' or target and target[1] in UNDERLYINGS):
             asset = '株式'
         sub = theme or (segment if (item.get('segment') or '').startswith('sector-') else None)
+        maturity = None
+        term = item.get('segment','') or ''
+        if asset == '債券':
+            if term == 'cash-ultrashort':
+                maturity = '超短期・現金'
+            elif 'intermediate' in term:
+                maturity = '中期'
+            elif term.endswith('-short') or term == 'short-term':
+                maturity = '短期'
+            elif term.endswith('-long') or term == 'long-term':
+                maturity = '長期'
+            explicit_term = re.search(r'\b(\d+)(?:\s*[-–]\s*(\d+)|\+)?\s*(Month|Year)\b',formal,re.I)
+            if explicit_term:
+                lower, upper, unit = explicit_term.groups()
+                period = 'か月' if unit.casefold()=='month' else '年'
+                maturity = f'{lower}〜{upper}{period}' if upper else f'{lower}{period}'+(
+                    '超' if '+' in explicit_term[0] else '')
+        if asset == '暗号資産':
+            if re.search(r'\bfutures\b',formal,re.I):
+                strategy = '暗号資産先物'
+            elif code in {'IBIT','FBTC','GBTC','BITB','ARKB','ETHA','ETHW','FETH'} or re.search(r'\bspot\b',formal,re.I):
+                strategy = '暗号資産現物'
+        if asset == '商品' and not sub:
+            commodity = re.search(r'\b(gold|silver|copper|oil|natural gas|wheat|corn|soybean|agriculture)\b',formal,re.I)
+            if commodity:
+                sub = {'oil':'原油','natural gas':'天然ガス','wheat':'小麦','corn':'トウモロコシ',
+                       'soybean':'大豆'}.get(commodity[1].lower()) or THEMES[commodity[1].lower()]
         label = FUNDS.get(code)
         basis = '確認済み個別辞書' if label else '正式名称・提供元分類'
         if not label:
@@ -189,7 +216,8 @@ def describe_funds(labels):
                     country_ja=geography if geography in COUNTRIES else None,
                     region_ja=REGION.get(geography), geography_ja=geography,
                     sector_ja=item.get('sector'), segment_ja=sub or segment,
-                    strategy_ja=strategy, index_ja=INDICES.get(str(item.get('index') or '').casefold()))
+                    strategy_ja=strategy, maturity_ja=maturity,
+                    index_ja=INDICES.get(str(item.get('index') or '').casefold()))
 
 
 def fund_label(code, labels=None):

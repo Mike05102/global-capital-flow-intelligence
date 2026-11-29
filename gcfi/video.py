@@ -21,8 +21,8 @@ from PIL import Image
 
 from gcfi.reports import MARKET_LINK
 from gcfi.narration import VOICE, VOICE_LICENSE, Synthesizer, model_root, prepare
-from gcfi.video_scene import ease, renderer
-from gcfi.video_story import chapters
+from gcfi.video_scene import ease
+from gcfi.video_market import SCENES, SUBJECT, renderer, sections
 
 MANIFEST = 'media/index.json'
 MEDIA_BUDGET = 13 * 1024 * 1024
@@ -33,8 +33,7 @@ PROFILES = {
 }
 FPS = 30
 Cue = namedtuple('Cue', 'start end text chapter focus')
-SCENES = ('finding', 'flow', 'baseline', 'companies', 'history', 'watch')
-STORY_PROTOCOL = 'single-fund-v1'
+STORY_PROTOCOL = 'market-map-v1'
 
 
 def key_for(episode, stories):
@@ -42,7 +41,7 @@ def key_for(episode, stories):
                'stories': {key: [asdict(part) for part in story] for key, story in stories.items()}}
     generator = Path(__file__).parent
     code = b''.join((generator/name).read_bytes() for name in ('video.py', 'video_scene.py', 'video_evidence.py',
-                                                              'video_story.py', 'narration.py'))
+                                                              'video_story.py', 'video_market.py', 'narration.py'))
     return sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()+code).hexdigest()
 
 
@@ -181,9 +180,9 @@ def render_file(key, args, story, episode, media, voice):
                 focus = speaking.focus if speaking else prior.focus if prior and prior.chapter==section.key else section.beats[0].focus
                 caption = caption_lines(speaking.text) if speaking else ()
                 elapsed = at-starts[part]
-                image = render(section, at, focus, caption)
+                image = render(section, at, focus, caption, elapsed)
                 if part and elapsed < .30:
-                    previous = render(story[part-1], at, story[part-1].beats[-1].focus, ())
+                    previous = render(story[part-1], at, story[part-1].beats[-1].focus, (), at-starts[part-1])
                     image = Image.blend(previous, image, ease(elapsed/.30))
                 if key == 'x-video' and index == FPS:
                     image.save(media/'poster.jpg', quality=89, optimize=True)
@@ -261,15 +260,16 @@ def verify(media):
     if sum(path.stat().st_size for path in media.iterdir()) > MEDIA_BUDGET:
         raise ValueError('Public video budget exceeded')
     storyboard = json.loads((media/'story.json').read_text())
-    if storyboard.get('fund') != manifest['subject'] or set(storyboard['tracks']) != set(PROFILES):
-        raise ValueError('Missing single-subject video storyboard')
+    if (storyboard.get('market') != SUBJECT or manifest['subject'] != SUBJECT
+            or set(storyboard['tracks']) != set(PROFILES)):
+        raise ValueError('Missing market-flow video storyboard')
     for key, profile in PROFILES.items():
         declared = manifest['files'][key]
         captions = (media/f'{key}.vtt').read_text()
         cues = [Cue(**item) for item in storyboard['tracks'][key]]
         if (declared != probe(media/f'{key}.mp4', profile) or captions != vtt(cues)
                 or tuple(dict.fromkeys(cue.chapter for cue in cues)) != SCENES
-                or cues[0].focus != 'fund' or cues[0].start > .5):
+                or cues[0].focus != 'headline' or cues[0].start > .5 or 'NO TRADE' in captions):
             raise ValueError('Published media assets do not match the manifest')
         if not (media/f'{key}.txt').read_text().strip():
             raise ValueError('Missing narration transcript')
@@ -302,22 +302,22 @@ def build(output, *, try_reuse=True):
     media = output/'media'
     with TemporaryDirectory(dir=output) as directory:
         temporary = Path(directory)
-        if brief['status'] != 'ready':
+        if brief['status'] != 'ready' or not brief.get('market_video'):
             (temporary/'index.json').write_text('{"status":"missing"}')
         else:
-            episode = brief['episode']
-            stories = {key: chapters(episode, detailed=key == 'documentary') for key in PROFILES}
+            episode = brief['market_video']
+            stories = {key: sections(episode, detailed=key == 'documentary') for key in PROFILES}
             fingerprint = key_for(episode, stories)
             if not (try_reuse and reuse(temporary, fingerprint)):
                 voice = Synthesizer(prepare(model_root()))
                 results = {key: render_file(key, size, stories[key], episode, temporary, voice)
                            for key, size in PROFILES.items()}
                 files = {key:result[0] for key,result in results.items()}
-                (temporary/'story.json').write_text(json.dumps({'fund':episode['fund'], 'as_of':episode['date'],
+                (temporary/'story.json').write_text(json.dumps({'market':SUBJECT, 'as_of':episode['date'],
                     'tracks':{key:result[1] for key,result in results.items()}}, ensure_ascii=False))
                 manifest = {'status':'ready','as_of':brief['as_of'],'fingerprint':fingerprint,'files':files,
                             'source':brief['source'],'source_edition':brief['source_edition'],
-                            'story_protocol':STORY_PROTOCOL, 'subject':episode['fund'],
+                            'story_protocol':STORY_PROTOCOL, 'subject':SUBJECT,
                             'voice':VOICE, 'fallback_sentences':len(voice.fallback),
                             'voice_license':VOICE_LICENSE}
                 (temporary/'index.json').write_text(json.dumps(manifest, ensure_ascii=False))

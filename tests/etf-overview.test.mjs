@@ -2,17 +2,29 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 globalThis.matchMedia = () => ({matches:true});
-const {amount, aum, aggregation} = await import('../web/etf-overview.mjs');
+const {amount, aum, aumRange, aggregation, windowMetrics} = await import('../web/etf-overview.mjs');
 
 test('only finite, informative, same-sign single-session rates imply starting AUM', () => {
   assert.equal(aum([-50000,-.25,'ok']),20000000);
   assert.equal(aum([50000,.25,'ok']),20000000);
   assert.equal(aum([50000,-.25,'ok']),null);
   assert.equal(aum([50000,.01,'ok']),null);
+  assert.deepEqual(aumRange([60000,.02,'ok']),[300000000,240000000,400000000]);
   assert.equal(aum([50000,.25,'multi']),null);
   assert.equal(aum([0,0,'ok']),null);
   assert.equal(amount([0,0,'ok']),0);
   assert.equal(amount([null,null,'held']),null);
+});
+
+test('calendar windows require complete session coverage and keep true zeros', () => {
+  const dates=['2026-11-17','2026-11-20','2026-11-23','2026-11-24','2026-11-25'];
+  let values=windowMetrics(dates,[8,1,null,3,5]);
+  assert.equal(values.change,2);
+  assert.equal(values.streak,2);
+  assert.equal(values.ratios[7],null);
+  values=windowMetrics(dates,[8,1,0,3,5]);
+  assert.equal(values.ratios[7],9);
+  assert.equal(values.ratios[28],null);
 });
 
 test('gross in and gross out are preserved alongside net flow in one classification', () => {

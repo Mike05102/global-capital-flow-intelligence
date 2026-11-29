@@ -28,7 +28,7 @@
       <div id="open-market" hidden>
         <article class="panel home-map">
           <div class="section-head panel-head"><h2>動的資金フローマップ</h2><span class="badge amber">日次推定</span></div>
-          <div class="time-control"><label>表示 <select id="open-mode"><option value="fund">ファンドマップ</option><option value="sankey">流入・流出サンキー</option><option value="sector">業種</option><option value="region">国・地域</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" for="open-time" aria-live="polite"></output></div>
+          <div class="time-control"><label>表示 <select id="open-mode"><option value="fund">ファンドマップ</option><option value="sankey">流入・流出サンキー</option><option value="sector">業種</option><option value="region">国・地域</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option><option value="maturity">債券の満期区分</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" for="open-time" aria-live="polite"></output></div>
           <div id="fund-map">
             <canvas id="fund-map-canvas" aria-hidden="true"></canvas>
             <div id="fund-map-nodes" aria-label="ファンドマップの銘柄"></div>
@@ -40,7 +40,8 @@
           <p class="note" id="map-caption">破線は仮想資金プールと各ファンドの間の模式図です。直接の移動先は未確認です。円の面積は起点純資産（AUM）の概算に比例し、色付きの輪はフロー分の増減を示します。小さな点はAUM欠測です。</p>
         </article>
         <article class="panel" id="flow-summary">
-          <div class="section-head"><h2>資金フローのサマリー</h2></div>
+          <div class="section-head"><h2>資金フローのサマリー</h2><label>表示通貨 <select id="flow-currency"><option value="USD">億米ドル／万米ドル</option><option value="JPY">億円／万円</option></select></label></div>
+          <p class="note" id="flow-currency-note"></p>
           <div class="summary" id="open-summary"></div>
           <div id="flow-group-summary"></div>
           <p class="note">各分類に含まれるファンドの推定流入・流出を別々に集計しています。ファンドの投資先地域で分類し、複数地域の運用を単一国へ割り振っていません。</p>
@@ -52,6 +53,7 @@
             <label>分類<select id="open-group"></select></label>
             <label>順位<select id="open-order"><option value="absolute">金額の絶対値</option><option value="in">純流入</option><option value="out">純流出</option><option value="rate">流入率</option></select></label>
           </div>
+          <div id="flow-ranking-bars" aria-label="ランキング上位の横棒グラフ"></div>
           <p class="note" id="open-filter-note"></p>
           <div class="table-scroll" id="open-results"></div>
           <div class="pagination"><button id="open-prev">前へ</button><span id="open-page"></span><button id="open-next">次へ</button></div>
@@ -61,10 +63,15 @@
           <p class="note" id="flow-chart-note">ランキングとマップからも銘柄を選べます。</p>
           <div id="flow-charts" class="flow-charts"></div>
           <details class="spaced"><summary>グラフの値を表で見る</summary><div class="table-scroll" id="flow-history-table"></div></details>
+          <details class="spaced" id="flow-period-details"><summary>週次・月次・四半期の公表系列を比較</summary>
+            <div class="filters"><label>公表頻度 <select id="flow-reference-period"><option>週次</option><option>月次</option><option>四半期</option></select></label>
+              <label>公表系列 <select id="flow-reference-series"></select></label></div>
+            <p class="note" id="flow-reference-note"></p><div class="table-scroll" id="flow-reference-results"></div>
+          </details>
         </article>
         <article class="panel" id="flow-heatmap">
-          <div class="section-head"><h2>資金集中ヒートマップ</h2><label>分類 <select id="flow-heat-group"><option value="country_ja">国</option><option value="region_ja">地域</option><option value="sector_ja">産業</option><option value="segment_ja">サブセクター</option><option value="asset_ja">資産</option></select></label></div>
-          <p class="note">選択した対象日の推定純流入。緑は流入超、赤は流出超です。</p>
+          <div class="section-head"><h2>資金集中ヒートマップ</h2><label>分類 <select id="flow-heat-group"><option value="country_ja">国</option><option value="region_ja">地域</option><option value="sector_ja">産業</option><option value="segment_ja">サブセクター</option><option value="asset_ja">資産</option><option value="strategy_ja">投資戦略</option><option value="maturity_ja">債券の満期区分</option></select></label></div>
+          <p class="note">選択した対象日の推定純流入。緑は流入超、赤は流出超です。分類を選ぶとランキングを絞り込みます。</p>
           <div class="brief-heat" id="flow-heat-grid"></div>
         </article>
       </div>

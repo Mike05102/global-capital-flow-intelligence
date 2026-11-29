@@ -1,4 +1,4 @@
-import {amount, aum, cash, description, homeOverview} from './etf-overview.mjs';
+import {amount, aumRange, cash, description, homeOverview, useCurrency, windowMetrics} from './etf-overview.mjs';
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
@@ -48,6 +48,7 @@ const scales = new Map();
 const exposureCache = new Map();
 let activeExposure;
 let home;
+let heatFilter;
 const describe = (ticker) => description(ticker,data.labels);
 
 function drawSankey(ctx, width, height, time) {
@@ -168,18 +169,27 @@ function heat(n) {
 
 function render() {
   const session = data.sessions[index];
-  const previous = data.sessions[index - 1];
   const all = Object.entries(session.funds);
   const available = all.filter(([, row]) => row[2] === 'ok');
-  const flow = available.reduce((total, [, row]) => total + row[0], 0);
+  const flow = available.length ? available.reduce((total, [, row]) => total + row[0], 0) : null;
   const meta = data.labels;
   const mode = $('open-mode').value;
   const query = $('open-search').value.toLowerCase().trim();
   const group = $('open-group').value;
   const order = $('open-order').value;
+  const yen = $('flow-currency').value==='JPY';
+  const reference = Object.keys(data.context?.fx ?? {}).filter((day) => day<=session.date &&
+    Date.parse(session.date)-Date.parse(day)<=7*86400000).sort().at(-1);
+  const rate = data.context?.fx?.[reference];
+  useCurrency(yen ? rate ?? NaN : 1);
+  const currency = yen ? reference ? `参考円換算 ${reference} の1米ドル=${fmt.format(rate)}円。同じレートで比較。`
+    : 'この日付に近い為替参照値は欠測。' : '米ドル建て。';
+  $('flow-currency-note').textContent = `対象日 ${session.date} · 取得 ${timeFormat.format(new Date(session.retrieved_at))} JST · ${currency}`;
   const matched = all.map(([ticker, row]) => ({ ticker, row, metadata: meta[ticker] })).filter(({ ticker, metadata }) =>
-    (!group || [metadata.geography_ja,metadata.region_ja,metadata.country_ja,metadata.sector_ja,metadata.asset_ja,
-      metadata.segment_ja,metadata.strategy_ja].includes(group))
+    (heatFilter ? (heatFilter.key!=='maturity_ja' || metadata.asset_ja==='債券') &&
+        (metadata[heatFilter.key] ?? '分類未確認')===heatFilter.name
+      : !group || [metadata.geography_ja,metadata.region_ja,metadata.country_ja,metadata.sector_ja,metadata.asset_ja,
+        metadata.segment_ja,metadata.strategy_ja,metadata.maturity_ja].includes(group))
     && `${ticker} ${metadata.name} ${metadata.ja} ${metadata.issuer}`.toLowerCase().includes(query));
   const magnitude = ({ row }) => row[0] == null ? -Infinity : order === 'rate' ? row[1] ?? -Infinity
     : order === 'in' ? row[0] : order === 'out' ? -row[0] : Math.abs(row[0]);
@@ -211,41 +221,38 @@ function render() {
   $('open-day').value = session.date;
   const summary = [
     ['推定純設定・交換', cash(flow), session.date],
-    ['推定流入合計', cash(available.reduce((sum,[,row]) => sum+Math.max(0,row[0]),0)), `推定値あり ${fmt.format(available.length)} 銘柄`],
-    ['推定流出合計', cash(available.reduce((sum,[,row]) => sum+Math.min(0,row[0]),0)), `欠測・除外 ${fmt.format(all.length-available.length)} 銘柄`],
+    ['推定流入合計', cash(available.length ? available.reduce((sum,[,row]) => sum+Math.max(0,row[0]),0) : null), `推定値あり ${fmt.format(available.length)} 銘柄`],
+    ['推定流出合計', cash(available.length ? available.reduce((sum,[,row]) => sum+Math.min(0,row[0]),0) : null), `欠測・除外 ${fmt.format(all.length-available.length)} 銘柄`],
     ['市場全体の日次収録', `${data.sessions.length} 日`, `公開一覧 ${data.published_dates?.length ?? '—'} 日`],
   ];
   $('open-summary').innerHTML = summary.map(([label, value, description]) =>
     `<div class="metric"><span>${safe(label)}</span><strong>${safe(value)}</strong><span>${safe(description)}</span></div>`).join('');
   const pages = Math.max(1, Math.ceil(matched.length / pageSize));
   page = Math.min(page, pages - 1);
-  $('open-filter-note').textContent = `${fmt.format(matched.length)} 銘柄 · 前回は前の収録日。平常比は直前20収録日の絶対額中央値との比。起点純資産（AUM）は流入額と流入率からの概算です。`;
+  $('open-filter-note').textContent = `${fmt.format(matched.length)} 銘柄 · ${heatFilter ? heatFilter.name+'で絞り込み · ' : ''}前回は直前の取引日。平常比は直前20日分のフロー絶対額中央値との比。累積は直近7・28・91暦日の取引日を全て確認できた場合に表示します。`;
   $('open-page').textContent = `${page + 1} / ${pages}`;
   $('open-prev').disabled = page === 0;
   $('open-next').disabled = page >= pages - 1;
-  const sessions = new Map(data.sessions.slice(0,index).map((item) => [item.date,item]));
-  const recent = data.sessions.slice(Math.max(0, index - 4), index + 1);
+  const sessions = new Map(data.sessions.slice(0,index+1).map((item) => [item.date,item]));
+  const calendar = [...new Set([...(data.context?.calendar ?? []),...sessions.keys()])]
+    .filter((day) => day<=session.date).sort();
   $('open-results').innerHTML = table('世界 ETF フローランキング',
-    ['ファンド', '起点純資産（概算）', '今回', '前回', '変化量', '流入率', '平常比', '収録5日累計', 'データ状態'],
+    ['ファンド', '起点純資産（概算）', '今回', '前回', '変化量', '流入率', '平常比', '連続流入出', '1週間', '4週間', '13週間', 'データ状態'],
     matched.slice(page * pageSize, (page + 1) * pageSize).map(({ ticker, metadata, row }) => {
-      const before = amount(previous?.funds[ticker]);
       const current = amount(row);
-      const amounts = recent.map((edition) => amount(edition.funds[ticker]));
-      const trailing = amounts.length === 5 && amounts.every((n) => n != null)
-        ? amounts.reduce((total, n) => total + n, 0) : null;
-      const change = before == null || current == null ? null : current-before;
       const profile = new Map(data.profiles[ticker]?.daily_single_session ? data.profiles[ticker].daily : []);
-      const days = [...new Set([...sessions.keys(),...profile.keys()])]
-        .filter((day) => day<session.date).sort().slice(-20);
-      const values = days.map((day) => sessions.has(day) ? amount(sessions.get(day).funds[ticker]) : profile.get(day));
-      const typical = values.length===20 && values.every(Number.isFinite) ? values.map(Math.abs).sort((a,b) => a-b) : [];
-      const baseline = typical.length ? (typical[9]+typical[10])/2 : 0;
-      const ratio = current != null && baseline>0 ? `${fmt.format(Math.abs(current)/baseline)}倍` : '欠測';
+      const values = calendar.map((day) => sessions.has(day) ? amount(sessions.get(day).funds[ticker]) : profile.get(day));
+      const {previous,change,typical,streak,ratios}=windowMetrics(calendar,values);
+      const ratio = typical==null ? '欠測' : `${fmt.format(typical)}倍`;
+      const assets=aumRange(row);
+      const range=assets && Math.abs(row[1])<.05 ? `<small class="aum-bounds">${cash(assets[1],false)}〜${cash(assets[2],false)}</small>` : '';
+      const streakText=streak==null ? '欠測' : streak===0 ? '0日' : `${streak>0?'流入':'流出'} ${Math.abs(streak)}日`;
       return [`<button type="button" class="table-link" title="${safe(metadata.name)}" data-open-ticker="${safe(ticker)}">${safe(describe(ticker))}</button>`,
-        cash(aum(row),false), `<span class="${tones(current)}">${cash(current)}</span>`, cash(before),
-        cash(change), heat(row[1]), ratio, cash(trailing), statusName[row[2]] ?? '欠測'];
+        cash(assets?.[0],false)+range, `<span class="${tones(current)}">${cash(current)}</span>`, cash(previous),
+        cash(change), heat(row[1]), ratio, streakText, ...[7,28,91].map((days) => cash(ratios[days])),
+        statusName[row[2]] ?? '欠測'];
     }));
-  home.update(index,available.map(([ticker,row]) => ({ticker,row,metadata:meta[ticker]})),mode);
+  home.update(index,available.map(([ticker,row]) => ({ticker,row,metadata:meta[ticker]})),mode,entries,heatFilter);
   if ($('detail-analysis').open || mode==='equity') renderExposure(session.date);
   redraw();
 }
@@ -253,6 +260,7 @@ function render() {
 function groupRows(funds, mode) {
   const groups = new Map();
   for (const { row, metadata } of funds) {
+    if (mode==='maturity' && metadata.asset_ja!=='債券') continue;
     const key = mode==='index' ? (metadata.index ? `${metadata.index}（${metadata.index_ja ?? '連動指数'}）` : '分類未確認')
       : metadata[{region:'geography_ja'}[mode] ?? `${mode}_ja`] ?? '分類未確認';
     groups.set(key, (groups.get(key) ?? 0) + row[0]);
@@ -368,8 +376,9 @@ function showFund(ticker) {
   const profile = data.profiles[ticker];
   const link = `https://etfiq.com/funds/${encodeURIComponent(ticker.toLowerCase())}`;
   const metrics = data.metrics?.[ticker];
+  const reported = (data.sec?.filings ?? []).filter((row) => row.ticker===ticker && row.net_assets_usd>0);
   const japan = japanMappings[ticker];
-  const attributes = [info.market, info.geography_ja, info.asset_ja, info.sector_ja, info.strategy_ja, info.segment_ja, info.index,
+  const attributes = [info.market, info.geography_ja, info.asset_ja, info.sector_ja, info.strategy_ja, info.segment_ja, info.maturity_ja, info.index,
     info.leverage == null ? null : `${info.leverage}×`].filter(Boolean).map(groupName).map(safe).join(' · ');
   const brokerRows = Object.values(data.brokers ?? {}).map((entry) => {
     const found = entry.available?.includes(ticker);
@@ -384,6 +393,10 @@ function showFund(ticker) {
   panel.innerHTML = `<div class="section-head"><h2 tabindex="-1" id="open-detail-title">${safe(describe(ticker))}</h2>
     <button type="button" id="open-close">閉じる</button></div>
     <p class="note">${safe(info.name)} · ${attributes || '分類未確認'} · <a href="https://etfiq.com/data/categories.json">分類資料</a></p>
+    ${reported.length ? `<h3>SEC公表の純資産</h3><p class="note">届出ファンド全体の純資産です。ETFクラス単独の時価や日次マップの概算とは別に表示します。</p>
+    <div class="table-scroll">${table('SEC届出純資産',['対象日','純資産','受理時刻','出典'],
+      reported.map((record) => [safe(record.as_of),usd(record.net_assets_usd),safe(record.accepted),
+        `<a href="${safe(record.source)}">N-PORT（ファンド届出）</a>`]))}</div>` : ''}
     ${metrics ? `<h3>最新日の集計</h3><div class="table-scroll">${table('推定フローの集計', ['1 日', '5 日', '20 日', '60 日', '連続符号', '流入率前日差', '20日 Z'],
       [[...['1', '5', '20', '60'].map((days) => usd(metrics.windows[days])),
         `${metrics.streak} 日`, metrics.acceleration == null ? '—' : `${fmt.format(metrics.acceleration)} pt`,
@@ -416,19 +429,26 @@ function pause() {
 
 async function init() {
   try {
-    const response = await fetch('./etf-open.json', { cache: 'no-cache' });
+    const [response,context] = await Promise.all([fetch('./etf-open.json', {cache:'no-cache'}),
+      fetch('./flow-context.json',{cache:'no-cache'}).then((r) => r.ok ? r.json() : null).catch(() => null)]);
     if (!response.ok) throw Error('ETF data unavailable');
     data = await response.json();
+    data.context = context;
     if (!data.sessions.length) throw Error('ETF data missing');
     index = data.sessions.length - 1;
-    home = homeOverview(data,showFund);
+    home = homeOverview(data,showFund,(selected) => {
+      heatFilter=selected;
+      $('open-group').value=selected?.name && Array.from($('open-group').options).some((o) => o.value===selected.name) ? selected.name : '';
+      page=0;
+      render();
+    });
     const latest = data.sessions[index];
     const age = Math.floor((Date.now() - Date.parse(latest.date)) / 86400000);
     const quality = data.state === 'stale' ? ' · 取得失敗、前回データを表示'
       : data.state === 'partial' ? ' · 一部の履歴を未取得' : '';
     $('open-state').textContent = `最新対象日 ${latest.date} ｜ 取得 ${timeFormat.format(new Date(latest.retrieved_at))} JST${quality}${age > 4 ? ' ｜ 更新遅延' : ''}`;
     const keys = [...new Set(Object.values(data.labels).flatMap((item) => [item.geography_ja,item.region_ja,item.country_ja,
-      item.sector_ja,item.asset_ja,item.segment_ja,item.strategy_ja]).filter(Boolean))];
+      item.sector_ja,item.asset_ja,item.segment_ja,item.strategy_ja,item.maturity_ja]).filter(Boolean))];
     keys.sort((a, b) => groupName(a).localeCompare(groupName(b), 'ja'));
     $('open-group').innerHTML = '<option value="">全分類</option>' +
       keys.map((key) => `<option value="${safe(key)}">${safe(groupName(key))}</option>`).join('');
@@ -451,7 +471,12 @@ async function init() {
       }, 600);
     });
     ['open-group', 'open-order', 'open-search', 'open-mode'].forEach((id) =>
-      $(id).addEventListener(id === 'open-search' ? 'input' : 'change', () => { page = 0; render(); }));
+      $(id).addEventListener(id === 'open-search' ? 'input' : 'change', () => {
+        if (id==='open-group') heatFilter=undefined;
+        page=0;
+        render();
+      }));
+    $('flow-currency').addEventListener('change',render);
     $('open-prev').addEventListener('click', () => { page--; render(); });
     $('open-next').addEventListener('click', () => { page++; render(); });
     $('open-results').addEventListener('click', (event) => {
