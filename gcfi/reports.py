@@ -379,6 +379,7 @@ def build_reports(output, today, market):
     summary['forward'] = forward_report(previous, tape, etfs['profiles'], returns, utc_now())
     directory = output / 'reports'
     directory.mkdir()
+    profiles = etfs['profiles']
     if summary['status'] == 'ready':
         subject = video_evidence.featured_fund(summary, etfs)
         profiles = structure_profiles(etfs,subject)
@@ -413,5 +414,5 @@ def build_reports(output, today, market):
                                   if etfs['sessions'][0]['date'] <= day <= last}}
               for ticker, feed in returns.items() if last and ticker in etfs['labels']}
     (output / 'etf-chart.json').write_text(json.dumps({'series': charts}, allow_nan=False, separators=(',',':')))
-    summary['market_video'] = write_flow_context(output,market,etfs,returns,today)
+    summary['market_video'] = write_flow_context(output,market,etfs,returns,today,profiles)
     (directory / 'index.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False))

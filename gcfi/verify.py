@@ -70,6 +70,11 @@ def verify(output):
     context = json.loads((output / 'flow-context.json').read_text())
     if context['date'] != (days[-1] if days else '') or context['calendar'] != sorted(set(context['calendar'])):
         raise ValueError('Public flow calendar does not match its ETF editions')
+    for ticker, history in context['verified_fund_flows'].items():
+        if (ticker not in labels or history['source'] != f'https://etfiq.com/data/flows/funds/{ticker.lower()}.json'
+                or not history['retrieved_at'] or not set(history['values']).issubset(context['calendar'])
+                or any(not math.isfinite(value) for value in history['values'].values())):
+            raise ValueError('Invalid verified fund flow supplement')
     if {record['id'] for record in context['references'] if record['frequency']=='四半期'} != set(QUARTERLY):
         raise ValueError('The verified Federal Reserve quarterly archive is incomplete')
     for reference in context['references']:

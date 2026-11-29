@@ -283,6 +283,7 @@ def collect_open(today, output, sec_client=None):
         # Profiles update round-robin, oldest acquisition first. New editions do
         # not cause a request for every one of the thousands of listed funds.
         due = [ticker for ticker in PROFILES if ticker not in profiles or 'series_id' not in profiles[ticker] or
+               not profiles[ticker].get('daily_single_session') or
                datetime.now(timezone.utc) - datetime.fromisoformat(profiles[ticker]['retrieved_at']) > timedelta(days=2)]
         due.sort(key=lambda ticker: profiles.get(ticker, {}).get('retrieved_at', ''))
         for ticker in due[:8]:

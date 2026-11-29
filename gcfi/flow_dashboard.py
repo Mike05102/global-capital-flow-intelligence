@@ -172,12 +172,17 @@ def compatible_history(items):
             for key,item in selected]
 
 
-def write_flow_context(output, market, etfs, returns, today):
+def write_flow_context(output, market, etfs, returns, today, profiles=None):
     latest = etfs['sessions'][-1]['date'] if etfs['sessions'] else ''
     calendar = sorted(day for day in returns.get('SPY',{}).get('points',{}) if day<=latest)[-130:]
     fx = market.get('DEXJPUS',{}).get('rows',[])
     yen = {row['period_end']:row['price'] for row in fx[-180:] if row['status']=='observed' and row['price']>0}
+    verified = {ticker:{'source':profile['source'],'retrieved_at':profile['retrieved_at'],
+                       'values':{day:flow for day,flow in profile['daily'] if day in calendar}}
+                for ticker,profile in (profiles or {}).items()
+                if ticker in etfs['labels'] and profile.get('daily_single_session')}
     public = {'date':latest,'calendar':calendar,'fx':yen,
+              'verified_fund_flows':verified,
               'fx_source':FRED_PAGE+'DEXJPUS','references':compatible_history(market)+fed_quarterly(today)}
     (output/'flow-context.json').write_text(json.dumps(public,ensure_ascii=False,allow_nan=False,separators=(',',':')))
     return market_edition(etfs,calendar)
