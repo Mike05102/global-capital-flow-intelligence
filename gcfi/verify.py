@@ -6,6 +6,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from gcfi.etf_holdings import usable_cusip, usable_isin
+from gcfi import prospective
+from gcfi.open_etf import ARCHIVE
 
 
 def verify(output):
@@ -34,7 +36,7 @@ def verify(output):
             source_url, retrieved = doc['imports'][row['source']]
             if row['status'] not in {'observed', 'missing'} or not source_url.startswith('https://') or not retrieved:
                 raise ValueError(f'Invalid provenance: {item["id"]}')
-            value = row.get('net_flow') if item['kind'] in {'flow', 'tic', 'mmf'} else row.get('price') if item['kind'] in {'fx', 'spot'} else row.get('value')
+            value = row.get('net_flow') if item['kind'] in {'flow', 'tic', 'mmf'} else row.get('price') if item['kind'] in {'fx', 'spot', 'commodity'} else row.get('value')
             if (value is None) != (row['status'] == 'missing'):
                 raise ValueError(f'Missingness disagrees with value: {item["id"]}')
             observed += value is not None
@@ -47,7 +49,7 @@ def verify(output):
         expected.add('mmf')
     if any(item['kind'] == 'liquidity' for item in data['catalog']):
         expected.add('liquidity')
-    for optional in ('spot', 'fundamentals'):
+    for optional in ('spot', 'fundamentals', 'credit', 'commodity'):
         if any(item['kind'] == optional for item in data['catalog']):
             expected.add(optional)
     if kinds != expected:
@@ -108,6 +110,14 @@ def verify(output):
             or len(forecast['results']) != forecast['registered'] * len(forecast['horizons'])
             or (forecast['registered'] == 0 and forecast['verified_executable_prices'] != 0)):
         raise ValueError('Invalid point-in-time forecast audit')
+    if etfs['prospective_archive'] != prospective.ARCHIVE:
+        raise ValueError('Missing prospective ETF archive pointer')
+    forward_tape = json.loads((output / prospective.ARCHIVE).read_text())
+    prospective.validate(forward_tape, ARCHIVE + 'latest.json')
+    forward = forecast['prospective']
+    summary = prospective.summarize(forward_tape, forward['market_feeds'], forward['results'])
+    if forward != summary or forward_tape['credit'] != etfs['credit']:
+        raise ValueError('Prospective ETF ledger and dashboard disagree')
     brokers = etfs['brokers']
     if set(brokers) != {'monex', 'rakuten'}:
         raise ValueError('Missing broker verification records')

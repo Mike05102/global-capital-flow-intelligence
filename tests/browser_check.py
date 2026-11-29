@@ -85,6 +85,8 @@ def check(base_url):
                 expect(page.locator('#open-mode')).to_have_value('sector')
                 expect(page.get_by_role('heading', name='ETF フローの個別株への波及')).to_be_visible()
                 expect(page.get_by_role('heading', name='ETF 予測の独立検証')).to_be_visible()
+                expect(page.get_by_role('heading', name='初回観測時刻による前向き検証')).to_be_visible()
+                expect(page.get_by_role('link', name='観測・検証の記録')).to_have_attribute('href', './prospective-etf.json')
                 expect(page.get_by_role('table', name='機関投資家の 13F 報告')).to_contain_text('Bridgewater')
                 page.locator('#open-mode').select_option('equity')
                 equity = page.locator('#open-lookthrough [data-equity]')

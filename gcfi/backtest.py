@@ -38,7 +38,47 @@ class Opportunity:
     regime: str
 
 
-def instrument_trials(ticker, editions, bars, currency, entry_cost_bps, exit_cost_bps, fx):
+def session_features(ticker, history, publications, decision, time_basis):
+    if time_basis not in {'publication', 'observed'}:
+        raise ValueError('Unknown forecast clock')
+    if len(history) != 21:
+        return None
+    if any(not positive(bar.get('close')) or
+           timestamp(bar['close_available_at']) > decision for bar in history):
+        return None
+    raw_flow = []
+    for bar in history:
+        edition = publications.get(bar['date'])
+        actual_release = edition and edition.get('initial_publication_at')
+        if time_basis == 'publication' and (not actual_release or timestamp(actual_release) > decision
+                or timestamp(edition['first_seen']) < timestamp(actual_release)):
+            return None
+        row = first_observation(edition, ticker, decision) if edition else None
+        raw_flow.append(row[1] if row and row[1] is not None and isfinite(row[1]) else None)
+    if None in raw_flow:
+        return None
+    close = [bar['close'] for bar in history]
+    returns = [b / a - 1 for a, b in zip(close, close[1:])]
+    daily_vol = stdev(returns)
+    trade_volumes = [bar.get('volume') for bar in history[-6:]]
+    if not all(positive(value) for value in trade_volumes):
+        return None
+    change = close[-1] / close[-6] - 1
+    price = (returns[-1], change, close[-1] / close[0] - 1, daily_vol,
+             trade_volumes[-1] / mean(trade_volumes[:-1]))
+    rate = raw_flow[-1]
+    streak = 0
+    for value in reversed(raw_flow):
+        if not value or not rate or (value > 0) != (rate > 0):
+            break
+        streak += 1 if rate > 0 else -1
+    spread = stdev(raw_flow[:-1])
+    z = (rate - mean(raw_flow[:-1])) / spread if spread else 0.
+    features = (rate, rate - raw_flow[-2], sum(raw_flow[-5:]), float(streak), z)
+    return price, features, 'up' if price[2] > 0 else 'down'
+
+
+def instrument_trials(ticker, editions, bars, currency, entry_cost_bps, exit_cost_bps, fx, *, time_basis='publication'):
     """Use an explicit session calendar with nulls for unavailable opens/closes.
 
     Costs are per side, including commissions and slippage. FX must be a
@@ -87,44 +127,13 @@ def instrument_trials(ticker, editions, bars, currency, entry_cost_bps, exit_cos
 
     for index in range(21, len(bars) - 1):
         decision = opens[index] - timedelta(minutes=1)
-        history = bars[index - 21:index]
-        if any(not positive(bar.get('close')) or
-               timestamp(bar['close_available_at']) > decision for bar in history):
+        features = session_features(ticker, bars[index-21:index], publications, decision, time_basis)
+        if features is None:
             continue
-        raw_flow = []
-        for day in days[index - 21:index]:
-            edition = publications.get(day.isoformat())
-            actual_release = edition and edition.get('initial_publication_at')
-            if (not actual_release or timestamp(actual_release) > decision
-                    or timestamp(edition['first_seen']) < timestamp(actual_release)):
-                raw_flow.append(None)
-                continue
-            row = first_observation(edition, ticker, decision)
-            raw_flow.append(row[1] if row and row[1] is not None and isfinite(row[1]) else None)
-        if None in raw_flow:
-            continue
-        close = [bar['close'] for bar in history]
-        returns = [b / a - 1 for a, b in zip(close, close[1:])]
-        daily_vol = stdev(returns)
-        trade_volumes = [bar.get('volume') for bar in history[-6:]]
-        if not all(positive(value) for value in trade_volumes):
-            continue
-        change = close[-1] / close[-6] - 1
-        price = (returns[-1], change, close[-1] / close[0] - 1, daily_vol,
-                 trade_volumes[-1] / mean(trade_volumes[:-1]))
-        rate = raw_flow[-1]
-        streak = 0
-        for value in reversed(raw_flow):
-            if not value or not rate or (value > 0) != (rate > 0):
-                break
-            streak += 1 if rate > 0 else -1
-        spread = stdev(raw_flow[:-1])
-        z = (rate - mean(raw_flow[:-1])) / spread if spread else 0.
-        features = (rate, rate - raw_flow[-2], sum(raw_flow[-5:]), float(streak), z)
+        price, flow, regime = features
         entry, ask = executable(index), rate_at(opens[index], 'ask')
         if entry is None or ask is None:
             continue
-        regime = 'up' if price[2] > 0 else 'down'
         for horizon, trials in result.items():
             if index + horizon >= len(bars):
                 continue
@@ -135,7 +144,7 @@ def instrument_trials(ticker, editions, bars, currency, entry_cost_bps, exit_cos
             turnover_factor = (1 - exit_cost_bps / 10000) / (1 + entry_cost_bps / 10000)
             rate_factor = (bid / ask) * turnover_factor
             trials.append(Opportunity(
-                opens[index], opens[end], max(entry[2], exit_price[2]), price, features,
+                opens[index], opens[end], max(entry[2], exit_price[2]), price, flow,
                 exit_price[0] / entry[0] * rate_factor - 1,
                 exit_price[1] / entry[1] * rate_factor - 1, regime,
             ))
@@ -302,9 +311,18 @@ def test_horizon(rows, horizon):
     base, base_scores, price_predictions, _ = tune('price')
     volume, volume_scores, volume_predictions, _ = tune('price_volume')
     full, full_scores, flow_predictions, rule = tune('augmented')
+    return {'status': 'evaluated', 'aligned': len(rows), 'training': len(fit), 'folds': len(folds),
+            'price_model': base, 'price_volume_model': volume, 'augmented_model': full,
+            'price_validation_returns': base_scores, 'price_volume_validation_returns': volume_scores,
+            'augmented_validation_returns': full_scores, 'condition': rule,
+            **paired_metrics(holdout, horizon, price_predictions, volume_predictions, flow_predictions)}
+
+
+def paired_metrics(holdout, horizon, price_predictions, volume_predictions, flow_predictions):
     baseline = metric(holdout, price_predictions, horizon)
     strategy = metric(holdout, flow_predictions, horizon)
     active = [row for row, p in zip(holdout, flow_predictions) if p > 0]
+
     def difference(comparator):
         return [row.long * (int(b > 0) - int(a > 0))
                 for row, a, b in zip(holdout, comparator, flow_predictions)]
@@ -319,11 +337,8 @@ def test_horizon(rows, horizon):
         # otherwise identical volume-aware model to isolate the flow signal.
         p = max(sign_p(paired), sign_p(volume_paired), sign_p([row.long for row in active]),
                 sign_p([row.long-row.benchmark for row in active]))
-    return {'status': 'evaluated', 'aligned': len(rows), 'training': len(fit), 'holdout': len(holdout),
-            'folds': len(folds), 'test_start': holdout[0].entry.isoformat(), 'test_end': holdout[-1].exit.isoformat(),
-            'price_model': base, 'price_volume_model': volume, 'augmented_model': full,
-            'price_validation_returns': base_scores, 'price_volume_validation_returns': volume_scores,
-            'augmented_validation_returns': full_scores, 'condition': rule, 'paired_mean': mean(paired),
+    return {'holdout': len(holdout), 'test_start': holdout[0].entry.isoformat(),
+            'test_end': holdout[-1].exit.isoformat(), 'paired_mean': mean(paired),
             'volume_paired_mean': mean(volume_paired), 'price': baseline,
             'price_volume': metric(holdout, volume_predictions, horizon),
             'augmented': strategy, 'lead_correlations': diagnostics(holdout), 'p': float(p)}

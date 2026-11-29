@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 
 from gcfi.backtest import evaluate
 from gcfi.market_inputs import equity_liquidity, load_market
+from gcfi import prospective
 from gcfi.sec_filings import collect_filings
 from gcfi.brokers import collect_brokers
 from gcfi.data import download, utc_now
@@ -177,6 +178,27 @@ def archive_forecast(saved, editions, output):
     return history
 
 
+def update_prospective(saved, current, outcome, market, output):
+    checked = utc_now()
+    if saved.get('prospective_archive'):
+        body, _ = download(LIVE.rsplit('/', 1)[0] + '/' + prospective.ARCHIVE, 0)
+        tape = json.loads(body)
+        prospective.validate(tape, ARCHIVE + 'latest.json')
+    else:
+        tape = prospective.empty_tape(checked)
+        tape['credit'] = CREDIT
+    prospective.record(tape, current, checked, outcome, ARCHIVE + 'latest.json', PROFILES)
+    results = prospective.advance(tape, market, datetime.fromisoformat(checked), PROFILES)
+    prospective.validate(tape, ARCHIVE + 'latest.json')
+    serialized = json.dumps(tape, allow_nan=False, separators=(',', ':'))
+    if len(serialized.encode()) > 10 * 1024 * 1024:
+        raise ValueError('Prospective ETF tape exceeds its size budget')
+    (Path(output) / prospective.ARCHIVE).write_text(serialized)
+    report = prospective.summarize(tape, len(market), results)
+    print(f'Prospective ETF: {report["polls"]} polls, {report["days"]} days, {report["forecasts"]} sealed cases')
+    return report
+
+
 def merge_snapshot(sessions, edition):
     key = edition['date']
     if key in sessions:
@@ -226,11 +248,14 @@ def collect_open(today, output, sec_client=None):
     taxonomy = saved.get('taxonomy', {})
     published_dates = saved.get('published_dates', [])
     state = 'ok'
+    live_snapshot, live_outcome = None, 'unavailable'
     try:
-        body, retrieved = download(ARCHIVE + 'latest.json', 1800, stale_on_error=3 * 86400)
+        body, retrieved, outcome = download(ARCHIVE + 'latest.json', 1800,
+                                            stale_on_error=3 * 86400, with_outcome=True)
         current, current_labels = daily_snapshot(json.loads(body), ARCHIVE + 'latest.json', retrieved, today)
         if sessions and current['date'] < max(sessions):
             raise ValueError('ETFIQ latest moved backwards')
+        live_snapshot, live_outcome = current.copy(), outcome
         merge_snapshot(sessions, current)
         labels.update(current_labels)
         archive, _ = download(ARCHIVE, 6 * 3600)
@@ -297,7 +322,9 @@ def collect_open(today, output, sec_client=None):
     exposure = {edition['date']: equity_liquidity(lookthrough(edition, sec['filings']), market)
                 for edition in editions}
     forecast_inputs = archive_forecast(saved, editions, output)
-    forecast = evaluate(forecast_inputs, {ticker: feed for ticker, feed in market.items() if ticker in PROFILES})
+    etf_market = {ticker: feed for ticker, feed in market.items() if ticker in PROFILES}
+    forecast = evaluate(forecast_inputs, etf_market)
+    forecast['prospective'] = update_prospective(saved, live_snapshot, live_outcome, etf_market, output)
     forecast['archived_sessions'] = len(forecast_inputs)
     files = Path(output) / 'lookthrough'
     files.mkdir()
@@ -318,6 +345,7 @@ def collect_open(today, output, sec_client=None):
               'offsets': same_index_offsets(labels, editions[-1]['funds']) if editions else [],
               'lookthrough_network': network, 'forecast_coverage': forecast_coverage(editions),
               'sec': sec, 'backtest': forecast, 'forecast_archive': FORECAST_ARCHIVE,
+              'prospective_archive': prospective.ARCHIVE,
               'trade_status': 'NO TRADE'}
     encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     if len(encoded.encode()) > 11 * 1024 * 1024:

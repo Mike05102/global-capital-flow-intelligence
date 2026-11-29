@@ -9,6 +9,8 @@ from urllib.error import URLError
 
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
+from gcfi.credit import TERMS as CREDIT_TERMS, collect_credit
+from gcfi import pink_sheet
 from gcfi.liquidity import LIQUIDITY
 from gcfi.eia import COPYRIGHT, energy_series
 from gcfi.fundamentals import SEC_API, collect_fundamentals
@@ -20,7 +22,7 @@ MISSING = [
     '国別・地域別 ETF／ファンド純流入と純資産', 'セクター・サブセクター別の ETF フロー',
     '個別株・ETF の価格／売買代金・組入比率', 'MMF の個別ファンド級データ',
     'JPX 投資部門別売買・空売り・信用残', 'SEC 13F 組入明細、個別ヘッジファンドの実際の取引',
-    '暗号資産の現物フロー・約定価格、エネルギー以外の商品現物価格', 'VIX・信用スプレッド',
+    '暗号資産の現物フロー・約定価格、商品現物の日中価格・対象外の商品', 'VIX・格付別の信用スプレッド',
     '企業業績・決算・IR', '国内証券会社・暗号資産取引所の商品取扱情報',
 ]
 
@@ -29,6 +31,14 @@ def build(output):
     today = datetime.now(timezone.utc).date()
     items = collect(today)
     items.update(energy_series(today))
+    try:
+        items.update(collect_credit(today))
+    except (OSError, ValueError, KeyError) as exc:
+        print(f'FRB credit unavailable: {exc}')
+    try:
+        items.update(pink_sheet.load_monthly(today))
+    except (OSError, ValueError, KeyError) as exc:
+        print(f'World Bank Pink Sheet unavailable: {exc}')
     sec_client = Edgar()
     fundamentals = collect_fundamentals(today, sec_client)
     items.update(fundamentals)
@@ -116,6 +126,12 @@ def build(output):
          'terms': 'https://fred.stlouisfed.org/legal/',
          'note': 'FRB H.15 の米国債金利。'},
     ]
+    sources.append({'name': '米連邦準備制度理事会', 'cadence': '月次観測', 'kind': 'credit',
+                    'terms': CREDIT_TERMS, 'stale_after_days': 65,
+                    'note': '理事会公表の GZ 信用スプレッドと超過債券プレミアム。単位はパーセントポイント。各月の初回公表時刻は未確認。'})
+    sources.append({'name': pink_sheet.PUBLISHER, 'cadence': '月次公表', 'kind': 'commodity',
+                    'terms': pink_sheet.TERMS, 'stale_after_days': 75,
+                    'note': 'CC BY 4.0 の World Bank 商品価格データから金・銀・銅・穀物の月次平均を抽出。約定価格・日中値とは区別。'})
     sources.append({'name': '米国 EIA', 'cadence': '日次観測・原則週次公表', 'kind': 'spot',
                     'terms': COPYRIGHT, 'stale_after_days': 14,
                     'note': 'WTI・Brent・Henry Hub の現物参考値。日次値の初回公表時刻と約定は未確認。'})

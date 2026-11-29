@@ -20,6 +20,11 @@ def verify_live(base, revision):
                 raise ValueError('Pages is still serving an earlier revision')
             flow = json.loads(fetch('series/out-equity.json'))
             etfs = json.loads(fetch('etf-open.json'))
+            recent = json.loads(fetch('prospective-etf.json'))
+            report = etfs['backtest']['prospective']
+            if (recent['checked_at'] != report['checked_at'] or len(recent['observations']) != report['days']
+                    or len(recent['cases']) != report['forecasts'] or recent['schema'] != 1):
+                raise ValueError('Published forward ETF inputs disagree')
             if etfs['credit']['name'] != 'ETFIQ' or set(etfs.get('brokers', {})) != {'monex', 'rakuten'} or b'open-market' not in fetch(''):
                 raise ValueError('ETF dashboard or attribution is unavailable')
             if not flow['rows'] or b'GCFI' not in fetch('') or b'parseFund' not in fetch('etf-analysis.mjs'):
