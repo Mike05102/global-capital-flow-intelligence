@@ -48,6 +48,16 @@ async function assets() {
     return response.json();
   };
   await Promise.allSettled([
+    get('./reports/structure.json').then((data) => {
+      $('structure-overview').textContent = `${number(data.observations)} 条件点 · 採用 ${data.accepted} · ${data.split}から独立期間`;
+      const rows = data.hypotheses.map((item) => {
+        const h = item.holdout;
+        const effect = h.effect_pp == null ? '欠測' : `${h.effect_pp > 0 ? '+' : ''}${number(h.effect_pp)} pp`;
+        return `<tr><th scope="row">${escape(item.name)}</th><td>${h.n}</td><td>${h.pairs}</td><td>${escape(effect)}</td></tr>`;
+      });
+      $('structure-rows').innerHTML = rows.join('');
+      $('structure-company').textContent = `企業配分の偏り ${data.company.coverage_days} 収録日を比較。企業の実売買と同業価格を結びつけた標本は不足しています。`;
+    }),
     get('./reports/research.json').then((data) => {
       const evaluated = data.candidates.filter((item) => item.evaluation !== null).length;
       const dismissed = data.candidates.filter((item) => item.status === '棄却').length;
@@ -56,9 +66,11 @@ async function assets() {
     get('./media/index.json').then((data) => {
       if (data.status !== 'ready' || data.as_of !== report.as_of) throw new Error('edition mismatch');
       if (report.episode && report.episode.fund === data.subject) {
-        const {fund, name, amount} = report.episode;
+        const {fund, name, amount, structure} = report.episode;
         const direction = amount < 0 ? '推定流出' : amount > 0 ? '推定流入' : '推定純設定ゼロ';
-        $('film-finding').textContent = `${fund}  ·  ${name}の${direction}`;
+        const current = structure?.returns[fund]?.pp;
+        const comparison = current == null ? '' : ` · 同日総収益 ${current > 0 ? '+' : ''}${number(current)}％`;
+        $('film-finding').textContent = `${fund}  ·  ${name}の${direction}${comparison}`;
       }
       const select = $('film-format');
       const player = $('film-player');

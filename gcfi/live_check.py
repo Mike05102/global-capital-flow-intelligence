@@ -31,6 +31,11 @@ def verify_live(base, revision):
                 raise ValueError('Published briefing or attribution disagrees')
             media = json.loads(fetch('media/index.json'))
             storyboard = json.loads(fetch('media/story.json'))
+            structure = json.loads(fetch('reports/structure.json'))
+            if (structure['schema']!='flow-structure-v1' or structure['as_of']!=briefing['as_of']
+                    or structure['accepted'] or len(structure['hypotheses'])!=8 or
+                    b'NO TRADE' not in fetch('reports/structure.md')):
+                raise ValueError('Published structural analysis is unavailable or not research-only')
             research = json.loads(fetch('reports/research.json'))
             if (media['status'] != 'ready' or media['as_of'] != briefing['as_of'] or research['accepted'] != 0
                     or 'Kokoro-82M' not in media.get('voice','') or len(research['candidates']) != 120

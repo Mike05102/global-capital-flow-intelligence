@@ -6,7 +6,7 @@ from random import Random
 from PIL import Image, ImageDraw, ImageFont
 
 from gcfi.video_evidence import amount_ja, direction
-from gcfi.video_story import day_ja, rate_ja
+from gcfi.video_story import day_ja, rate_ja, study_history
 
 CYAN = (66, 235, 213)
 CORAL = (255, 126, 148)
@@ -172,6 +172,30 @@ def baseline_graph(draw, area, data, focus, at):
     fit(draw,(x+18,y+h-37),note,w-36,18,fill=CYAN if focus=='today' else MUTED,bold=True)
 
 
+def price_comparison(draw, area, data):
+    x,y,w,h=area
+    info=data.get('structure',{})
+    values=info.get('returns',{})
+    ordered=[(ticker,values[ticker]['pp']) for ticker in dict.fromkeys(
+        (data['fund'],(data['peer'] or {}).get('fund'),'SPY')) if ticker in values]
+    if not ordered:
+        return
+    vertical=h>w*.65
+    box(draw,(x,y,x+w,y+h),True)
+    hint(draw,x+17,y+10,w-34,'前収録日からの総収益  ·  分配金込み')
+    for i,(ticker,value) in enumerate(ordered):
+        color=CORAL if value<0 else CYAN
+        label=f'{ticker}  米国大型株' if ticker=='SPY' and ticker!=data['fund'] else ticker
+        if vertical:
+            wx,wy,ww=x+15,y+43+i*82,w-30
+        else:
+            ww=(w-35)/len(ordered)-9
+            wx,wy=x+18+i*(ww+9),y+60
+        label_value(draw,(wx,wy,ww,73 if vertical else 110),label,rate_ja(value),
+                    color=color,active=ticker==data['fund'],size=31)
+    hint(draw,x+17,y+h-29,w-34,'価格反応の比較  ·  ファンド間の直接移動は未確認')
+
+
 def company_graph(draw, area, data, chapter, focus, at):
     x,y,w,h=area
     holdings=data['companies'][:2 if any(beat.focus=='company:1' for beat in chapter.beats) else 1]
@@ -199,12 +223,17 @@ def company_graph(draw, area, data, chapter, focus, at):
         fit(draw,(right_x+10,y0+38),amount_ja(row['estimated'],rounded=True,signed=True),rw-20,25,
             fill=color if active else WHITE,bold=True)
         hint(draw,right_x+10,y0+72,rw-20,f'保有明細の比率  {row["weight"]:.1f}％')
-    hint(draw,x,y+h-27,w,'保有比率による推定配分  ·  個別企業の実際の売買額は未確認')
+    c=data.get('structure',{}).get('concentration')
+    if c and focus=='holdings':
+        fit(draw,(x,y+h-30),f'対象 {c["count"]}社の推定配分のうち上位2社  {c["top_two_share"]:.1%}',
+            w,18,fill=AMBER,bold=True)
+    else:
+        hint(draw,x,y+h-27,w,'保有比率による推定配分  ·  個別企業の実際の売買額は未確認')
 
 
 def history_graph(draw, area, data, focus, at):
     x,y,w,h=area
-    history=data['historical']
+    history,refined=study_history(data)
     case=history['most_recent']
     box(draw,(x,y,x+w,y+h),focus=='price',CYAN)
     if not case:
@@ -245,7 +274,8 @@ def history_graph(draw, area, data, focus, at):
             py=coords[i][1]+(coords[i+1][1]-coords[i][1])*(t-i)
             draw.ellipse((px-5,py-5,px+5,py+5),outline=WHITE,width=2)
     hint(draw,x+14,bottom+5,w-28,'当日を0％として比較  ·  分配金込みの総収益指数')
-    fit(draw,(x+14,y+h-28),f'類似 {history["count"]}件   上昇 {history["positive"]}・下落 {history["negative"]}',
+    label='市場・価格反応も一致' if refined else '同方向のフロー'
+    fit(draw,(x+14,y+h-28),f'{label} {history["count"]}件   上昇 {history["positive"]}・下落 {history["negative"]}',
         w-28,15,fill=AMBER if focus=='sample' else MUTED)
 
 
@@ -278,6 +308,11 @@ def renderer(width, height, edition, story):
         if chapter.key=='finding':
             action=direction(edition['amount'])
             key_line=f'{edition["name"]}で推定{action}' if edition['amount'] else f'{edition["name"]}の推定純設定'
+            signal=edition.get('structure',{}).get('divergence')
+            if signal=='outflow_resilience':
+                key_line=f'{edition["fund"]}で流出、価格は下がらず'
+            elif signal=='inflow_resistance':
+                key_line=f'{edition["fund"]}で流入、価格は上がらず'
             fit(draw,(pad,91),key_line,active_width,44,bold=True)
             amount=amount_ja(edition['amount'],rounded=True)
             if av:
@@ -292,7 +327,11 @@ def renderer(width, height, edition, story):
                 rounded=int(abs(fx['value'])/1e8+.5)
                 hint(draw,x1,y1,active_width if av else sw,f'約{rounded:,}億円  ·  {day_ja(fx["date"])}の参考為替')
             if av and (base:=edition['baseline']) and base['ratio'] is not None:
-                fit(draw,(pad,253),f'普段の約{base["ratio"]:.0f}倍',active_width,20,fill=AMBER,bold=True)
+                summary=f'普段の約{base["ratio"]:.0f}倍'
+                now=edition.get('structure',{}).get('returns',{}).get(edition['fund'])
+                if now:
+                    summary+=f'  ·  同日総収益 {rate_ja(now["pp"])}'
+                fit(draw,(pad,253),summary,active_width,20,fill=AMBER,bold=True)
         else:
             fit(draw,(pad,91),f'{edition["fund"]}  ·  {edition["name"]}',active_width,42,bold=True)
 
@@ -323,7 +362,11 @@ def renderer(width, height, edition, story):
             flow_graph(draw,pos,edition,focus,stamp,peer=False)
             if not av:
                 base=edition['baseline']
-                if base and base['ratio'] is not None:
+                now=edition.get('structure',{}).get('returns',{}).get(edition['fund'])
+                if now:
+                    label_value(draw,(pad,259,width*.43,95),'同日の総収益  ·  分配金込み',
+                                rate_ja(now['pp']),color=CYAN if now['pp']>0 else CORAL,active=True,size=36)
+                elif base and base['ratio'] is not None:
                     label_value(draw,(pad,259,width*.43,95),'普段の資金変動額と比較',
                                 f'約{base["ratio"]:.0f}倍',color=color,active=True,size=36)
                 else:
@@ -332,7 +375,10 @@ def renderer(width, height, edition, story):
         elif chapter.key=='flow':
             flow_graph(draw,area,edition,focus,stamp,peer=any(beat.focus=='peer' for beat in chapter.beats))
         elif chapter.key=='baseline':
-            baseline_graph(draw,area,edition,focus,stamp)
+            if focus=='price_now':
+                price_comparison(draw,area,edition)
+            else:
+                baseline_graph(draw,area,edition,focus,stamp)
         elif chapter.key=='companies':
             company_graph(draw,area,edition,chapter,focus,stamp)
         elif chapter.key=='history':

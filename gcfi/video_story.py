@@ -34,6 +34,11 @@ def day_ja(day):
     return f'{int(day[5:7])}月{int(day[8:])}日'
 
 
+def study_history(edition):
+    matched=edition.get('structure',{}).get('analogues')
+    return (matched,True) if matched and matched['count'] else (edition['historical'],False)
+
+
 def chapters(edition, *, detailed):
     fund = edition['fund']
     known_name = edition['name']
@@ -41,7 +46,13 @@ def chapters(edition, *, detailed):
     action = direction(amount)
     approx = amount_ja(amount, rounded=True)
     spoken = amount_ja(amount, rounded=True, spoken=True)
-    if amount:
+    information=edition.get('structure',{})
+    prices=information.get('returns',{})
+    actual=prices.get(fund,{}).get('pp')
+    if information.get('divergence') and actual is not None:
+        opening=Beat('fund', f'{fund}は推定{action}。同日の総収益は{trend_ja(actual)}しました。'
+                     if actual else f'{fund}は推定{action}。当日の総収益は横ばいでした。')
+    elif amount:
         opening = Beat('fund', f'{known_name}で約{approx}の{action}が推定されました。',
                        f'{known_name}で、およそ{spoken}の{action}が推定されました。')
     else:
@@ -66,6 +77,10 @@ def chapters(edition, *, detailed):
         baseline_beats = (Beat('usual','直前20収録日の流入・流出額の中央値はゼロでした。'),)
     else:
         baseline_beats = (Beat('usual','普段と比較するための日次履歴は不足しています。'),)
+    if actual is not None and 'SPY' in prices and fund!='SPY':
+        broad=trend_ja(prices['SPY']['pp'])
+        compare=Beat('price_now',f'{fund}の同日総収益は{trend_ja(actual)}。米国の大型株は{broad}です。')
+        baseline_beats=(*baseline_beats,compare) if detailed else (compare,)
     baseline = Chapter('baseline', '普段との比較', baseline_beats)
 
     holdings = edition['companies']
@@ -81,17 +96,23 @@ def chapters(edition, *, detailed):
     if not equity_beats:
         equity_beats.append(Beat('holdings','組入企業に割り当てるための保有明細は不足しています。'))
     elif detailed:
-        equity_beats.append(Beat('holdings','保有比率による試算です。企業の実際の売買額は確認できません。'))
+        c=information.get('concentration')
+        equity_beats.append(Beat('holdings',f'配分を計算できた企業のうち、上位2社に{100*c["top_two_share"]:.0f}パーセントが集中します。保有比率による試算です。'
+                            if c else '保有比率による試算です。企業の実際の売買額は確認できません。'))
     companies = Chapter('companies', '関連企業への推定配分', tuple(equity_beats))
 
-    history = edition['historical']
+    history, refined = study_history(edition)
     case = history['most_recent']
     if case:
         five = trend_ja(case['prices'][-1][1])
         date = day_ja(case['date'])
         path = Beat('price', f'同じETFの類似例では、5営業日後の総収益は{five}でした。')
+        matched=information.get('analogues')
+        context_note=(f'資金の方向、当日の価格、市場局面が似た直近例は{date}です。' if refined
+                      else '市場と当日の価格までそろった事例は見つかりませんでした。流出入だけが似た例を参考にします。'
+                      if matched is not None else f'同じ方向へ大きく資金が動いた直近の例は{date}です。')
         history_beats = (
-            Beat('example', f'直近の類似例は{date}です。同じ方向に資金が大きく動きました。'),
+            Beat('example', context_note),
             path,
             Beat('sample', f'類似の{history["count"]}件のうち、5営業日後は{history["positive"]}件上昇、'
                             f'{history["negative"]}件下落でした。過去の参考値です。'),

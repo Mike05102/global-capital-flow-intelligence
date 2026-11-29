@@ -1,6 +1,7 @@
 """Create the GCFI daily briefing, weekly briefing, and shareable artwork."""
 import json
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from math import fsum
 from pathlib import Path
@@ -10,7 +11,7 @@ from urllib.parse import urljoin
 from PIL import Image, ImageDraw, ImageFont
 
 from gcfi.data import download, utc_now
-from gcfi import discovery, flow_history, video_evidence
+from gcfi import discovery, flow_history, structure, video_evidence
 from gcfi.open_etf import fund_profile, profile_url
 from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
@@ -325,9 +326,27 @@ def share_image(path, report):
     image.save(path, optimize=True)
 
 
+def structure_profiles(etfs, featured):
+    profiles = dict(etfs['profiles'])
+
+    def load(ticker):
+        try:
+            body, received = download(profile_url(ticker),86400,timeout=9,max_attempts=1)
+            return ticker,fund_profile(json.loads(body),ticker,received)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f'ETF structural profile {ticker}: {exc}')
+            return ticker,profiles.get(ticker,{})
+
+    missing = [ticker for ticker in dict.fromkeys((*structure.SOURCES,featured))
+               if not profiles.get(ticker,{}).get('daily_single_session')]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        profiles.update(pool.map(load,missing))
+    return profiles
+
+
 def build_reports(output, today, market):
     etfs = json.loads((output / 'etf-open.json').read_text())
-    returns = indices(today, tuple(dict.fromkeys(TICKERS + discovery.FUNDS)))
+    returns = indices(today, tuple(dict.fromkeys(TICKERS + discovery.FUNDS + structure.FUNDS)))
     signals = pattern_report(etfs['profiles'], returns)
     try:
         body, _ = download(urljoin(MARKET_LINK, 'reports/index.json'), 0, timeout=10, max_attempts=2)
@@ -345,15 +364,17 @@ def build_reports(output, today, market):
     directory.mkdir()
     if summary['status'] == 'ready':
         subject = video_evidence.featured_fund(summary, etfs)
-        profile = etfs['profiles'].get(subject, {})
-        if not profile.get('daily_single_session'):
-            try:
-                payload, received = download(profile_url(subject), 86400, timeout=10, max_attempts=1)
-                profile = fund_profile(json.loads(payload), subject, received)
-            except (OSError, ValueError, KeyError) as error:
-                print(f'Video subject profile {subject}: {error}')
-        index = returns.get(subject) or indices(today, (subject,)).get(subject, {})
-        summary['episode'] = video_evidence.episode(summary, etfs, exposure, subject, profile, index)
+        profiles = structure_profiles(etfs,subject)
+        peers = (video_evidence.PEERS.get(subject) or (structure.PEERS.get(subject),))[0]
+        returns.update(indices(today,tuple(ticker for ticker in (subject,peers) if ticker and ticker not in returns)))
+        episode = video_evidence.episode(summary, etfs, exposure, subject, profiles[subject], returns.get(subject,{}))
+        episode['structure'] = structure.briefing_context(episode,etfs,profiles,returns,exposure,summary['context'])
+        summary['episode'] = episode
+        structural = structure.research(etfs,profiles,returns,summary['as_of'])
+        structural['company'] = structure.company_study(subject, (json.loads(path.read_text()) for path in
+                                               sorted((output/'lookthrough').glob('*.json'))))
+        (directory / 'structure.json').write_text(json.dumps(structural,ensure_ascii=False,allow_nan=False))
+        (directory / 'structure.md').write_text(structure.study_markdown(structural,episode))
         rates, coverage = flow_history.known_rates(etfs, returns, etfs['profiles'], today)
         study = discovery.evaluate(etfs['profiles'], returns, rates, discovery.peer_signs(etfs))
         study['flow_rate_coverage'] = coverage

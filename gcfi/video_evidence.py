@@ -68,7 +68,7 @@ def comparison(flow, window):
             'start': window[0], 'end': window[-1]}
 
 
-def analogues(fund, flow, tri, as_of, sign):
+def analogues(fund, flow, tri, as_of, sign, condition=None):
     days = sorted(day for day in tri if day <= as_of)
     last_allowed = len(days)-1
     cases = []
@@ -83,10 +83,19 @@ def analogues(fund, flow, tri, as_of, sign):
         z = (flow[day]-baseline['mean'])/baseline['deviation']
         if z*sign < ANALOG_Z:
             continue
+        if condition is not None and not condition(day):
+            continue
         prices = [[item, 100*(tri[item]/tri[day]-1)] for item in days[i:i+HORIZON+1]]
         cases.append({'fund':fund, 'date':day, 'flow':flow[day], 'z':z, 'prices':prices, 'end':end})
         last_allowed = i-1
     return cases
+
+
+def describe_analogues(cases, source):
+    return {'count':len(cases), 'positive':sum(row['prices'][-1][1]>0 for row in cases),
+            'negative':sum(row['prices'][-1][1]<0 for row in cases), 'most_recent':cases[0] if cases else None,
+            'source':source, 'first':cases[-1]['date'] if cases else None,
+            'last':cases[0]['date'] if cases else None, 'threshold':ANALOG_Z, 'sessions':HORIZON}
 
 
 def featured_holdings(fund, exposure):
@@ -141,9 +150,5 @@ def episode(brief, etfs, exposure, fund, profile, index):
     return {'fund':fund, 'name':name, 'label':raw_name, 'date':day, 'amount':amount, 'rate':rate,
             'classification':'estimated', 'counterparty':'unverified', 'yen':yen(brief,amount),
             'baseline':baseline, 'companies':featured_holdings(fund,exposure), 'peer':peer,
-            'historical':{'count':len(cases), 'positive':sum(row['prices'][-1][1]>0 for row in cases),
-                          'negative':sum(row['prices'][-1][1]<0 for row in cases),
-                          'most_recent':cases[0] if cases else None, 'source':index.get('source'),
-                          'first':cases[-1]['date'] if cases else None,
-                          'last':cases[0]['date'] if cases else None, 'threshold':ANALOG_Z, 'sessions':HORIZON},
+            'historical':describe_analogues(cases,index.get('source')),
             'fund_source':FUND_PAGE+fund.lower(), 'flow_source':brief['source_edition'], 'holdings_source':SEC}

@@ -129,6 +129,7 @@ def fund_profile(doc, ticker, retrieved):
             monthly.append([month, flow, filed, accession])
     return {'ticker': ticker, 'retrieved_at': retrieved, 'source': profile_url(ticker),
             'daily': sorted(daily.items())[-400:], 'daily_single_session': True, 'monthly': sorted(monthly)[-96:],
+            'issuer': str(doc.get('issuer') or '')[:90] or None,
             'index': str(doc.get('index') or '')[:120] or None,
             'series_id': doc.get('seriesId'),
             'strategy': str(doc.get('desk') or '')[:60] or None,
