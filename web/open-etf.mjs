@@ -203,7 +203,7 @@ function renderExposure(day) {
     ${holdings.length ? `<div class="table-scroll">${table('個別株への推定配分', ['会社', 'CUSIP', '推定配分', '対象 ETF'],
       holdings.slice(0, 15).map((row) => [safe(row.name), safe(row.cusip), usd(row.estimated), row.contributions.map((part) => `${safe(part.ticker)} ${usd(part.estimated)}`).join(' ｜ ')]))}</div>` : '<p class="note">条件を満たす公開保有明細がありません。</p>'}
     <p class="note">${(exposure?.sources ?? []).map((row) =>
-      `<a href="${safe(row.source)}">${safe(row.ticker)} SEC 明細</a> ${safe(row.as_of)}（対象日） ${safe(row.accepted)}（受理 UTC）`).join(' ｜ ')}</p>`;
+      `<a href="${safe(row.source)}">${safe(row.ticker)} SEC 明細</a> ${safe(row.as_of)}（対象日） ${safe(row.accepted)}（受理 UTC） · 識別子不明で除外 ${row.unidentified_rows} 件`).join(' ｜ ')}</p>`;
 }
 
 function showFund(ticker) {

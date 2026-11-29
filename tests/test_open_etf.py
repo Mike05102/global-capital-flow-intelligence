@@ -67,7 +67,7 @@ class FundAnalysisTest(unittest.TestCase):
         session = {'date': '2026-11-25', 'funds': {'A': [200, None, 'ok', 0], 'B': [100, None, 'ok', 0]}}
         historical = {'ticker': 'A', 'as_of': '2026-09-30', 'accepted': '2026-11-24T18:00:00Z',
                       'retrieved_at': STAMP, 'source': 'archive',
-                      'holdings': [{'name': 'Example', 'cusip': '000000000', 'weight_pct': 25}]}
+                      'holdings': [{'name': 'Example', 'cusip': '123456789', 'weight_pct': 25}]}
         result = lookthrough(session, [historical, {**historical, 'ticker': 'B', 'accepted': '2026-11-25T18:00:00Z'}])
         self.assertEqual(result['rows'][0]['estimated'], 50.0)
         self.assertEqual(result['rows'][0]['funds'], ['A'])
@@ -88,12 +88,14 @@ class FundAnalysisTest(unittest.TestCase):
 
         session = {'date': '2026-11-25', 'funds': {'A': [200, None, 'ok', 0], 'B': [-100, None, 'ok', 0],
                                                    'C': [100, None, 'ok', 0]}}
-        position = {'name': 'Example', 'cusip': '000000000', 'weight_pct': 25}
+        position = {'name': 'Example', 'cusip': '123456789', 'weight_pct': 25}
         filing = {'ticker': 'A', 'as_of': '2026-09-30', 'accepted': '2026-11-24T18:00:00Z',
-                  'retrieved_at': STAMP, 'source': 'archive', 'holdings': [position, position]}
-        excessive = [{**position, 'weight_pct': 60}, {**position, 'cusip': '111111111', 'weight_pct': 60}]
+                  'retrieved_at': STAMP, 'source': 'archive', 'holdings': [position, position, {**position, 'cusip': '000000000'}]}
+        excessive = [{**position, 'weight_pct': 60}, {**position, 'cusip': '234567890', 'weight_pct': 60}]
         output = lookthrough(session, [filing, {**filing, 'ticker': 'B'},
                                        {**filing, 'ticker': 'C', 'holdings': excessive}])
+        self.assertEqual(len(output['rows']), 1)
+        self.assertEqual(output['sources'][0]['unidentified_rows'], 1)
         self.assertEqual(output['rows'][0]['estimated'], 25)
         self.assertEqual([x['estimated'] for x in output['rows'][0]['contributions']], [50, -25])
         self.assertEqual([(x['ticker'], x['allocated']) for x in output['sources']], [('A', 50), ('B', -25)])

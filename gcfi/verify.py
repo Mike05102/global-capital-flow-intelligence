@@ -5,6 +5,8 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from gcfi.etf_holdings import usable_cusip
+
 
 def verify(output):
     limit = 250 * 1024 * 1024
@@ -67,6 +69,8 @@ def verify(output):
         exposure = history[edition['date']]
         amounts = {}
         for equity in exposure['rows']:
+            if not usable_cusip(equity['cusip']):
+                raise ValueError('Placeholder security identifier in allocation')
             contributions = equity['contributions']
             if not math.isclose(math.fsum(x['estimated'] for x in contributions), equity['estimated'], abs_tol=.000001):
                 raise ValueError('Security allocation does not reconcile')

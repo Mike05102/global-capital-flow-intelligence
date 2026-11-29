@@ -10,6 +10,10 @@ from zoneinfo import ZoneInfo
 NY = ZoneInfo('America/New_York')
 
 
+def usable_cusip(value):
+    return re.fullmatch(r'[A-Z0-9]{9}', value) and len(set(value)) > 1
+
+
 def public_holdings(body, ticker, series_id, source, accepted, retrieved):
     root = ElementTree.fromstring(body)
     fund = root.find('.//{*}genInfo')
@@ -25,7 +29,7 @@ def public_holdings(body, ticker, series_id, source, accepted, retrieved):
             continue
         cusip = item.findtext('{*}cusip', '')
         weight = float(item.findtext('{*}pctVal', 'nan'))
-        if re.fullmatch(r'[A-Z0-9]{9}', cusip) and math.isfinite(weight) and 0 < weight <= 100:
+        if usable_cusip(cusip) and math.isfinite(weight) and 0 < weight <= 100:
             holdings.append({'name': item.findtext('{*}name'), 'cusip': cusip, 'weight_pct': weight})
     if not holdings or sum(row['weight_pct'] for row in holdings) > 110:
         raise ValueError('Invalid or empty SEC equity weights')
@@ -50,7 +54,11 @@ def lookthrough(session, filings):
     for ticker, filing in qualifying.items():
         daily_flow = session['funds'][ticker][0]
         weights = {}
+        unidentified = 0
         for holding in filing['holdings']:
+            if not usable_cusip(holding['cusip']):
+                unidentified += 1
+                continue
             weight = holding['weight_pct']
             if not math.isfinite(weight) or not 0 < weight <= 100:
                 raise ValueError(f'Invalid equity weight for {ticker}')
@@ -71,7 +79,8 @@ def lookthrough(session, filings):
             item['contributions'].append({'ticker': ticker, 'weight_pct': weight, 'estimated': amount})
             allocated.append(amount)
         sources.append({**{key: filing[key] for key in ('ticker', 'as_of', 'accepted', 'retrieved_at', 'source')},
-                        'flow': daily_flow, 'allocated': math.fsum(allocated)})
+                        'flow': daily_flow, 'allocated': math.fsum(allocated),
+                        'unidentified_rows': unidentified})
     rows = sorted(records.values(), key=lambda row: abs(row['estimated']), reverse=True)
     return {'date': day.isoformat(), 'rows': rows, 'sources': sources}
 

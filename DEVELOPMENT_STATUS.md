@@ -29,7 +29,7 @@
 | G03-03 | 一部 | `gcfi/mmf.py`、`gcfi/etf_metrics.py`、`web/open-etf.mjs` | SEC・財務省・ETFIQ | MMF比例配分、指数内反対符号、業種等集計 | 配分上限と指数除外を検証 | 推定・同時発生と明示 | 裏付けある直接移動の収集、複数資産間の仮説拡張 | [AT-G03-03](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G03-04 | 一部 | `gcfi/open_etf.py`、`gcfi/etf_metrics.py`、`gcfi/data.py` | ETFIQ・CFTC | 倍率・往復取引・市場主体別建玉の一部 | 分類・除外を検証 | 一部公開 | 明示的なペア比較、税務・現物・大口分類と重複排除 | [AT-G03-04](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G04-01 | 一部 | `gcfi/etf_holdings.py`、`data/public-nport-equity.json` | SEC EDGAR N-PORT | 半導体3ETFの公開明細を収録 | 受理日時カットオフ試験 | 保存型パイロット公開 | 全業種、最新提出書類の自動探索・蓄積 | [AT-G04-01](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
-| G04-02 | 一部 | `gcfi/etf_holdings.py`、`web/open-etf.mjs` | ETFIQ・SEC | SOXX・SMHが同時に適格な2026-11-23を含む履歴を検証 | 受理時刻・同一証券の寄与・重複・上限を検証 | 履歴対応版の公開確認対象 | 全産業の明細取得は G04-01、株式クラスの識別と重複形態を追加調査 | [AT-G04-02](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
+| G04-02 | 一部 | `gcfi/etf_holdings.py`、`web/open-etf.mjs` | ETFIQ・SEC | SOXX・SMHが同時に適格な2026-11-23を含む履歴を検証 | 受理時刻・同一証券の寄与・重複・上限を検証 | 履歴対応版の公開確認対象 | 全産業の明細取得は G04-01、識別子欠測は除外し、海外株の代替識別子と区分拡大を別途検証 | [AT-G04-02](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G04-03 | 未着手 | — | — | 未取得 | 未実施 | 未稼働 | 約定価格・市場出来高・時価総額の利用権 | [AT-G04-03](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G05-01 | 一部 | `gcfi/analysis.py`、`web/etf-analysis.mjs` | FRED・NEXT FUNDS | 米ドル／円と東証CSVの探索 | 時系列探索試験 | 参考結果公開 | 約定価格・ETFフローを使った世界横断検証 | [AT-G05-01](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G05-02 | 一部 | `gcfi/analysis.py`、`web/etf-analysis.mjs` | FRED・NEXT FUNDS | 為替4モデルと平均、ETF条件探索 | 自動計算テスト | 参考検証公開 | 回帰の統一評価、汎用レジーム・異常、実市場フロー入力 | [AT-G05-02](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
@@ -70,3 +70,5 @@
 ### 資金波及と予測時点の検査
 
 G04-02 の対象日を切り替え、ETF別の符号付き寄与を追跡できるようにした。公開前の検査では銘柄ごとの合計とETF別の日次フロー上限をそれぞれ検算する。G06-02 は初回取り込み値と後日改定を分ける。初回公表時刻と約定可能価格は未確認のため予測評価は NO TRADE。
+
+G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業に付いていることを確認した。同一証券として扱わず、寄与計算から除外し件数を表示する。
