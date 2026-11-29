@@ -1,5 +1,6 @@
 """A market-first animated edition of the ETF dashboard."""
 from math import sqrt
+import re
 
 from PIL import ImageDraw
 
@@ -19,11 +20,26 @@ def display(value):
 def spoken(value):
     if value is None:
         return '欠測'
-    return amount_ja(value, rounded=True, spoken=True)
+    money = amount_ja(value, rounded=True, spoken=True)
+
+    def kanji(match):
+        count = int(match[0])
+        if not count:
+            return 'ゼロ'
+        if count >= 10000:
+            return match[0]
+        parts = []
+        for power, unit in ((1000,'千'),(100,'百'),(10,'十'),(1,'')):
+            digit,count=divmod(count,power)
+            if digit:
+                parts.append(('一二三四五六七八九'[digit-1] if digit>1 or power==1 else '')+unit)
+        return ''.join(parts)
+
+    return re.sub(r'\d+',kanji,money)
 
 
 def movement(value):
-    return '流入超' if value > 0 else '流出超' if value < 0 else '収支均衡'
+    return '純流入' if value > 0 else '純流出' if value < 0 else '収支均衡'
 
 
 def change_spoken(value):
@@ -32,10 +48,11 @@ def change_spoken(value):
 
 def sections(edition, *, detailed):
     net = edition['net']
-    opening = (f'米国上場ETFは約{spoken(net)}の{movement(net)}です。'
+    opening = (f'米国上場ETFは、約{spoken(net)}の{movement(net)}です。'
                if net else '米国上場ETFの推定純流入はゼロです。')
     first = [Beat('headline',f'米国上場ETFの推定純流入は{display(net)}。',opening)]
-    paths = [Beat('arrows','緑の粒子は流入、赤は流出。中心は仮想資金プールです。')]
+    paths = [Beat('arrows','緑の粒子は流入、赤は流出。中心は仮想資金プールです。',
+                  '緑が流入、赤が流出。中央は、仮想の資金プールです。')]
     regions = edition['groups']['region_ja']
     sectors = edition['groups']['sector_ja']
 
@@ -44,9 +61,10 @@ def sections(edition, *, detailed):
             return [Beat(topic,f'{topic}の分類を確認できたデータはありません。')]
         lead = items[0]
         name = lead['name']
-        items_text = [Beat(topic,f'{name}の推定純流入は{display(lead["net"])}。',
-                           f'{name}では、'+(f'約{spoken(lead["net"])}の{movement(lead["net"])}でした。'
-                                               if lead['net'] else '収支は均衡しました。'))]
+        value=lead['net']
+        sound=(f'約{spoken(value)}が流入しました。' if value>0 else
+               f'約{spoken(value)}が流出しました。' if value<0 else '収支は均衡しました。')
+        items_text = [Beat(topic,f'{name}の推定純流入は{display(value)}。',f'{name}では、{sound}')]
         if detailed:
             items_text.append(Beat(topic,f'{name}の流入側は{display(lead["in"])}、流出側は{display(lead["out"])}です。',
                                    f'この分類の流入側は約{spoken(lead["in"])}。流出側は約{spoken(lead["out"])}でした。'))
@@ -57,8 +75,11 @@ def sections(edition, *, detailed):
 
     focus = edition['focus']
     code = focus['ticker']
-    funds = [Beat('rank',f'{focus["name"]}の推定純流入は{display(focus["flow"])}。',
-                  f'{code}は、約{spoken(focus["flow"])}の{movement(focus["flow"])}でした。')]
+    flow=focus['flow']
+    sound=(f'{code}に、約{spoken(flow)}が流入しました。' if flow>0 else
+           f'{code}から、約{spoken(flow)}が流出しました。' if flow<0 else
+           f'{code}の純流入はゼロでした。')
+    funds = [Beat('rank',f'{focus["name"]}の推定純流入は{display(flow)}。',sound)]
     history = [Beat('trend','収録日の推定純流入を比較。対象ファンド数は日によって変わります。')]
     if detailed:
         first[0]=Beat('headline',first[0].caption,opening)
