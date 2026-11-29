@@ -185,11 +185,12 @@ def verify(output):
         ):
             raise ValueError('Historical video example crosses the subject or time boundary')
         structure = json.loads((reports/'structure.json').read_text())
+        structure_text = (reports/'structure.md').read_text()
         context = episode['structure']
         similar = (context['analogues'] or {}).get('most_recent')
         if (structure['schema']!='flow-structure-v1' or structure['as_of']!=episode['date']
                 or structure['accepted'] or len(structure['hypotheses'])!=8 or context['date']!=episode['date']
-                or structure['company']['fund']!=episode['fund']
+                or structure['company']['fund']!=episode['fund'] or 'ETFIQ' not in structure_text
                 or (similar and (similar['fund']!=episode['fund'] or similar['end']>episode['date']))):
             raise ValueError('Structure report mixes reporting periods or unsupported signals')
         if not (reports / FILES['image']).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):

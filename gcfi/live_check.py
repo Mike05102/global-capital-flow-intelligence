@@ -39,9 +39,10 @@ def verify_live(base, revision):
             media = json.loads(fetch('media/index.json'))
             storyboard = json.loads(fetch('media/story.json'))
             structure = json.loads(fetch('reports/structure.json'))
+            structure_text = fetch('reports/structure.md')
             if (structure['schema']!='flow-structure-v1' or structure['as_of']!=briefing['as_of']
                     or structure['accepted'] or len(structure['hypotheses'])!=8 or
-                    b'NO TRADE' not in fetch('reports/structure.md')):
+                    b'NO TRADE' not in structure_text or b'ETFIQ' not in structure_text):
                 raise ValueError('Published structural analysis is unavailable or not research-only')
             research = json.loads(fetch('reports/research.json'))
             if (media['status'] != 'ready' or media['as_of'] != briefing['as_of'] or research['accepted'] != 0

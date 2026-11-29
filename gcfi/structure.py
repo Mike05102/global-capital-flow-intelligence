@@ -304,7 +304,7 @@ def study_markdown(study, edition):
     snapshot = edition['structure']
     rows = ['# 資金と価格の構造分析', '', f'{edition["date"]} 対象 · {edition.get("display",edition["fund"])}。判定 **NO TRADE**。',
             '', '## 対象日の比較', '',
-            '同日総収益は前収録日から当日まで、分配金を含めた米ドル建て指数の変化。推定純設定は口数変動から推計した。',
+            'ETFIQの同日総収益は前収録日から当日までの、分配金を含む米ドル建て指数の変化。推定純設定はETFIQが口数変動と基準価額から算出した。',
             '資金の発生元として確認できるのは対象ファンドの純設定・解約。出資者・受け取り先の特定には別の証拠が必要。',
             '', '| 銘柄 | 前収録日比 |', '| --- | ---: |']
     for ticker,value in snapshot['returns'].items():
@@ -353,6 +353,6 @@ def study_markdown(study, edition):
     first=[x['name'] for x in study['hypotheses'] if x['exploratory']]
     rows.extend(('', '参考区間と独立区間で差が同方向になった再検証候補 '+('、'.join(first) if first else 'なし')+'。'
                  'この表示は各区間で対照5組以上の研究用条件で、採用数は0件。',
-                 '', '[対象ファンド](https://etfiq.com/funds/'+edition['fund'].lower()+') · '
-                 '[データ利用条件](https://etfiq.com/license/)'))
+                 '', '[ETFIQの対象ファンド](https://etfiq.com/funds/'+edition['fund'].lower()+') · '
+                 f"[ETFIQの対象日データ]({edition['flow_source']}) · [データ利用条件](https://etfiq.com/license/)"))
     return '\n'.join(rows)+'\n'
