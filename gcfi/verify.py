@@ -8,6 +8,7 @@ from pathlib import Path
 from gcfi.etf_holdings import usable_cusip, usable_isin
 from gcfi import prospective, taiwan
 from gcfi.open_etf import ARCHIVE
+from gcfi.patterns import FORWARD_PROTOCOL, NEW_YORK
 from gcfi.reports import FILES
 
 
@@ -143,6 +144,17 @@ def verify(output):
             raise ValueError('Unverified Taiwan execution claim')
     reports = output / 'reports'
     briefing = json.loads((reports / 'index.json').read_text())
+    study = briefing['forward']
+    if study['protocol'] != FORWARD_PROTOCOL or study['observations_checked_at'] != forward_tape['checked_at']:
+        raise ValueError('Published briefing does not match the real-time observation tape')
+    for case in study['cases']:
+        observed, sealed, checked = (datetime.fromisoformat(stamp) for stamp in
+                                     (case['first_seen'], case['sealed_at'], study['checked_at']))
+        outcome = case['result']
+        if observed > sealed or sealed > checked or (
+            outcome and not sealed.astimezone(NEW_YORK).date().isoformat() < outcome['entry'] < outcome['exit']
+        ):
+            raise ValueError('Briefing includes a non-forward research result')
     if sessions:
         if (briefing['as_of'] != days[-1] or briefing['status'] != 'ready'
                 or briefing['trade_status'] != 'NO TRADE' or len(briefing['patterns']) != 5

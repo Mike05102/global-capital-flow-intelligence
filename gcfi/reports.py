@@ -4,11 +4,14 @@ from collections import defaultdict
 from datetime import date, timedelta
 from math import fsum
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import urljoin
 
 from PIL import Image, ImageDraw, ImageFont
 
-from gcfi.data import utc_now
-from gcfi.patterns import indices, pattern_report
+from gcfi.data import download, utc_now
+from gcfi.patterns import forward_report, indices, pattern_report
+from gcfi.prospective import ARCHIVE
 
 FILES = {'daily': 'note.md', 'weekly': 'weekly.md', 'image': 'x.png'}
 SOURCE = 'https://etfiq.com/flows/'
@@ -126,6 +129,20 @@ def pattern_markdown(patterns):
     return '\n'.join(lines)
 
 
+def forward_markdown(report):
+    study = report.get('forward')
+    if study is None:
+        return ''
+    cases = study['cases']
+    return ('## 前向きの参考研究\n\n'
+            f'新しい版の条件を取得時に固定。最終照合 {study["checked_at"]}。'
+            f'条件確認済み {len(study["reviewed_through"])}種類、条件成立 {len(cases)}件、'
+            f'参考リターン確定 {sum(row["result"] is not None for row in cases)}件。'
+            '登録したニューヨーク日付より後の最初の総収益指数と5収録日後の指数を比較する。'
+            '取引コスト・円転・約定は厳密検証の系統で別途評価する。'
+            f'[登録記録]({urljoin(MARKET_LINK, "reports/index.json")})')
+
+
 def daily_text(report):
     anomalies = '\n'.join(f'- {ticker}　{amount_usd(flow)}、直前20収録日比 {z:+.2f}σ'
                           for ticker, z, flow in report['anomalies']) or '- 算出可能な対象から絶対値2σ以上の該当なし'
@@ -181,6 +198,8 @@ def daily_text(report):
 
 {pattern_markdown(report['patterns'])}
 
+{forward_markdown(report)}
+
 ## 出典
 
 ETFIQ算出の推定フロー・総収益指数。フロー対象日 {report['as_of']}。[ETFIQ Flows]({report['source']}) · [対象データ]({report['source_edition']}) · [利用条件]({report['license']})
@@ -214,6 +233,8 @@ def weekly_text(report):
 {list_rows(week['groups']['sector']['out'])}
 
 {pattern_markdown(report['patterns'])}
+
+{forward_markdown(report)}
 
 ETFIQ算出、対象期間 {week['start']}〜{week['through']}。[ETFIQ Flows]({report['source']}) · [利用条件]({report['license']})
 
@@ -264,10 +285,20 @@ def share_image(path, report):
 
 def build_reports(output, today, market):
     etfs = json.loads((output / 'etf-open.json').read_text())
-    signals = pattern_report(etfs['profiles'], indices(today))
+    returns = indices(today)
+    signals = pattern_report(etfs['profiles'], returns)
+    try:
+        body, _ = download(urljoin(MARKET_LINK, 'reports/index.json'), 0, timeout=10, max_attempts=2)
+        previous = json.loads(body).get('forward')
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+        previous = None
+    tape = json.loads((output / ARCHIVE).read_text())
     last = etfs['sessions'][-1]['date'] if etfs['sessions'] else None
     exposure = json.loads((output / 'lookthrough' / f'{last}.json').read_text()) if last else {}
     summary = brief(etfs, signals, exposure, market)
+    summary['forward'] = forward_report(previous, tape, etfs['profiles'], returns, utc_now())
     directory = output / 'reports'
     directory.mkdir()
     if summary['status'] == 'ready':

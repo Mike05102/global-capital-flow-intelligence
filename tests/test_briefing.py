@@ -2,7 +2,7 @@ import unittest
 from datetime import date, timedelta
 
 from gcfi.market_reference import research_reference
-from gcfi.patterns import LICENSE, parse_index, pattern_report
+from gcfi.patterns import LICENSE, forward_report, parse_index, pattern_report
 from gcfi.reports import brief, daily_text, weekly_text
 from gcfi.taiwan import institution_rows, quote_rows
 
@@ -56,6 +56,30 @@ class BriefingTest(unittest.TestCase):
         self.assertEqual(item['status'], '研究中')
         self.assertIsNone(item['adjusted_p'])
         self.assertTrue(all({'entry','exit','signal','return'} == set(row) for row in item['failures']))
+
+    def test_forward_rule_seals_first_edition_and_waits_for_future_returns(self):
+        calendar = [(date(2025, 1, 1) + timedelta(days=i)).isoformat() for i in range(55)]
+        origin, seen, later = calendar[25], calendar[27], calendar[36]
+        observed = seen + 'T12:00:00+00:00'
+        tape = {'checked_at': observed, 'feed': 'fetched',
+                'observations': {origin: [{'observed_at': observed, 'funds': {'SPY': [100., None, 'ok']}},
+                                          {'funds': {'SPY': [-100., None, 'ok']}}]}}
+        profile = {'SPY': {'daily': [[day, i % 2] for i, day in enumerate(calendar)]}}
+        points = [100 + i for i in range(55)]
+        study = forward_report(None, tape, profile, {
+            'SPY': {'points': dict(zip(calendar[:28], points)), 'as_of': seen, 'source': 'ETFIQ'}
+        }, observed)
+        self.assertEqual(len(study['cases']), 1)
+        case = study['cases'][0]
+        self.assertEqual(case['signal'], origin)
+        self.assertIsNone(case['result'])
+        tape['checked_at'] = later + 'T12:00:00+00:00'
+        next_study = forward_report(study, tape, profile, {
+            'SPY': {'points': dict(zip(calendar[:37], points)), 'as_of': later, 'source': 'ETFIQ'}
+        }, tape['checked_at'])
+        self.assertEqual(len(next_study['cases']), 1)
+        self.assertEqual(case['result']['entry'], calendar[28])
+        self.assertEqual(case['result']['exit'], calendar[33])
 
     def test_tpex_derives_net_from_actual_categories_and_rejects_disagreement(self):
         quotes, trades = [], []

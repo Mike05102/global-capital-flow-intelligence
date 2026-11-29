@@ -1,9 +1,10 @@
 """Fixed hypotheses researched on licensed ETFIQ calculated total returns."""
 import json
-from datetime import date
+from datetime import date, datetime
 from math import isfinite, sqrt
 from pathlib import Path
 from statistics import mean, stdev
+from zoneinfo import ZoneInfo
 
 from scipy.stats import binomtest
 
@@ -14,6 +15,8 @@ HOLD = 5
 LAG = 2
 MIN_SAMPLE = 30
 TICKERS = ('SPY', 'SOXX', 'XLE', 'XLF', 'IWM')
+FORWARD_PROTOCOL = 'etfiq-tri-hold5-v1'
+NEW_YORK = ZoneInfo('America/New_York')
 RULES = (
     ('rebound', '急落後の反発', 'SOXX', None, 1, 'SOXXの5収録日前比が−5％以下、かつ同日の推定純設定がプラス'),
     ('inflow', '資金流入の先行', 'SPY', None, 1, 'SPYの推定純設定が直前20収録日の平均を1標準偏差以上上回る'),
@@ -147,3 +150,73 @@ def pattern_report(profiles, returns):
         if item['sample'] >= MIN_SAMPLE:
             item['adjusted_p'] = running
     return research
+
+
+def forward_report(previous, tape, profiles, returns, checked):
+    """Seal next-observation research at collection time without using a backfilled entry."""
+    if previous and previous['protocol'] != FORWARD_PROTOCOL:
+        raise ValueError('Unrecognized forward study protocol')
+    cases = previous['cases'] if previous else []
+    reviewed = dict(previous['reviewed_through']) if previous else {}
+    result = {'protocol': FORWARD_PROTOCOL, 'started_at': previous['started_at'] if previous else checked,
+              'checked_at': checked, 'observations_checked_at': tape['checked_at'],
+              'reviewed_through': reviewed, 'cases': cases}
+    if previous and datetime.fromisoformat(checked) < datetime.fromisoformat(previous['checked_at']):
+        raise ValueError('Forward study clock moved backwards')
+    definitions = {key: (ticker, peer) for key, _, ticker, peer, _, _ in RULES}
+    for case in cases:
+        if case['result'] is not None:
+            continue
+        ticker, peer = definitions[case['rule']]
+        if ticker not in returns or (peer and peer not in returns):
+            continue
+        tri = returns[ticker]['points']
+        control = returns[peer]['points'] if peer else None
+        after_decision = datetime.fromisoformat(case['sealed_at']).astimezone(NEW_YORK).date().isoformat()
+        days = sorted(tri.keys() if control is None else tri.keys() & control.keys())
+        days = [day for day in days if day > after_decision]
+        if len(days) <= HOLD:
+            continue
+        start, end = days[0], days[HOLD]
+        change = tri[end]/tri[start]-1
+        if control is not None:
+            change -= control[end]/control[start]-1
+        case['result'] = {'entry': start, 'exit': end, 'return': change, 'recorded_at': checked}
+    if tape['feed'] not in {'fetched', 'not_modified', 'cache'} or not tape['observations']:
+        return result
+    edition = max(tape['observations'])
+    first_version = tape['observations'][edition][0]
+    for key, (ticker, peer) in definitions.items():
+        if (ticker not in returns or ticker not in profiles
+                or (peer and (peer not in returns or peer not in profiles))
+                or edition <= reviewed.get(key, '')):
+            continue
+        # Only the first publication of the live endpoint can trigger a rule.
+        first = first_version['funds'].get(ticker)
+        first_peer = first_version['funds'].get(peer)
+        if not first or first[2] != 'ok' or (peer and (not first_peer or first_peer[2] != 'ok')):
+            continue
+        tri = returns[ticker]['points']
+        history = sorted(day for day in tri if day <= edition)
+        if len(history) < 21 or history[-1] != edition:
+            continue
+        prior_case = next((case for case in reversed(cases) if case['rule'] == key), None)
+        if prior_case and (prior_case['result'] is None or edition <= prior_case['result']['exit']):
+            reviewed[key] = edition
+            continue
+        flow = dict(profiles[ticker]['daily'])
+        flow[edition] = first[0]
+        other = dict(profiles[peer]['daily']) if peer else {}
+        if peer:
+            other[edition] = first_peer[0]
+        z = flow_z(flow, history[-21:])
+        other_z = flow_z(other, history[-21:]) if peer else None
+        if (key != 'rebound' and z is None) or (peer and other_z is None):
+            continue
+        reviewed[key] = edition
+        drawdown = tri[edition]/tri[history[-6]]-1
+        if selected(key, flow[edition], z, other_z, drawdown):
+            cases.append({'rule': key, 'signal': edition, 'first_seen': first_version['observed_at'],
+                          'sealed_at': checked, 'source': returns[ticker]['source'],
+                          'source_as_of': returns[ticker]['as_of'], 'result': None})
+    return result

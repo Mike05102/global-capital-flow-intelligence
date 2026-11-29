@@ -112,3 +112,4 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - サーバー内分析＋派生結果のみの公開はその両方を許す契約が必要。MarketParquetの無料データは試用範囲で、商用利用は有償条件。端末内のJ-Quants個人利用は継続的な成果配信に許可が必要。今回の無料商用候補には含めない。執行可能な始値、米国の広範な株価・出来高、同時に約定できる円転、過去のETF公表時刻は引き続き上流の欠測。[MarketParquetの利用条件](https://marketparquet.com/license) · [J-Quantsの利用条件](https://jpx-jquants.com/ja/termsofservice)
 - 初版の研究は固定ルールを用い、条件成立日から2収録日後に始まり5収録日後までの間の総収益指数の変化を参照する。保有窓が重複する標本を除外し、方向一致率とWilson 95％区間、負けた事例を掲載する。厳密な価格単独モデルと資金フロー追加モデルの比較、約定価格・費用を要する判定は既存の別系統で運用する。参考集計を投資実績・優位性の証拠には使わない。
 - 資金の同時流入・流出と保有比率による推定配分は市場調査として扱う。日次記事をnote向けMarkdown、週間版をMarkdown、X向けをPNGで生成する。外部媒体への投稿と決済機能の分離を維持する。[金融庁の事業内容別ガイド](https://www.fsa.go.jp/policy/marketentry/guidebook/02.html)
+- G05-03、G06-01、G06-02、G09-02の追加証拠。約定検証とは独立した参考研究で、最新の初回版を照合時に固定し、登録日より後の総収益指数を使って追跡する。結果確定までの状態と取得時刻をJSON・レポート・端末に表示する。GitHub Pagesは一般向けの無償公開に使い、販売用ホスティングや決済はこの構成の対象外とする。[GitHub Pages利用制限](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)

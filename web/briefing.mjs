@@ -54,6 +54,11 @@ async function init() {
     $('brief-dimension').addEventListener('change', heatmap);
     heatmap();
     patternRows();
+    const study = report.forward;
+    if (study) {
+      const settled = study.cases.filter((item) => item.result !== null).length;
+      $('brief-forward').textContent = `前向き参考研究 · 条件確認 ${Object.keys(study.reviewed_through).length} 種類 · 登録 ${study.cases.length} 件 · 結果確定 ${settled} 件`;
+    }
     $('brief-body').hidden = false;
   } catch {
     $('brief-date').textContent = '最新レポートがありません。';

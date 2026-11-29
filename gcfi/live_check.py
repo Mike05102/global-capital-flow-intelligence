@@ -32,7 +32,8 @@ def verify_live(base, revision):
             recent = json.loads(fetch('prospective-etf.json'))
             report = etfs['backtest']['prospective']
             if (recent['checked_at'] != report['checked_at'] or len(recent['observations']) != report['days']
-                    or len(recent['cases']) != report['forecasts'] or recent['schema'] != 1):
+                    or len(recent['cases']) != report['forecasts'] or recent['schema'] != 1
+                    or briefing['forward']['observations_checked_at'] != recent['checked_at']):
                 raise ValueError('Published forward ETF inputs disagree')
             if etfs['credit']['name'] != 'ETFIQ' or set(etfs.get('brokers', {})) != {'monex', 'rakuten'} or b'open-market' not in fetch(''):
                 raise ValueError('ETF dashboard or attribution is unavailable')
