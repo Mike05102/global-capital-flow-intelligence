@@ -172,6 +172,7 @@ function render() {
         safe(metadata.name), safe(taxonomy || '未分類'), `<span class="${tones(row[0])}">${usd(row[0])}</span>`,
         heat(row[1]), heat(change), usd(trailing), statusName[row[2]] ?? '欠測'];
     }));
+  renderExposure(session.date);
   redraw();
 }
 
@@ -185,17 +186,22 @@ function groupRows(funds, mode) {
 }
 
 function researchSummaries() {
+  const coverage = data.forecast_coverage;
   const offsets = data.offsets ?? [];
   $('open-offsets').innerHTML = `<div class="section-head"><h2>同じ指数内の反対方向のフロー</h2><span class="badge amber">同時発生</span></div>
+    ${coverage ? `<p class="note">予測判定 NO TRADE · 収録 ${coverage.observed_dates} 日 · 初回公表時刻を検証できた日 ${coverage.initial_publication_verified_dates} 日 · 約定可能価格 ${coverage.verified_executable_prices} 件。</p>` : ''}
     <p class="note">最新日の確認済み指数グループ。一方の流入と他方の流出が同時に観測された金額の小さい方を表示します。名義間の移動は未確認です。</p>
     <div class="table-scroll">${table('同じ指数内のフロー', ['指数', '推定総流入', '推定総流出', '重なる金額'],
       offsets.map((group) => [safe(group.index), usd(group.in), usd(-group.out), usd(group.overlap)]))}</div>`;
-  const exposure = data.lookthrough;
+}
+
+function renderExposure(day) {
+  const exposure = data.lookthrough_history?.[day];
   const holdings = exposure?.rows ?? [];
   $('open-lookthrough').innerHTML = `<div class="section-head"><h2>半導体株への潜在的な配分</h2><span class="badge amber">保有比率モデル</span></div>
-    <p class="note">対象日 ${safe(exposure?.date ?? '欠測')}。SEC の提出済み保有比率に ETF の日次推定フローを掛ける試算です。市場での発注、平均売買代金との比較、価格への影響は未確認です。</p>
+    <p class="note">対象日 ${safe(exposure?.date ?? '欠測')}。SEC の提出済み保有比率に ETF の日次推定フローを掛ける試算です。対象日以前に受理された明細で遡及計算しています。推定フローの初回公表時刻、実取引、平均売買代金との比較、価格への影響は未確認です。</p>
     ${holdings.length ? `<div class="table-scroll">${table('個別株への推定配分', ['会社', 'CUSIP', '推定配分', '対象 ETF'],
-      holdings.slice(0, 15).map((row) => [safe(row.name), safe(row.cusip), usd(row.estimated), safe(row.funds.join('・'))]))}</div>` : '<p class="note">条件を満たす公開保有明細がありません。</p>'}
+      holdings.slice(0, 15).map((row) => [safe(row.name), safe(row.cusip), usd(row.estimated), row.contributions.map((part) => `${safe(part.ticker)} ${usd(part.estimated)}`).join(' ｜ ')]))}</div>` : '<p class="note">条件を満たす公開保有明細がありません。</p>'}
     <p class="note">${(exposure?.sources ?? []).map((row) =>
       `<a href="${safe(row.source)}">${safe(row.ticker)} SEC 明細</a> ${safe(row.as_of)}（対象日） ${safe(row.accepted)}（受理 UTC）`).join(' ｜ ')}</p>`;
 }

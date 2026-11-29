@@ -69,7 +69,8 @@ class FundAnalysisTest(unittest.TestCase):
                       'retrieved_at': STAMP, 'source': 'archive',
                       'holdings': [{'name': 'Example', 'cusip': '000000000', 'weight_pct': 25}]}
         result = lookthrough(session, [historical, {**historical, 'ticker': 'B', 'accepted': '2026-11-25T18:00:00Z'}])
-        self.assertEqual(result['rows'], [{'name': 'Example', 'cusip': '000000000', 'estimated': 50.0, 'funds': ['A']}])
+        self.assertEqual(result['rows'][0]['estimated'], 50.0)
+        self.assertEqual(result['rows'][0]['funds'], ['A'])
 
     def test_taxonomy_preserves_explicit_country_and_keeps_unknown_leverage_missing(self):
         from gcfi.etf_metrics import classify
@@ -81,3 +82,31 @@ class FundAnalysisTest(unittest.TestCase):
         self.assertEqual(labels['EWT']['region'], '台湾')
         self.assertEqual(labels['IBIT']['strategy'], 'crypto')
         self.assertIsNone(labels['XYZ']['leverage'])
+
+    def test_signed_contributions_reconcile_without_double_counting(self):
+        from gcfi.etf_holdings import lookthrough
+
+        session = {'date': '2026-11-25', 'funds': {'A': [200, None, 'ok', 0], 'B': [-100, None, 'ok', 0],
+                                                   'C': [100, None, 'ok', 0]}}
+        position = {'name': 'Example', 'cusip': '000000000', 'weight_pct': 25}
+        filing = {'ticker': 'A', 'as_of': '2026-09-30', 'accepted': '2026-11-24T18:00:00Z',
+                  'retrieved_at': STAMP, 'source': 'archive', 'holdings': [position, position]}
+        excessive = [{**position, 'weight_pct': 60}, {**position, 'cusip': '111111111', 'weight_pct': 60}]
+        output = lookthrough(session, [filing, {**filing, 'ticker': 'B'},
+                                       {**filing, 'ticker': 'C', 'holdings': excessive}])
+        self.assertEqual(output['rows'][0]['estimated'], 25)
+        self.assertEqual([x['estimated'] for x in output['rows'][0]['contributions']], [50, -25])
+        self.assertEqual([(x['ticker'], x['allocated']) for x in output['sources']], [('A', 50), ('B', -25)])
+
+    def test_research_uses_first_version_and_excludes_future_acquisitions(self):
+        from datetime import datetime
+        from gcfi.forecast_gate import first_observation
+
+        revised = {'date': '2026-11-25', 'first_seen': STAMP,
+                   'funds': {'X': [90, 9, 'ok', 0], 'Y': [20, 2, 'ok', 0]},
+                   'first_values': {'X': [10, 1, 'ok', 0], 'Y': None}}
+        before = datetime.fromisoformat('2026-11-25T22:00:00Z')
+        after = datetime.fromisoformat(STAMP)
+        self.assertIsNone(first_observation(revised, 'X', before))
+        self.assertEqual(first_observation(revised, 'X', after)[0], 10)
+        self.assertIsNone(first_observation(revised, 'Y', after))

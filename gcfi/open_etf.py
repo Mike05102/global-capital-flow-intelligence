@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 
 from gcfi.brokers import collect_brokers
 from gcfi.data import download, utc_now
+from gcfi.forecast_gate import forecast_coverage
 from gcfi.etf_holdings import archived_filings, lookthrough
 from gcfi.etf_metrics import classify, flow_metrics, same_index_offsets
 
@@ -260,13 +261,15 @@ def collect_open(today, output):
     editions = [sessions[day] for day in sorted(sessions)[-KEEP:]]
     classify(labels, profiles, leverage, taxonomy)
     used = {ticker for edition in editions for ticker in edition['funds']}
+    filings = archived_filings()
+    exposure = {edition['date']: lookthrough(edition, filings) for edition in editions}
     result = {'schema': 1, 'credit': CREDIT, 'state': state, 'checked_at': utc_now(), 'sessions': editions,
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
               'profiles': profiles, 'leverage': leverage, 'taxonomy': taxonomy, 'published_dates': published_dates,
               'metrics': flow_metrics(labels, editions, profiles),
               'brokers': collect_brokers(used, saved.get('brokers', {}), today),
               'offsets': same_index_offsets(labels, editions[-1]['funds']) if editions else [],
-              'lookthrough': lookthrough(editions[-1] if editions else None, archived_filings()),
+              'lookthrough_history': exposure, 'forecast_coverage': forecast_coverage(editions),
               'trade_status': 'NO TRADE'}
     encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
     if len(encoded.encode()) > 11 * 1024 * 1024:

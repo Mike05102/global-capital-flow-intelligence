@@ -46,18 +46,35 @@ def lookthrough(session, filings):
         if known < day and 0 <= age <= 180 and daily and daily[2] == 'ok':
             qualifying[ticker] = filing
     records = {}
+    sources = []
     for ticker, filing in qualifying.items():
         daily_flow = session['funds'][ticker][0]
+        weights = {}
         for holding in filing['holdings']:
-            item = records.setdefault(holding['cusip'], {'name': holding['name'], 'cusip': holding['cusip'],
-                                                        'estimated': 0., 'funds': []})
-            item['estimated'] += daily_flow * holding['weight_pct'] / 100
-            if ticker not in item['funds']:
-                item['funds'].append(ticker)
+            weight = holding['weight_pct']
+            if not math.isfinite(weight) or not 0 < weight <= 100:
+                raise ValueError(f'Invalid equity weight for {ticker}')
+            # Avoid counting an identical disclosed row twice, while allowing
+            # distinct weights for separately disclosed lots of a security.
+            weights.setdefault(holding['cusip'], {})[weight] = holding['name']
+        total_weight = math.fsum(weight for lots in weights.values() for weight in lots)
+        if total_weight > 100:
+            continue  # Long book beyond NAV is outside the allocation model.
+        allocated = []
+        for cusip, lots in weights.items():
+            weight = math.fsum(lots)
+            amount = daily_flow * weight / 100
+            item = records.setdefault(cusip, {'name': next(iter(lots.values())), 'cusip': cusip,
+                                             'estimated': 0., 'funds': [], 'contributions': []})
+            item['estimated'] += amount
+            item['funds'].append(ticker)
+            item['contributions'].append({'ticker': ticker, 'weight_pct': weight, 'estimated': amount})
+            allocated.append(amount)
+        sources.append({**{key: filing[key] for key in ('ticker', 'as_of', 'accepted', 'retrieved_at', 'source')},
+                        'flow': daily_flow, 'allocated': math.fsum(allocated)})
     rows = sorted(records.values(), key=lambda row: abs(row['estimated']), reverse=True)
-    return {'date': day.isoformat(), 'rows': rows, 'sources': [
-        {key: filing[key] for key in ('ticker', 'as_of', 'accepted', 'retrieved_at', 'source')}
-        for filing in qualifying.values()]}
+    return {'date': day.isoformat(), 'rows': rows, 'sources': sources}
+
 
 
 def archived_filings():

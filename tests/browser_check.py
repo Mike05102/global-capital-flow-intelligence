@@ -94,6 +94,9 @@ def check(base_url):
                     newest = page.locator('#open-day').evaluate('(node) => node.value')
                     page.locator('#open-play').tap()
                     expect(page.locator('#open-day')).not_to_have_js_property('value', newest)
+                    page.get_by_role('button', name='停止', exact=True).tap()
+                    selected = page.locator('#open-day').evaluate('(node) => node.value')
+                    expect(page.locator('#open-lookthrough')).to_contain_text(selected)
             assert not errors, errors
             context.close()
             print(f'iPhone 13 WebKit {orientation}: passed')

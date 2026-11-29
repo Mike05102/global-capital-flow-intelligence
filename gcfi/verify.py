@@ -1,5 +1,6 @@
 """Validate the generated artifact before replacing the published snapshot."""
 import json
+import math
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -59,6 +60,30 @@ def verify(output):
                 raise ValueError(f'Invalid ETF snapshot for {ticker}')
             if status != 'ok' and rate is not None:
                 raise ValueError(f'An excluded ETF has a flow rate: {ticker}')
+    history = etfs['lookthrough_history']
+    if set(history) != set(days) or etfs['forecast_coverage']['status'] != 'NO TRADE':
+        raise ValueError('Missing exposure history or unsupported forecast')
+    for edition in sessions:
+        exposure = history[edition['date']]
+        amounts = {}
+        for equity in exposure['rows']:
+            contributions = equity['contributions']
+            if not math.isclose(math.fsum(x['estimated'] for x in contributions), equity['estimated'], abs_tol=.000001):
+                raise ValueError('Security allocation does not reconcile')
+            if len({x['ticker'] for x in contributions}) != len(contributions):
+                raise ValueError('Duplicate fund contribution')
+            for item in contributions:
+                ticker = item['ticker']
+                flow = edition['funds'][ticker][0]
+                if not math.isclose(flow * item['weight_pct'] / 100, item['estimated'], abs_tol=.000001):
+                    raise ValueError('Invalid signed flow allocation')
+                amounts[ticker] = amounts.get(ticker, 0.) + item['estimated']
+        for source in exposure['sources']:
+            if (abs(source['allocated']) > abs(source['flow']) + .000001 or
+                    not math.isclose(source['allocated'], amounts.pop(source['ticker']), abs_tol=.000001)):
+                raise ValueError('Fund allocation exceeds or disagrees with source')
+        if amounts:
+            raise ValueError('Missing fund provenance for allocation')
     brokers = etfs['brokers']
     if set(brokers) != {'monex', 'rakuten'}:
         raise ValueError('Missing broker verification records')
