@@ -49,8 +49,10 @@ def known_rates(etfs, returns, profiles, today):
         for year in range(first_year, today.year+1):
             url = f'{ORIGIN}/data/flows/assets/{ticker.lower()}/{year}.json'
             try:
+                # Mixed-basis provider documents stay in the ephemeral cache. Only
+                # ETFIQ's calculated daily denominators enter the derived research.
                 payload, _ = download(url, 24*3600 if year == today.year else 7*86400,
-                                      cache=Path('.cache/http'), timeout=10, max_attempts=1)
+                                      cache=Path('.cache/etfiq-series'), timeout=10, max_attempts=1)
                 x = parse_assets(json.loads(payload), ticker, year)
                 assets.update({key: value for key, value in x.items() if key <= today.isoformat()})
             except (OSError, ValueError, KeyError) as error:

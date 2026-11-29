@@ -37,6 +37,9 @@ def verify_live(base, revision):
                 raise ValueError('Published media or research disagrees with the briefing')
             for name in ('x-video', 'vertical', 'documentary'):
                 record = media['files'][name]
+                expected = (1080, 1920) if name == 'vertical' else (1920, 1080)
+                if (record['width'], record['height'], record['fps']) != (*expected, 30):
+                    raise ValueError('Published video resolution or frame rate is out of specification')
                 url = urljoin(base.rstrip('/')+'/', f'media/{name}.mp4?revision={revision}')
                 with urlopen(Request(url, headers={'Range':'bytes=0-31'}), timeout=15) as response:
                     if b'ftyp' not in response.read(32) or response.headers.get_content_type() != 'video/mp4':
