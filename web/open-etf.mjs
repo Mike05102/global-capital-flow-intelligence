@@ -255,11 +255,11 @@ function renderBacktest() {
   if (!report) return;
   const tested = report.results.filter((row) => row.status === 'evaluated');
   $('open-backtest').innerHTML = `<div class="section-head"><h2>ETF 予測の独立検証</h2><span class="badge amber">${safe(report.status)}</span></div>
-    <p class="note">価格・出来高モデルとフロー追加モデルを比較 · 対象 ${report.horizons.join('・')} 営業日 · 適格データのある登録銘柄 ${report.registered} · 独立検証 ${tested.length} 件</p>
-    ${tested.length ? `<div class="table-scroll">${table('独立期間の比較', ['ETF', '営業日', '件数', '勝率（95% CI）', '期待収益', '価格モデルとの差', '補正 p'],
+    <p class="note">価格のみ・価格＋出来高・フロー追加を同じ期間で比較 · 対象 ${report.horizons.join('・')} 営業日 · 適格データのある登録銘柄 ${report.registered} · 独立検証 ${tested.length} 件</p>
+    ${tested.length ? `<div class="table-scroll">${table('独立期間の比較', ['ETF', '営業日', '件数', '勝率（95% CI）', '期待収益', '価格のみとの差', '出来高モデルとの差', '補正 p'],
       tested.map((row) => [safe(row.ticker), row.horizon, row.augmented.sample,
         row.augmented.sample ? `${pct(100 * row.augmented.win_rate)}（${row.augmented.wilson95.map((x) => pct(100 * x)).join('–')}）` : '—',
-        row.augmented.sample ? pct(100 * row.augmented.expected_return) : '—', pct(100 * row.paired_mean), safe(row.adjusted_p)]))}</div>`
+        row.augmented.sample ? pct(100 * row.augmented.expected_return) : '—', pct(100 * row.paired_mean), pct(100 * row.volume_paired_mean), safe(row.adjusted_p)]))}</div>`
       : '<p class="note">公表時刻付き初回フロー、約定価格、円換算用の執行可能レートがそろった検証データはありません。</p>'}`;
 }
 

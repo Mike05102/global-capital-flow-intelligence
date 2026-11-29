@@ -142,14 +142,18 @@ def instrument_trials(ticker, editions, bars, currency, entry_cost_bps, exit_cos
     return result
 
 
-def predict(family, training, tests, with_flow):
+def predict(family, training, tests, feature_set):
     def features(row):
-        return (*row.price, *row.flow) if with_flow else row.price
+        if feature_set == 'augmented':
+            return (*row.price, *row.flow)
+        if feature_set == 'price_volume':
+            return row.price
+        return row.price[:-1]
     x = np.array([features(row) for row in training])
     y = np.array([row.long for row in training])
     test = np.array([features(row) for row in tests])
     if family == 'condition':
-        return condition(x, y, test, with_flow)
+        return condition(x, y, test, feature_set == 'augmented')
     estimators = {
         'ridge': make_pipeline(StandardScaler(), Ridge(alpha=10)),
         'tree': DecisionTreeRegressor(max_depth=2, min_samples_leaf=15, random_state=0),
@@ -283,35 +287,46 @@ def test_horizon(rows, horizon):
     if len(folds) < 2:
         return {'status': 'insufficient', 'aligned': len(rows), 'holdout': len(holdout)}
 
-    def tune(with_flow):
+    def tune(feature_set):
         scores = {}
         for family in FAMILIES:
             returns = []
             for train, val in folds:
-                predictions, _ = predict(family, train, val, with_flow)
+                predictions, _ = predict(family, train, val, feature_set)
                 returns.extend(row.long if p > 0 else 0. for row, p in zip(val, predictions))
             scores[family] = mean(returns)
         family = max(FAMILIES, key=scores.get)
-        predictions, rule = predict(family, fit, holdout, with_flow)
+        predictions, rule = predict(family, fit, holdout, feature_set)
         return family, scores, predictions, rule
 
-    base, base_scores, price_predictions, _ = tune(False)
-    full, full_scores, flow_predictions, rule = tune(True)
+    base, base_scores, price_predictions, _ = tune('price')
+    volume, volume_scores, volume_predictions, _ = tune('price_volume')
+    full, full_scores, flow_predictions, rule = tune('augmented')
     baseline = metric(holdout, price_predictions, horizon)
     strategy = metric(holdout, flow_predictions, horizon)
     active = [row for row, p in zip(holdout, flow_predictions) if p > 0]
-    paired = [row.long * (int(b > 0) - int(a > 0))
-              for row, a, b in zip(holdout, price_predictions, flow_predictions)]
+    def difference(comparator):
+        return [row.long * (int(b > 0) - int(a > 0))
+                for row, a, b in zip(holdout, comparator, flow_predictions)]
+
+    paired = difference(price_predictions)
+    volume_paired = difference(volume_predictions)
     p = 1.
-    if len(active) >= MIN_TEST and sum(abs(x) > 1e-12 for x in paired) >= MIN_TEST and mean(paired) > 0:
-        # Intersection-union test: all three one-sided claims must pass.
-        p = max(sign_p(paired), sign_p([row.long for row in active]),
+    if len(active) >= MIN_TEST and all(
+            mean(values) > 0 and sum(abs(x) > 1e-12 for x in values) >= MIN_TEST
+            for values in (paired, volume_paired)):
+        # All one-sided claims must pass, including improvement over an
+        # otherwise identical volume-aware model to isolate the flow signal.
+        p = max(sign_p(paired), sign_p(volume_paired), sign_p([row.long for row in active]),
                 sign_p([row.long-row.benchmark for row in active]))
     return {'status': 'evaluated', 'aligned': len(rows), 'training': len(fit), 'holdout': len(holdout),
             'folds': len(folds), 'test_start': holdout[0].entry.isoformat(), 'test_end': holdout[-1].exit.isoformat(),
-            'price_model': base, 'augmented_model': full, 'price_validation_returns': base_scores,
+            'price_model': base, 'price_volume_model': volume, 'augmented_model': full,
+            'price_validation_returns': base_scores, 'price_volume_validation_returns': volume_scores,
             'augmented_validation_returns': full_scores, 'condition': rule, 'paired_mean': mean(paired),
-            'price': baseline, 'augmented': strategy, 'lead_correlations': diagnostics(holdout), 'p': float(p)}
+            'volume_paired_mean': mean(volume_paired), 'price': baseline,
+            'price_volume': metric(holdout, volume_predictions, horizon),
+            'augmented': strategy, 'lead_correlations': diagnostics(holdout), 'p': float(p)}
 
 
 def holm(reports):

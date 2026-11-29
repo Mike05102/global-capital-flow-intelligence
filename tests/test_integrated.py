@@ -62,6 +62,8 @@ class IntegratedTest(unittest.TestCase):
         self.assertLess(report['augmented']['sample'], 30)
         self.assertEqual(report['p'], 1)
         self.assertEqual(len(report['price_validation_returns']), 6)
+        self.assertEqual(len(report['price_volume_validation_returns']), 6)
+        self.assertAlmostEqual(report['paired_mean'], report['volume_paired_mean'])
         self.assertEqual(report['lead_correlations'][0]['regime'], 'all')
         passing = {**report, 'p': .02}
         family = [passing, {'status': 'insufficient'}, {'status': 'insufficient'}]
