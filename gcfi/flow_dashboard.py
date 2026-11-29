@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import io
 import json
 from math import fsum
+from pathlib import Path
 
 from gcfi.data import FRED, download, number
 from gcfi.names import fund_label
@@ -12,6 +13,7 @@ from gcfi.names import fund_label
 ASSESSMENT_RATE = .02
 FRED_PAGE = 'https://fred.stlouisfed.org/series/'
 FED_TERMS = 'https://www.federalreserve.gov/disclaimer.htm'
+FLOW_CONTEXT_URL = 'https://mike05102.github.io/global-capital-flow-intelligence/flow-context.json'
 QUARTERLY = {
     'BOGZ1FU634090005Q': '米国MMFの金融資産取引',
     'BOGZ1FU633061105Q': '米国MMFの米国債純取得',
@@ -127,14 +129,28 @@ def parse_quarterly(body, today):
 def fed_quarterly(today):
     endpoint = FRED + ','.join(QUARTERLY) + '&cosd=2016-01-01'
     try:
-        body, retrieved = download(endpoint, 86400, timeout=12, max_attempts=2, stale_on_error=21*86400)
+        body, retrieved, outcome = download(endpoint, 86400, timeout=12, max_attempts=2,
+                                            stale_on_error=21*86400, with_outcome=True)
         series = parse_quarterly(body,today)
     except (OSError, ValueError, KeyError) as exc:
         print(f'FRB quarterly: {exc}')
-        return []
+        archive = json.loads(Path('data/public-z1-flows.json').read_text())
+        try:
+            previous, _ = download(FLOW_CONTEXT_URL, 0, timeout=5, max_attempts=1)
+            archive.extend(json.loads(previous)['references'])
+        except (OSError, ValueError, KeyError):
+            pass
+        valid = {}
+        for row in archive:
+            key = row.get('id')
+            if key in QUARTERLY and row.get('source')==FRED_PAGE+key and row.get('frequency')=='四半期':
+                known = valid.get(key)
+                if not known or row['retrieved_at']>known['retrieved_at']:
+                    valid[key] = {**row,'archived':True}
+        return list(valid.values())
     return [{'id':code,'name':name,'frequency':'四半期','basis':'資産の純取得等・非季節調整','currency':'USD',
              'source':FRED_PAGE+code,'retrieved_at':retrieved,'values':series[code],
-             'terms':FED_TERMS} for code,name in QUARTERLY.items()]
+             'terms':FED_TERMS,'archived':outcome=='stale'} for code,name in QUARTERLY.items()]
 
 
 def compatible_history(items):

@@ -397,7 +397,7 @@ export function homeOverview(data, showFund, filterGroup) {
     }
     selector.value=item.id;
     const latest=item.values.filter(([,value]) => value!=null).at(-1)?.[0] ?? '欠測';
-    note.textContent=`${item.basis} · 最新の観測 ${latest} · 取得 ${clock.format(new Date(item.retrieved_at))} JST · 異なる公表系列は合算しません。 `;
+    note.textContent=`${item.basis} · 最新の観測 ${latest} · 取得 ${clock.format(new Date(item.retrieved_at))} JST${item.archived ? ' · 確認済み保存版' : ''} · 異なる公表系列は合算しません。 `;
     const source=el('a','出典');
     source.href=item.source;
     note.append(source);

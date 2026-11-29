@@ -163,9 +163,18 @@ def collect_filings(profiles, saved, today, client=None):
     metadata = {row['accession']: row for row in saved.get('manager_index', []) if row['as_of'] >= cutoff}
     metadata.update((row['accession'], row) for row in latest)
     latest = list(metadata.values())
+    known_assets = json.loads(Path('data/public-nport-assets.json').read_text())
+    assets = {(row['ticker'],row['source']):row for row in [*known_assets,*saved.get('reported_assets',[])]}
+    fields = ('ticker','source','as_of','accepted','retrieved_at','net_assets_usd')
+    for row in filings.values():
+        if row.get('net_assets_usd'):
+            assets[row['ticker'],row['source']] = {field:row[field] for field in fields}
+    reported_assets = sorted((row for row in assets.values() if row['as_of']>=cutoff),
+                             key=lambda row:(row['ticker'],row['accepted']),reverse=True)
     for error in errors:
         print('EDGAR: ' + error)
     return {'filings': sorted(filings.values(), key=lambda row: (row['ticker'], row['accepted'])),
+            'reported_assets': reported_assets,
             'manager_reports': list(reports.values()), 'manager_index': latest, 'attempts': attempts,
             'directory_retrieved_at': registry_seen, 'checked_at': utc_now(), 'terms': SEC_TERMS,
             'status': 'partial' if errors or client.blocked else 'ok'}

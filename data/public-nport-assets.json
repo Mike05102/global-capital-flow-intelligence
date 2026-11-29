@@ -1,0 +1,58 @@
+[
+ {
+  "ticker": "EEM",
+  "source": "https://www.sec.gov/Archives/edgar/data/930667/000100472626010025/primary_doc.xml",
+  "as_of": "2026-08-31",
+  "accepted": "2026-10-23T17:10:54.000Z",
+  "retrieved_at": "2026-11-29T01:12:26+00:00",
+  "net_assets_usd": 31207040970.63
+ },
+ {
+  "ticker": "EWJ",
+  "source": "https://www.sec.gov/Archives/edgar/data/930667/000100472626010057/primary_doc.xml",
+  "as_of": "2026-08-31",
+  "accepted": "2026-10-23T17:11:17.000Z",
+  "retrieved_at": "2026-11-29T01:10:37+00:00",
+  "net_assets_usd": 22687312041.34
+ },
+ {
+  "ticker": "EWT",
+  "source": "https://www.sec.gov/Archives/edgar/data/930667/000100472626010103/primary_doc.xml",
+  "as_of": "2026-08-31",
+  "accepted": "2026-10-23T17:11:50.000Z",
+  "retrieved_at": "2026-11-29T01:12:27+00:00",
+  "net_assets_usd": 11758742143.97
+ },
+ {
+  "ticker": "EWY",
+  "source": "https://www.sec.gov/Archives/edgar/data/930667/000100472626010083/primary_doc.xml",
+  "as_of": "2026-08-31",
+  "accepted": "2026-10-23T17:11:36.000Z",
+  "retrieved_at": "2026-11-29T01:12:27+00:00",
+  "net_assets_usd": 27722783459.8
+ },
+ {
+  "ticker": "FEZ",
+  "source": "https://www.sec.gov/Archives/edgar/data/1168164/000141036826089491/primary_doc.xml",
+  "as_of": "2026-06-30",
+  "accepted": "2026-08-28T16:27:15.000Z",
+  "retrieved_at": "2026-11-29T01:12:28+00:00",
+  "net_assets_usd": 4349350329.68
+ },
+ {
+  "ticker": "FXI",
+  "source": "https://www.sec.gov/Archives/edgar/data/1100663/000100472626008873/primary_doc.xml",
+  "as_of": "2026-07-31",
+  "accepted": "2026-09-23T17:00:33.000Z",
+  "retrieved_at": "2026-11-29T01:15:54+00:00",
+  "net_assets_usd": 4343767708.1
+ },
+ {
+  "ticker": "IEMG",
+  "source": "https://www.sec.gov/Archives/edgar/data/930667/000100472626010071/primary_doc.xml",
+  "as_of": "2026-08-31",
+  "accepted": "2026-10-23T17:11:31.000Z",
+  "retrieved_at": "2026-11-29T01:15:55+00:00",
+  "net_assets_usd": 160899026490.22
+ }
+]

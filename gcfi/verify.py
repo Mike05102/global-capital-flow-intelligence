@@ -10,7 +10,7 @@ from gcfi import prospective, taiwan
 from gcfi.open_etf import ARCHIVE, KEEP
 from gcfi.patterns import FORWARD_PROTOCOL, NEW_YORK
 from gcfi.reports import FILES
-from gcfi.flow_dashboard import market_edition, QUARTERLY
+from gcfi.flow_dashboard import market_edition, QUARTERLY, FRED_PAGE
 
 
 def verify(output):
@@ -70,13 +70,21 @@ def verify(output):
     context = json.loads((output / 'flow-context.json').read_text())
     if context['date'] != (days[-1] if days else '') or context['calendar'] != sorted(set(context['calendar'])):
         raise ValueError('Public flow calendar does not match its ETF editions')
+    if {record['id'] for record in context['references'] if record['frequency']=='四半期'} != set(QUARTERLY):
+        raise ValueError('The verified Federal Reserve quarterly archive is incomplete')
     for reference in context['references']:
         values = reference['values']
         if ([day for day,_ in values] != sorted({day for day,_ in values}) or
                 not reference['source'].startswith('https://') or not reference['retrieved_at'] or
                 any(date.fromisoformat(day)>now or (value is not None and not math.isfinite(value)) for day,value in values) or
-                reference['frequency']=='四半期' and reference['id'] not in QUARTERLY):
+                reference['frequency']=='四半期' and (
+                    reference['source']!=FRED_PAGE+reference['id'] or not any(value is not None for _,value in values))):
             raise ValueError('Invalid public flow reference')
+    for filing in etfs['sec'].get('reported_assets',[]):
+        if (filing['ticker'] not in labels or not filing['source'].startswith('https://www.sec.gov/Archives/edgar/data/')
+                or not filing['net_assets_usd']>0 or not math.isfinite(filing['net_assets_usd'])
+                or date.fromisoformat(filing['as_of'])>datetime.fromisoformat(filing['accepted']).date()):
+            raise ValueError('Invalid reported net asset provenance')
     for ticker, chart in charts.items():
         if (ticker not in labels or chart['source'] != f'https://etfiq.com/funds/{ticker.lower()}'
                 or set(chart) != {'points','source'}

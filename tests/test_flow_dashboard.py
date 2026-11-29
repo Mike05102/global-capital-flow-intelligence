@@ -1,9 +1,10 @@
 import unittest
 from datetime import date
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from gcfi.etf_holdings import filed_net_assets
-from gcfi.flow_dashboard import QUARTERLY, aum_range, market_edition, parse_quarterly
+from gcfi.flow_dashboard import QUARTERLY, aum_range, fed_quarterly, market_edition, parse_quarterly
 from gcfi.video_market import SCENES, sections
 
 
@@ -46,3 +47,9 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(series[0][-2],['2023-09-30',2000000])
         self.assertEqual(series[0][-1],['2023-12-31',None])
         self.assertEqual(series[-1][-1],['2023-12-31',3000000])
+
+    @patch('gcfi.flow_dashboard.download',side_effect=TimeoutError('offline'))
+    def test_quarterly_timeout_keeps_attributed_public_observations(self, _download):
+        files = fed_quarterly(date(2026,11,29))
+        self.assertEqual({item['id'] for item in files},set(QUARTERLY))
+        self.assertTrue(all(item['archived'] and item['retrieved_at'] and item['values'] for item in files))

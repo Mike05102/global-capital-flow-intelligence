@@ -376,7 +376,7 @@ function showFund(ticker) {
   const profile = data.profiles[ticker];
   const link = `https://etfiq.com/funds/${encodeURIComponent(ticker.toLowerCase())}`;
   const metrics = data.metrics?.[ticker];
-  const reported = (data.sec?.filings ?? []).filter((row) => row.ticker===ticker && row.net_assets_usd>0);
+  const reported = (data.sec?.reported_assets ?? []).filter((row) => row.ticker===ticker && row.net_assets_usd>0);
   const japan = japanMappings[ticker];
   const attributes = [info.market, info.geography_ja, info.asset_ja, info.sector_ja, info.strategy_ja, info.segment_ja, info.maturity_ja, info.index,
     info.leverage == null ? null : `${info.leverage}×`].filter(Boolean).map(groupName).map(safe).join(' · ');

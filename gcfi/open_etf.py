@@ -321,6 +321,7 @@ def collect_open(today, output, sec_client=None):
     describe_funds(labels)
     used = {ticker for edition in editions for ticker in edition['funds']}
     sec = collect_filings(profiles, saved.get('sec', {}), today, sec_client)
+    sec['reported_assets'] = [row for row in sec['reported_assets'] if row['ticker'] in used]
     market = load_market(today)
     exposure = {edition['date']: equity_liquidity(lookthrough(edition, sec['filings']), market)
                 for edition in editions}
