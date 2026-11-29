@@ -8,6 +8,7 @@ from statistics import mean, median
 
 from scipy.stats import binomtest
 
+from gcfi.analysis import holm
 from gcfi.patterns import flow_z, wilson
 from gcfi.video_evidence import analogues, describe_analogues, observed_flows
 
@@ -208,13 +209,11 @@ def research(etfs, profiles, returns, day):
                         'status':'研究中',
                         'reason':('独立比較の30組基準に未達' if test['non_tied_pairs']<MIN_PAIRS
                                  else '公表時刻・執行条件の前向き確認が必要')})
-    running = 0.
-    for i,item in enumerate(sorted(studies,key=lambda row:row['holdout']['p'] or 1.)):
-        raw = item['holdout']['p']
-        running = max(running, min(1.,(len(studies)+1-i)*(raw if raw is not None else 1.)))
+    pvalues = [item['holdout']['p'] for item in studies]
+    for item, raw, adjusted in zip(studies, pvalues, holm([p if p is not None else 1. for p in pvalues])):
         if raw is not None:
-            item['adjusted_p'] = running
-            if running>.05:
+            item['adjusted_p'] = adjusted
+            if adjusted > .05:
                 item['reason'] = '多重検定補正後の基準未達'
     return {'schema':SCHEMA, 'as_of':day, 'split':CUTOFF, 'research_only':True, 'accepted':0,
             'coverage':cover, 'observations':len(rows), 'holdout_observations':len(holdout),

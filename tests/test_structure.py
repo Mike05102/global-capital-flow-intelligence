@@ -1,8 +1,9 @@
 """Regression checks for ETF identity, time separation, and allocation claims."""
 from dataclasses import replace
 import unittest
+from unittest.mock import patch
 
-from gcfi.structure import Observation, allocations, emitted, independent_peer, matched, nonoverlap
+from gcfi.structure import Observation, allocations, emitted, independent_peer, matched, nonoverlap, research
 
 
 def sample(day='2026-05-01', stop='2026-05-08', ticker='IHI', reaction=.004):
@@ -53,6 +54,19 @@ class StructuralTests(unittest.TestCase):
         self.assertAlmostEqual(observed['coverage'],45/200)
         self.assertEqual(observed['source'],source['source'])
         self.assertEqual(observed['top'][0]['name'],'Company 9')
+
+    def test_multiple_testing_counts_all_eight_prespecified_conditions(self):
+        def cohort_result(_rows, key, _direction):
+            pvalue = {'outflow_resilience': .006, 'inflow_resistance': .008}.get(key)
+            count = 30 if pvalue is not None else 0
+            return {'pairs':count, 'non_tied_pairs':count, 'effect_pp':1., 'p':pvalue}
+
+        with patch('gcfi.structure.observations', return_value=([], {})), \
+                patch('gcfi.structure.cohort', side_effect=cohort_result):
+            studies = research({}, {}, {}, '2026-11-25')['hypotheses']
+        self.assertAlmostEqual(studies[0]['adjusted_p'], .048)
+        self.assertAlmostEqual(studies[1]['adjusted_p'], .056)
+        self.assertIsNone(studies[2]['adjusted_p'])
 
 
 if __name__ == '__main__':
