@@ -39,7 +39,7 @@
 | G06-03 | 一部 | `gcfi/analysis.py`、`web/etf-analysis.mjs` | FRED・NEXT FUNDS | 為替参考に全指標、東証NAVに一部 | 指標・Wilson・DDを検証 | 参考結果公開 | 約定ベース・全モデル同一評価 | [AT-G06-03](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G06-04 | 一部 | `gcfi/analysis.py`、`web/etf-analysis.mjs`、`web/open-etf.mjs` | NEXT FUNDS・FRED | 東証NAV 37組で有意な増分なし | Holmと比較を検証 | NO TRADE公開 | 約定ベース、銘柄横断のファミリー、多重検定の全設計 | [AT-G06-04](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G07-01 | 一部 | `web/open-etf.mjs`、`web/index.html` | JPX・NEXT FUNDS | 東証候補4銘柄と参照指数対応例 | 上場一覧を照合 | 一部公開 | 日本株・外国株全体、国内暗号資産・テーマ網羅 | [AT-G07-01](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
-| G07-02 | 一部 | `gcfi/brokers.py`、`web/open-etf.mjs` | マネックス証券・楽天証券 | マネックス706件（資料日11月27日）、楽天15件（無料対象）のローカル取得 | 正確なコード・取得障害の単体試験合格 | 楽天の現物対象10銘柄を公開確認。マネックスは Actions の403を確認し、保存済み記録を表示する版を公開検証中 | マネックスの自動更新、日本株・個別外国株・全ETF・注文可否、継続運用 | [AT-G07-02](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
+| G07-02 | 一部 | `gcfi/brokers.py`、`web/open-etf.mjs` | マネックス証券・楽天証券 | マネックス706件（資料日11月27日）、楽天15件（無料対象）のローカル取得 | 正確なコード・取得障害の単体試験合格 | 楽天の現物対象10銘柄を公開確認。マネックスは Actions の403時に監視集合と一致する保存済み4銘柄を公開確認 | マネックスの自動更新、日本株・個別外国株・全ETF・注文可否、継続運用 | [AT-G07-02](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G07-03 | 一部 | `web/index.html`、`web/open-etf.mjs` | JPX・ETFIQ | 監視対象、流入、ETF詳細 | 本番表示確認 | 監視のみ公開 | 検定合格候補と評価項目の検証 | [AT-G07-03](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G08-01 | 一部 | `web/index.html`、`web/style.css`、`tests/browser_check.py` | 公開サイト | iPhone 13相当の縦横試験 | ブラウザ試験済み | 既存UI公開 | 参考画像との照合、実機、用語の全画面対応 | [AT-G08-01](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
 | G08-02 | 一部 | `web/open-etf.mjs`、`web/app.js` | ETFIQ・財務省・SEC | 実データで期間切替と動的図 | ブラウザ操作試験 | 既存モード稼働 | 個別株・全地域・サブセクター切替の拡張、検証済直接経路 | [AT-G08-02](ACCEPTANCE_TESTS.md) の条件と基準版ログ。全条件の合格証拠待ち。 |
@@ -64,3 +64,5 @@
 
 - [実装 13aa11d の実行ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46204302735)。44件の台帳検査、Python 20件、ETF JavaScript 試験、iPhone 13 相当の縦横、公開コミット照合を確認。対象は G07-02、G10-01、G10-02、G10-03。
 - G07-02 の本番データでは楽天の掲載対象10銘柄を照合。マネックスは GitHub Actions 内で HTTP 403。別の実行環境で公式 CSV から取得した6銘柄の掲載事実のみを取得日時・資料日付きで保存し、403 時に30日間まで期限付きで表示する。自動取得の成功とは扱わない。
+
+- [実装 b036d3c の公開ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46206173894)。台帳・Python 21件・JavaScript・縦横操作・公開照合が成功。公開JSONで楽天10銘柄とマネックスの保存済み4銘柄を確認し、両社にSPY・QQQの掲載記録がある。マネックスの資料日は2026-11-27。売買判定は NO TRADE。
