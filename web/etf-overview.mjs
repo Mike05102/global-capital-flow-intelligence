@@ -38,6 +38,16 @@ export const aumRange = (row) => {
   return [numerator/rounded,numerator/(rounded+.005),numerator/(rounded-.005)];
 };
 export const aum = (row) => aumRange(row)?.[0] ?? null;
+export const WINDOW_DAYS=[7,28,91,182,364];
+
+export function fundTimeline(data,sessions,end,ticker) {
+  const calendar=[...new Set([...(data.context?.calendar ?? []),...sessions.keys()])].filter((day) => day<=end).sort();
+  const standard = data.profiles[ticker]?.daily_single_session ? data.profiles[ticker].daily : [];
+  const tape = new Map([...(data.supplemental?.[ticker]?.daily ?? []),...standard]);
+  const verified = data.context?.verified_fund_flows?.[ticker]?.values ?? {};
+  const values=calendar.map((day) => flowAt(sessions.get(day)?.funds[ticker],verified[day] ?? tape.get(day)));
+  return {calendar,values};
+}
 
 export function windowMetrics(days, flows) {
   const latest = flows.at(-1);
@@ -61,7 +71,7 @@ export function windowMetrics(days, flows) {
   }
   const dayMs=86400000;
   const end=Date.parse(currentDay), first=Date.parse(days[0]);
-  const ratios=Object.fromEntries([7,28,91].map((distance) => {
+  const ratios=Object.fromEntries(WINDOW_DAYS.map((distance) => {
     const cutoff=end-distance*dayMs;
     const window=flows.filter((_,i) => Date.parse(days[i])>cutoff);
     const result=first<=cutoff && window.length && window.every(Number.isFinite)
@@ -141,8 +151,8 @@ function heat(entries, selectGroup, selected) {
   $('flow-heat-grid').replaceChildren(...(cards.length ? cards : [el('p','該当データがありません。','note')]));
 }
 
-function candidates(sessions) {
-  const current = Object.entries(sessions.at(-1).funds);
+function candidates(sessions, subset) {
+  const current = subset ? subset.map(({ticker,row}) => [ticker,row]) : Object.entries(sessions.at(-1).funds);
   const significant = (rows, polarity) => rows
     .filter(([,row]) => polarity*(amount(row) ?? 0)>0)
     .sort((a,b) => polarity*(b[1][0]-a[1][0]))
@@ -172,10 +182,14 @@ function fundMap(data, cohort, onSelect) {
   const canvas = $('fund-map-canvas');
   const nodes = $('fund-map-nodes');
   const root = $('fund-map');
-  const all = [...cohort.out,...cohort.in];
-  const observations = data.sessions.flatMap(({funds}) => all.map((ticker) => funds[ticker]));
-  const assetsScale = Math.max(1,...observations.map((row) => aum(row) ?? 0));
-  const flowScale = Math.max(1,...observations.map((row) => Math.abs(amount(row) ?? 0)));
+  let cohortIn=cohort, assetsScale, flowScale;
+  function scaleFor(group) {
+    const all=[...group.out,...group.in];
+    const observations=data.sessions.flatMap(({funds}) => all.map((ticker) => funds[ticker]));
+    assetsScale=Math.max(1,...observations.map((row) => aum(row) ?? 0));
+    flowScale=Math.max(1,...observations.map((row) => Math.abs(amount(row) ?? 0)));
+  }
+  scaleFor(cohort);
   let entries = [], frame = 0, visible = false, edition, lastEdition, active;
   const narrow = () => root.clientWidth < 630;
   function redraw() {
@@ -188,7 +202,7 @@ function fundMap(data, cohort, onSelect) {
     const small = narrow();
     const columns = small ? [.21,.79] : [.115,.32,.68,.885];
     entries = columns.flatMap((x,col) => {
-      const side = col < columns.length/2 ? cohort.out : cohort.in;
+      const side = col < columns.length/2 ? cohortIn.out : cohortIn.in;
       const offset = small ? 0 : col%2*5;
       return side.slice(offset, offset+(small ? 6 : 5)).map((ticker,i,rows) => {
         const y = (i+.85)/(rows.length+.6);
@@ -203,7 +217,7 @@ function fundMap(data, cohort, onSelect) {
         button.title = `${description(ticker,data.labels)} · ${cash(amount(row))} · 起点純資産 ${cash(aum(row),false)}${detail}`;
         button.append(el('small',cash(amount(row)),`node-amount ${direction(amount(row))}`));
         button.addEventListener('click',() => onSelect(ticker));
-        return {x,y,row,previous:lastEdition?.funds[ticker],button};
+        return {x,y,row,ticker,previous:lastEdition?.funds[ticker],button};
       });
     });
     nodes.replaceChildren(...entries.map(({button}) => button));
@@ -278,10 +292,21 @@ function fundMap(data, cohort, onSelect) {
     if (visible && !motion.matches && !document.hidden && !root.hidden) frame=requestAnimationFrame(draw);
   }
   new ResizeObserver(reflow).observe(root);
+  canvas.addEventListener('pointerup',(event) => {
+    const bounds=canvas.getBoundingClientRect();
+    const radius=narrow() ? 21 : 28;
+    const point=entries.find(({x,y}) => Math.hypot(event.clientX-bounds.left-x*bounds.width,
+      event.clientY-bounds.top-y*bounds.height+radius+9)<=radius+6);
+    if(point) onSelect(point.ticker);
+  });
   new IntersectionObserver(([entry]) => { visible=entry.isIntersecting; redraw(); }).observe(root);
   document.addEventListener('visibilitychange',redraw);
   motion.addEventListener('change',redraw);
-  return (index, ticker) => {
+  return (index, ticker, group) => {
+    if(group!==cohortIn) {
+      cohortIn=group ?? cohort;
+      scaleFor(cohortIn);
+    }
     const next = data.sessions[index];
     if (next !== edition) {
       lastEdition=edition;
@@ -333,12 +358,12 @@ function drawChart(canvas, values, bars) {
   });
 }
 
-export function homeOverview(data, showFund, filterGroup) {
+export function homeOverview(data, showFund, filterGroup, selectRow, bookmarks) {
   const cohort = candidates(data.sessions);
   const choices = [...new Set([...cohort.in,...cohort.out])];
   const select = $('flow-chart-fund');
   let ticker = choices[0] ?? Object.keys(data.sessions.at(-1).funds)[0];
-  let index = data.sessions.length-1, entries = [], prices = {}, bars = [], mode = 'fund', selected;
+  let index = data.sessions.length-1, entries = [], prices = {}, bars = [], mode = 'fund', selected, scoped;
   const clock = new Intl.DateTimeFormat('ja-JP',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tokyo'});
   let charts = [];
   const chartsResize = new ResizeObserver(() => {
@@ -348,7 +373,8 @@ export function homeOverview(data, showFund, filterGroup) {
   function selectFund(next, scroll=false) {
     if (!data.labels[next]) return;
     ticker=next;
-    if (mode==='fund') updateMap(index,ticker);
+    if (mode==='fund') updateMap(index,ticker,scoped ?? cohort);
+    selectRow(next);
     rankingBars();
     renderChart();
     if (scroll) {
@@ -398,7 +424,7 @@ export function homeOverview(data, showFund, filterGroup) {
     }
     selector.value=item.id;
     const latest=item.values.filter(([,value]) => value!=null).at(-1)?.[0] ?? '欠測';
-    note.textContent=`${item.basis} · 最新の観測 ${latest} · 取得 ${clock.format(new Date(item.retrieved_at))} JST${item.archived ? ' · 確認済み保存版' : ''} · 異なる公表系列は合算しません。 `;
+    note.textContent=`${item.basis} · 最新の観測 ${latest} · 公表 ${item.published_at ? clock.format(new Date(item.published_at))+' JST' : item.published_date ?? '未確認'} · 取得 ${clock.format(new Date(item.retrieved_at))} JST${item.archived ? ' · 確認済み保存版' : ''} · 異なる公表系列は合算しません。 `;
     const source=el('a','出典');
     source.href=item.source;
     note.append(source);
@@ -418,14 +444,32 @@ export function homeOverview(data, showFund, filterGroup) {
     });
     select.replaceChildren(...options);
     select.value=ticker;
-    const records=data.sessions.slice(0,index+1);
+    const records=new Map(data.sessions.slice(0,index+1).map((session) => [session.date,session]));
+    const end=data.sessions[index].date;
+    const {calendar,values}=fundTimeline(data,records,end,ticker);
+    const {ratios}=windowMetrics(calendar,values);
+    const maxFlow=Math.max(1,...Object.values(ratios).filter(Number.isFinite).map(Math.abs));
+    $('flow-window-chart').replaceChildren(...WINDOW_DAYS.map((days) => {
+      const flow=ratios[days], width=50*Math.abs(flow ?? 0)/maxFlow;
+      const row=el('div',null,'flow-window-row'), track=el('span',null,'flow-window-track');
+      track.setAttribute('aria-hidden','true');
+      if(Number.isFinite(flow)) {
+        const fill=el('i',null,direction(flow));
+        fill.style.width=`${width}%`;
+        fill.style.left=`${flow<0 ? 50-width : 50}%`;
+        track.append(fill);
+      }
+      row.append(el('span',`${days/7}週間`),track,el('strong',cash(flow),direction(flow)));
+      return row;
+    }));
     const price=prices[ticker]?.points ?? {};
-    let running=0, complete=true;
-    const points = records.map(({date,funds}) => {
-      const flow=amount(funds[ticker]);
-      complete &&= flow!=null;
+    let running=0, complete=true, started=false;
+    const points = calendar.map((date,i) => {
+      const flow=values[i];
+      started ||= flow!=null;
+      complete &&= !started || flow!=null;
       if (complete) running+=flow;
-      return {date,flow,cum:complete ? running : null,assets:aum(funds[ticker]),price:price[date] ?? null};
+      return {date,flow,cum:started && complete ? running : null,assets:aum(records.get(date)?.funds[ticker]),price:price[date] ?? null};
     }).slice(-32);
     const metrics = [
       ['flow','推定流入・流出',cash,true],['cum','収録開始からの累積フロー',cash,false],
@@ -455,7 +499,7 @@ export function homeOverview(data, showFund, filterGroup) {
     }
     $('flow-history-table').replaceChildren(table);
     const note=$('flow-chart-note');
-    note.textContent='累積は収録開始から。途中に欠測があると、以後の累積は欠測になります。価格の参考は分配込みで、取引所終値は未掲載です。';
+    note.textContent=`${description(ticker,data.labels)} · ${end}。横棒は各期間の累積。時系列の累積は最初に取得した値からで、途中に欠測があると以後は欠測です。価格の参考は分配込み総収益指数です。`;
     if (prices[ticker]?.source?.startsWith('https://etfiq.com/')) {
       const link=el('a','ETFIQ 総収益指数');
       link.href=prices[ticker].source;
@@ -465,7 +509,13 @@ export function homeOverview(data, showFund, filterGroup) {
     detail.type='button';
     detail.addEventListener('click',() => showFund(ticker));
     note.append(' ',detail);
+    const favorite=el('button',bookmarks.isFavorite(ticker) ? 'お気に入りを解除' : 'お気に入りに登録','table-link');
+    favorite.type='button';
+    favorite.setAttribute('aria-pressed',String(bookmarks.isFavorite(ticker)));
+    favorite.addEventListener('click',() => bookmarks.toggleSaved('funds',ticker,description(ticker,data.labels)));
+    note.append(' ',favorite);
   }
+  document.addEventListener('gcfi:bookmarks-changed',renderChart);
   select.addEventListener('change',() => selectFund(select.value));
   $('flow-heat-group').addEventListener('change',() => heat(entries,selectGroup,selected));
   $('flow-reference-period').addEventListener('change',renderReferences);
@@ -475,18 +525,19 @@ export function homeOverview(data, showFund, filterGroup) {
     prices=document.series ?? {};
     renderChart();
   }).catch(() => {});
-  return {selectFund, update(next,funds,nextMode,ranked,filter) {
+  return {selectFund, update(next,funds,nextMode,ranked,filter,subset) {
     index=next;
     entries=funds;
     bars=ranked.slice(0,6);
     mode=nextMode;
     selected=filter;
+    scoped=subset && candidates(data.sessions,subset);
     $('fund-map').hidden=mode!=='fund';
     $('open-network').hidden=mode==='fund';
     $('map-caption').textContent=mode==='fund'
-      ? '最新号の流入・流出上位を固定して再生します。塗り円は日ごとの起点純資産（AUM）概算、色付きの輪はフローだけを加減した演出です。小さい点はAUM欠測。仮想資金プールとの破線は模式図です。'
+      ? `${scoped ? '絞り込み内で対象日の流入・流出上位を表示します。' : '最新号の流入・流出上位を固定して再生します。'}塗り円の面積は日ごとの起点純資産（AUM）概算、色付きの輪はフロー分の演出です。小さい点はAUM欠測。仮想資金プールとの破線は模式図です。`
       : 'この分類の推定流出入を表示します。線は模式図で、表示対象間の直接経路は未確認です。';
-    if (mode==='fund') updateMap(index,ticker);
+    if (mode==='fund') updateMap(index,ticker,scoped ?? cohort);
     summary(entries);
     heat(entries,selectGroup,selected);
     rankingBars();

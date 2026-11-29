@@ -45,7 +45,7 @@ def summarize(entries, labels, dimension):
                    for name, values in groups.items()), key=lambda row: (-abs(row['net']), row['name']))
 
 
-def market_edition(etfs, calendar):
+def market_edition(etfs, calendar, histories=None):
     labels, sessions = etfs['labels'], etfs['sessions']
     if not sessions:
         return None
@@ -76,7 +76,7 @@ def market_edition(etfs, calendar):
                                        'aum': aum_range(funds.get(ticker))}
                                for ticker in cohort}})
     groups = {}
-    for dimension in ('region_ja','sector_ja','asset_ja'):
+    for dimension in ('region_ja','sector_ja','segment_ja','asset_ja'):
         now = summarize(current,labels,dimension)
         groups[dimension] = [group for group in now if group['name'] != '分類未確認'][:5]
 
@@ -88,6 +88,29 @@ def market_edition(etfs, calendar):
 
     comparable = current.keys() & before.keys()
     matched_change = fsum(current[t] - before[t] for t in comparable) if comparable else None
+    period_example = None
+    if histories:
+        as_of = date.fromisoformat(latest['date'])
+        spans = {weeks:[day for day in days if (as_of-timedelta(weeks=weeks)).isoformat()<day<=latest['date']]
+                 for weeks in (1,4,13)}
+        complete = []
+        for ticker, source in histories.items():
+            if ticker not in current:
+                continue
+            points_by_day = dict(source['daily'])
+            figures = {}
+            for weeks, period in spans.items():
+                points = [valid_flow(by_date[day]['funds'][ticker]) if ticker in by_date.get(day,{}).get('funds',{}) else points_by_day.get(day)
+                          for day in period]
+                if period and days[0] <= (as_of-timedelta(weeks=weeks)).isoformat() and None not in points:
+                    figures[str(weeks)] = fsum(points)
+            if len(figures)==len(spans):
+                complete.append((ticker,figures))
+        if complete:
+            code,figures = max(complete,key=lambda pair:(any(v<0 for v in pair[1].values())
+                                                         and any(v>0 for v in pair[1].values()),
+                                                         abs(current[pair[0]]),pair[0]))
+            period_example = {'ticker':code,'name':fund_label(code,labels),'values':figures}
     return {'schema':'market-map-v1','date':latest['date'],'prior':previous,'coverage':len(current),
             'net':fsum(current.values()),'gross_in':fsum(v for v in current.values() if v>0),
             'gross_out':fsum(v for v in current.values() if v<0),'change':matched_change,
@@ -95,7 +118,8 @@ def market_edition(etfs, calendar):
             'leaders':{'in':[fund(t) for t in rises[:4]],'out':[fund(t) for t in falls[:4]]},
             'cohort':{'out':falls[:10],'in':rises[:10]},
             'names':{t:fund_label(t,labels) for t in cohort},
-            'classification':{t:{key:labels[t].get(key) for key in ('region_ja','sector_ja')} for t in cohort},
+            'classification':{t:{key:labels[t].get(key) for key in ('region_ja','sector_ja','segment_ja')} for t in cohort},
+            'period_example':period_example,
             'tape':tape,
             'source':etfs['credit']['page'],'source_edition':latest['source']}
 
@@ -168,13 +192,14 @@ def compatible_history(items):
     return [{'id':key,'name':tic_labels.get(key,item['name']),'frequency':'週次' if item['kind']=='flow' else '月次',
              'basis':bases[item['kind']],
              'currency':item['unit'],'source':item['source_page'],'retrieved_at':item['rows'][-1]['retrieved_at'],
+             'published_date':item['rows'][-1].get('published_date'),'published_at':item['rows'][-1].get('published_at'),
              'values':[[row['period_end'],row['net_flow']] for row in item['rows'][-96:]]}
             for key,item in selected]
 
 
 def write_flow_context(output, market, etfs, returns, today, profiles=None):
     latest = etfs['sessions'][-1]['date'] if etfs['sessions'] else ''
-    calendar = sorted(day for day in returns.get('SPY',{}).get('points',{}) if day<=latest)[-130:]
+    calendar = sorted(day for day in returns.get('SPY',{}).get('points',{}) if day<=latest)[-320:]
     fx = market.get('DEXJPUS',{}).get('rows',[])
     yen = {row['period_end']:row['price'] for row in fx[-180:] if row['status']=='observed' and row['price']>0}
     verified = {ticker:{'source':profile['source'],'retrieved_at':profile['retrieved_at'],
@@ -185,4 +210,4 @@ def write_flow_context(output, market, etfs, returns, today, profiles=None):
               'verified_fund_flows':verified,
               'fx_source':FRED_PAGE+'DEXJPUS','references':compatible_history(market)+fed_quarterly(today)}
     (output/'flow-context.json').write_text(json.dumps(public,ensure_ascii=False,allow_nan=False,separators=(',',':')))
-    return market_edition(etfs,calendar)
+    return calendar

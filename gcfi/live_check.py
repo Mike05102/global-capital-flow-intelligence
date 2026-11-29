@@ -26,11 +26,15 @@ def verify_live(base, revision):
             etfs = json.loads(fetch('etf-open.json'))
             charts = json.loads(fetch('etf-chart.json'))['series']
             context = json.loads(fetch('flow-context.json'))
+            beginner = json.loads(fetch('market-start.json'))
+            histories = json.loads(fetch('flow-history.json'))
             page = fetch('')
             sections = [page.find(f'id="{name}"'.encode()) for name in (
-                'fund-map', 'flow-summary', 'flow-ranking', 'flow-trends', 'flow-heatmap', 'detail-analysis')]
+                'market-start', 'fund-map', 'flow-summary', 'flow-ranking', 'flow-trends', 'flow-heatmap', 'detail-analysis')]
             if (not charts or not etfs['labels'] or sections[0] < 0 or sections != sorted(set(sections))
                     or not context['calendar'] or context['date'] != etfs['sessions'][-1]['date']
+                    or beginner['date']!=context['date'] or histories['as_of']!=context['date']
+                    or len(beginner['comparison'])!=3 or not histories['history']
                     or any(not item.get('ja') for item in etfs['labels'].values())):
                 raise ValueError('Published homepage or Japanese names are incomplete')
             briefing = json.loads(fetch('reports/index.json'))

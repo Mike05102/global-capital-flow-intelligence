@@ -13,6 +13,7 @@
   <script type="module" src="./briefing.mjs"></script>
   <script type="module" src="./open-etf.mjs"></script>
   <script type="module" src="./navigation.mjs"></script>
+  <script type="module" src="./starter.mjs"></script>
 </head>
 <body>
   <header class="masthead">
@@ -24,11 +25,33 @@
   <main>
     <section id="world-etf" class="flow-home">
       <div class="section-head"><div><p class="eyebrow">ETF CAPITAL FLOWS</p><h1>世界の資金フロー</h1></div><span class="badge cyan">米国上場ETF</span></div>
+      <section id="market-start" class="panel starter" aria-labelledby="starter-title">
+        <div class="section-head"><div><h2 id="starter-title">お金はどこへ向かった？</h2><p>世界の主な資金の動きと、前回からの変化を5分で確認できます。</p></div>
+          <div class="starter-mode" role="group" aria-label="表示モード"><button type="button" id="mode-simple" aria-pressed="true">かんたん</button><button type="button" id="mode-detailed" aria-pressed="false">詳細分析</button></div></div>
+        <p class="note" id="starter-time" role="status">観測日を確認中…</p>
+        <div id="starter-headlines" class="starter-cards"></div>
+        <h3>前回・1週間前・4週間前との違い</h3>
+        <div id="starter-changes" class="starter-cards"></div>
+        <p class="note">各比較は両方の日に金額があるファンドだけを集計します。比較日は期間の基準日以前の直近取引日です。</p>
+        <details id="starter-unusual"><summary>通常より大きく動いたファンド</summary><p class="note">過去20取引日のフローの大きさの中央値と比較します。</p><div id="starter-anomalies" class="starter-list"></div></details>
+        <details id="starter-glossary"><summary>用語の意味</summary><dl class="starter-glossary">
+          <div><dt>純流入</dt><dd>流入額から流出額を引いた金額。マイナスは流出超です。</dd></div>
+          <div><dt>純資産総額（AUM）</dt><dd>ファンドが保有する資産から負債を引いた金額。流入率に基づく逆算値は概算と表示します。</dd></div>
+          <div><dt>資金流入率</dt><dd>ファンドの純資産総額に対する純流入額の割合。</dd></div>
+          <div><dt>平常比</dt><dd>今回のフローの大きさが、直前20取引日の中央値の何倍かを表します。</dd></div>
+          <div><dt>累積フロー</dt><dd>期間内の純流入額の合計。必要な観測が欠けた場合は欠測です。</dd></div>
+        </dl></details>
+        <details id="starter-saved"><summary>お気に入り・関心テーマ</summary>
+          <div class="filters"><label>関心テーマ <select id="starter-theme"></select></label><button id="starter-save-theme" type="button" disabled>登録</button></div>
+          <div id="starter-bookmarks" class="starter-list"></div><p class="note" id="starter-storage" role="status">このブラウザに保存します。</p>
+        </details>
+      </section>
       <p class="muted" id="open-state" role="status">ETF フローを読み込み中…</p>
       <div id="open-market" hidden>
         <article class="panel home-map">
           <div class="section-head panel-head"><h2>動的資金フローマップ</h2><span class="badge amber">日次推定</span></div>
-          <div class="time-control"><label>表示 <select id="open-mode"><option value="fund">ファンドマップ</option><option value="sankey">流入・流出サンキー</option><option value="sector">業種</option><option value="region">国・地域</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option><option value="maturity">債券の満期区分</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" for="open-time" aria-live="polite"></output></div>
+          <div class="time-control"><label>表示 <select id="open-mode"><option value="fund">ファンドマップ</option><option value="sankey">流入・流出サンキー</option><option value="sector">業種</option><option value="region">地域</option><option value="country">国</option><option value="asset">資産</option><option value="segment">サブセクター</option><option value="equity">個別株の推定配分</option><option value="index">連動指数</option><option value="strategy">投資戦略</option><option value="maturity">債券の満期区分</option></select></label><button type="button" id="open-play">再生</button><label>対象日 <input type="range" id="open-time" min="0" value="0"></label><output id="open-day" for="open-time" aria-live="polite"></output></div>
+          <button type="button" id="map-scope" hidden></button>
           <div id="fund-map">
             <canvas id="fund-map-canvas" aria-hidden="true"></canvas>
             <div id="fund-map-nodes" aria-label="ファンドマップの銘柄"></div>
@@ -61,6 +84,7 @@
         <article class="panel" id="flow-trends">
           <div class="section-head"><h2>資金と価格の時系列</h2><label>ファンド <select id="flow-chart-fund"></select></label></div>
           <p class="note" id="flow-chart-note">ランキングとマップからも銘柄を選べます。</p>
+          <div id="flow-window-chart" class="flow-window-chart" aria-label="期間別の累積フロー"></div>
           <div id="flow-charts" class="flow-charts"></div>
           <details class="spaced"><summary>グラフの値を表で見る</summary><div class="table-scroll" id="flow-history-table"></div></details>
           <details class="spaced" id="flow-period-details"><summary>週次・月次・四半期の公表系列を比較</summary>

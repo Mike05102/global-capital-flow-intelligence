@@ -8,6 +8,8 @@ on:
     # Poll across the US and Japanese reporting windows. Network TTLs
     # differ by source and remain separate from publication cadence.
     - cron: '17 2,6,10,14,18,22 * * *'
+    # ETFIQ posts after US trading. Run a lightweight comparison hourly in that window.
+    - cron: '47 1-11 * * 2-6'
 
 permissions:
   contents: read
@@ -22,6 +24,8 @@ jobs:
     if: ${{ github.event.repository.full_name == 'Mike05102/global-capital-flow-intelligence' && github.event.repository.visibility == 'public' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      publish: ${{ steps.storage.outputs.publish }}
     env:
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -46,7 +50,18 @@ jobs:
             gcfi-http-v3-
             gcfi-http-v2-
             gcfi-http-v1-
+      - id: release
+        name: Check for a new or revised ETF edition
+        env:
+          ETF_PROBE: ${{ github.event_name == 'schedule' && github.event.schedule == '47 1-11 * * 2-6' }}
+        run: |
+          if [ "$ETF_PROBE" = "true" ]; then
+            python -m gcfi.probe_etf
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Audit requirement coverage
+        if: steps.release.outputs.ready == 'true'
         env:
           PUSH_BEFORE: ${{ github.event.before }}
           EVENT_NAME: ${{ github.event_name }}
@@ -57,32 +72,42 @@ jobs:
             python -m gcfi.audit
           fi
       - run: python -m pip install -r requirements.txt
+        if: steps.release.outputs.ready == 'true'
       - run: python -m unittest discover -s tests -v
-      - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs && node --check web/etf-overview.mjs && node --check web/navigation.mjs
+        if: steps.release.outputs.ready == 'true'
+      - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs && node --check web/etf-overview.mjs && node --check web/navigation.mjs && node --check web/starter.mjs
+        if: steps.release.outputs.ready == 'true'
       - run: node --test tests/*.test.mjs
+        if: steps.release.outputs.ready == 'true'
       - name: Prepare the report text reader, Japanese fonts and media tools
+        if: steps.release.outputs.ready == 'true'
         run: |
           if ! command -v pdftotext || ! command -v ffmpeg || [ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]; then
             sudo apt-get update -q
             sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk ffmpeg
           fi
       - run: python -m gcfi.build
+        if: steps.release.outputs.ready == 'true'
       - run: python -m gcfi.verify dist
+        if: steps.release.outputs.ready == 'true'
       - id: restore-voice
+        if: steps.release.outputs.ready == 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache/voice
           key: gcfi-voice-kokoro-8fbea51e
       - name: Generate and verify the video edition
+        if: steps.release.outputs.ready == 'true'
         timeout-minutes: 15
         run: python -m gcfi.video dist
       - name: iPhone WebKit smoke test
-        if: github.event_name != 'schedule'
+        if: steps.release.outputs.ready == 'true' && github.event_name != 'schedule'
         run: |
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps webkit
           python tests/browser_check.py
       - name: Check free storage limits
+        if: steps.release.outputs.ready == 'true'
         id: storage
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,9 +122,13 @@ jobs:
           # separately from the requirement to run only on public standard runners.
           echo "Artifacts: existing $artifact_usage, gzip estimate $incoming, budget 450000000 bytes"
           if [ "$artifact_total" -gt 450000000 ]; then
-            echo "::error::GCFI Pages publication deferred to stay within the artifact budget"
-            exit 1
+            echo "::warning::GCFI Pages publication deferred to stay within the artifact budget"
+            if [ "${{ github.event_name }}" != schedule ]; then
+              exit 1
+            fi
+            exit 0
           fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
           cache_usage=$(gh api "repos/$GCFI_REPOSITORY/actions/cache/usage" --jq '.active_caches_size_in_bytes')
           mkdir -p .cache/voice
           cache_incoming=$(du -sb .cache/http .cache/voice | awk '{sum += $1} END {printf "%.0f", sum}')
@@ -120,11 +149,13 @@ jobs:
           path: .cache/voice
           key: gcfi-voice-kokoro-8fbea51e
       - uses: actions/upload-pages-artifact@v3
+        if: steps.storage.outputs.publish == 'true'
         with:
           path: dist
           retention-days: 1
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     permissions:

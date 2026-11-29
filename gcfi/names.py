@@ -131,11 +131,11 @@ INDICATORS = {
 }
 TOKENS = {
     r'semiconductor': '半導体株', r's&p 500': 'S&P 500連動', r'nasdaq[- ]?100': 'NASDAQ100連動',
-    r'treasur(?:y|ies)|t-bill': '米国債', r'bitcoin': 'ビットコイン',
-    r'ethereum': 'イーサリアム', r'ultra[- ]short.*bond': '超短期債', r'municipal': '地方債',
+    r'\btreasur(?:y|ies)\b|t-bill': '米国債', r'\bbitcoin\b': 'ビットコイン',
+    r'\bethereum\b': 'イーサリアム', r'ultra[- ]short.*bond': '超短期債', r'\bmunicipal\b': '地方債',
     r'high[- ]yield.*bond': '高利回り債', r'corporate bond': '社債', r'medical (?:device|equipment)': '医療機器株',
-    r'dividend': '配当戦略', r'covered call': 'カバードコール戦略',
-    r'buffer(?:ed)?': '下値保護型', r'money market': '短期金融市場',
+    r'\bdividend\b': '配当戦略', r'covered call': 'カバードコール戦略',
+    r'buffer(?:ed)?': '下値保護型', r'\bmoney market\b': '短期金融市場',
 }
 UNDERLYINGS = {'AAPL':'アップル','AMD':'アドバンスト・マイクロ・デバイセズ','AMZN':'アマゾン',
                'AVGO':'ブロードコム','COIN':'コインベース','GOOG':'アルファベット','GOOGL':'アルファベット',
@@ -144,6 +144,15 @@ UNDERLYINGS = {'AAPL':'アップル','AMD':'アドバンスト・マイクロ・
 NAME_COUNTRIES = {'u.s.':'米国', 'united states':'米国', 'japan':'日本', 'india':'インド',
                   'taiwan':'台湾', 'south korea':'韓国', 'china':'中国', 'brazil':'ブラジル',
                   'mexico':'メキシコ', 'canada':'カナダ'}
+NARROW_THEMES = {
+    r'\b(?:memory (?:chip|semiconductor)|dram)\b': 'メモリー半導体',
+    r'\bsemiconductor (?:manufacturing equipment|equipment)\b': '半導体製造装置',
+    r'\bdata[ -]?cent(?:er|re)s?\b': 'データセンター',
+    r'\b(?:electric (?:power|grid)|power (?:grid|generation))\b': '電力・送配電',
+    r'\buranium\b': 'ウラン関連',
+    r'\b(?:medical devices?|medical equipment)\b': '医療機器',
+    r'\b(?:space (?:industry|economy|exploration)|space exploration)\b': '宇宙',
+}
 
 
 def describe_funds(labels):
@@ -166,7 +175,9 @@ def describe_funds(labels):
             explicit = UNDERLYINGS[target[1]]+'株'
         if not asset and (item.get('strategy') == 'company' or target and target[1] in UNDERLYINGS):
             asset = '株式'
-        sub = theme or (segment if (item.get('segment') or '').startswith('sector-') else None)
+        exact_theme = next((ja for pattern,ja in NARROW_THEMES.items() if re.search(pattern,formal,re.I)),None)
+        sub = exact_theme or theme or (segment if (item.get('segment') or '').startswith('sector-') else None)
+        theme_basis = '正式名称に明記' if exact_theme else '提供元テーマ' if theme else '提供元分類'
         maturity = None
         term = item.get('segment','') or ''
         if asset == '債券':
@@ -197,7 +208,7 @@ def describe_funds(labels):
         label = FUNDS.get(code)
         basis = '確認済み個別辞書' if label else '正式名称・提供元分類'
         if not label:
-            label = explicit or theme or segment or strategy or asset
+            label = exact_theme or explicit or theme or segment or strategy or asset
             if label:
                 if theme and label == theme and asset == '株式':
                     label += '株'
@@ -216,6 +227,8 @@ def describe_funds(labels):
                     country_ja=geography if geography in COUNTRIES else None,
                     region_ja=REGION.get(geography), geography_ja=geography,
                     sector_ja=item.get('sector'), segment_ja=sub or segment,
+                    segment_basis=theme_basis if sub or segment else None,
+                    related_themes=[theme] if theme and exact_theme and theme!=exact_theme else [],
                     strategy_ja=strategy, maturity_ja=maturity,
                     index_ja=INDICES.get(str(item.get('index') or '').casefold()))
 

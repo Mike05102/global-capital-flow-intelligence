@@ -9,8 +9,10 @@ from gcfi.video_scene import (AMBER, CORAL, CYAN, MUTED, WHITE, backdrop, box, d
                               glow_path, hint)
 from gcfi.video_story import Beat, Chapter, day_ja
 
-SCENES = ('market', 'map', 'regions', 'sectors', 'funds', 'history')
+SCENES = ('market', 'map', 'regions', 'sectors', 'themes', 'funds', 'history')
 SUBJECT = '米国上場ETF市場'
+READINGS = {'SPY':'エス・ピー・ワイ','EFA':'イー・エフ・エー','QQQ':'キュー・キュー・キュー','SOXX':'ソックス',
+            'SGOV':'エス・ガブ','TLT':'ティー・エル・ティー','IVV':'アイ・ブイ・ブイ','IHI':'アイ・エイチ・アイ'}
 
 
 def display(value):
@@ -64,7 +66,8 @@ def sections(edition, *, detailed):
         value=lead['net']
         sound=(f'約{spoken(value)}が流入しました。' if value>0 else
                f'約{spoken(value)}が流出しました。' if value<0 else '収支は均衡しました。')
-        items_text = [Beat(topic,f'{name}の推定純流入は{display(value)}。',f'{name}では、{sound}')]
+        label='人工知能' if name=='AI' else name.replace('AI','エーアイ')
+        items_text = [Beat(topic,f'{name}の推定純流入は{display(value)}。',f'{label}では、{sound}')]
         if detailed:
             items_text.append(Beat(topic,f'{name}の流入側は{display(lead["in"])}、流出側は{display(lead["out"])}です。',
                                    f'この分類の流入側は約{spoken(lead["in"])}。流出側は約{spoken(lead["out"])}でした。'))
@@ -76,11 +79,20 @@ def sections(edition, *, detailed):
     focus = edition['focus']
     code = focus['ticker']
     flow=focus['flow']
-    sound=(f'{code}に、約{spoken(flow)}が流入しました。' if flow>0 else
-           f'{code}から、約{spoken(flow)}が流出しました。' if flow<0 else
-           f'{code}の純流入はゼロでした。')
+    name=READINGS.get(code,'このファンド')
+    sound=(f'{name}に、約{spoken(flow)}が流入しました。' if flow>0 else
+           f'{name}から、約{spoken(flow)}が流出しました。' if flow<0 else
+           f'{name}の純流入はゼロでした。')
     funds = [Beat('rank',f'{focus["name"]}の推定純流入は{display(flow)}。',sound)]
-    history = [Beat('trend','収録日の推定純流入を比較。対象ファンド数は日によって変わります。')]
+    period=edition.get('period_example')
+    if period:
+        values=period['values']
+        text='、'.join(f'{week}週間は{movement(values[week])}' for week in ('1','4','13'))
+        reading='、'.join(f'{word}は{movement(values[week])}' for week,word in
+                         (('1','一週間'),('4','四週間'),('13','十三週間')))
+        history=[Beat('windows',f'{period["name"]}の累積。{text}です。',reading+'です。')]
+    else:
+        history=[Beat('trend','収録日の推定純流入を比較。対象ファンド数は日によって変わります。')]
     if detailed:
         first[0]=Beat('headline',first[0].caption,opening)
         first.extend((
@@ -101,11 +113,15 @@ def sections(edition, *, detailed):
         if edition['change'] is not None:
             history.append(Beat('trend',f'両日に値がある{edition["change_n"]:,}本の合計差は{display(edition["change"])}です。',
                                 f'前回と今回で比較できるファンドをそろえると、合計は{change_spoken(edition["change"])}でした。'))
+        if period:
+            history.extend(Beat('windows',f'{week}週間の累積は{display(values[week])}。',f'この期間は、約{spoken(values[week])}の{movement(values[week])}でした。')
+                           for week in ('1','4','13'))
         history.append(Beat('trend','起点純資産の変化と、設定・解約によるフローを分けて確認します。'))
     return (Chapter('market','市場全体',tuple(first)),Chapter('map','資金の向き',tuple(paths)),
             Chapter('regions','投資対象地域',tuple(compare(regions,'地域'))),
             Chapter('sectors','産業セクター',tuple(compare(sectors,'産業'))),
-            Chapter('funds','ファンド比較',tuple(funds)),Chapter('history','収録日の推移',tuple(history)))
+            Chapter('themes','投資テーマ',tuple(compare(edition['groups']['segment_ja'],'テーマ'))),
+            Chapter('funds','ファンド比較',tuple(funds)),Chapter('history','期間ごとの資金移動',tuple(history)))
 
 
 def nodes_for(edition, area, narrow):
@@ -281,6 +297,22 @@ def renderer(width,height,edition,story):
             hint(draw,pad,y+span+45,available,
                  f'比較可能 {edition["change_n"]:,} 本 · 前回との差 {display(edition["change"])}')
 
+    def period_bars(draw,y):
+        example=edition['period_example']
+        box(draw,(pad,y,pad+available,y+221),True)
+        fit(draw,(pad+12,y+9),example['name'],available-24,22,bold=True)
+        scale=max(1,*map(abs,example['values'].values()))
+        origin=pad+available*.51
+        for i,key in enumerate(('1','4','13')):
+            value=example['values'][key]
+            dy=y+44+i*54
+            color=CYAN if value>=0 else CORAL
+            fit(draw,(pad+12,dy),f'{key}週間',available*.21,18)
+            fit(draw,(pad+available*.77,dy),display(value),available*.21,16,fill=color)
+            draw.line((origin,dy+23,origin,dy+45), fill=MUTED,width=1)
+            right=origin+available*.31*value/scale
+            draw.line((origin,dy+33,right,dy+33),fill=color,width=6)
+
     def render(chapter,at,focus,caption,elapsed):
         image=backdrop(width,height).copy()
         draw=ImageDraw.Draw(image)
@@ -296,12 +328,14 @@ def renderer(width,height,edition,story):
         elif chapter.key=='map':
             network(draw,at,elapsed,True)
             fit(draw,(pad,610 if narrow else 400),'塗り円は起点純資産の概算 · 破線は経路の模式図',available,20,fill=AMBER)
-        elif chapter.key in {'regions','sectors'}:
-            dimension='region_ja' if chapter.key=='regions' else 'sector_ja'
+        elif chapter.key in {'regions','sectors','themes'}:
+            dimension={'regions':'region_ja','sectors':'sector_ja','themes':'segment_ja'}[chapter.key]
             group_table(draw,dimension,130 if narrow else 118,available if narrow else available*.60)
             spotlight(draw,dimension,at,elapsed)
         elif chapter.key=='funds':
             funds_table(draw,132 if narrow else 118)
+        elif focus=='windows' and edition.get('period_example'):
+            period_bars(draw,142 if narrow else 129)
         else:
             history_chart(draw,142 if narrow else 129)
         rail=height-(164 if narrow else 94)

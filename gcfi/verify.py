@@ -11,6 +11,8 @@ from gcfi.open_etf import ARCHIVE, KEEP
 from gcfi.patterns import FORWARD_PROTOCOL, NEW_YORK
 from gcfi.reports import FILES
 from gcfi.flow_dashboard import market_edition, QUARTERLY, FRED_PAGE
+from gcfi.long_history import FILENAME as LONG, LIMIT, accepted
+from gcfi.starter import FILENAME as STARTER, overview
 
 
 def verify(output):
@@ -75,6 +77,23 @@ def verify(output):
                 or not history['retrieved_at'] or not set(history['values']).issubset(context['calendar'])
                 or any(not math.isfinite(value) for value in history['values'].values())):
             raise ValueError('Invalid verified fund flow supplement')
+    supplements = json.loads((output / LONG).read_text())
+    histories = supplements['history']
+    if (len(histories)>LIMIT or supplements['credit']!=etfs['credit']
+            or supplements['as_of']!=(days[-1] if days else None)
+            or any(ticker not in labels or not accepted(ticker,row,days[-1]) or
+                   [day for day,_ in row['daily']] != sorted({day for day,_ in row['daily']}) or
+                   any(day>days[-1] or not math.isfinite(value) for day,value in row['daily'])
+                   for ticker,row in histories.items())):
+        raise ValueError('Public daily history contains unsupported observations')
+    histories = histories | {ticker:{'daily':list(row['values'].items())}
+                             for ticker,row in context['verified_fund_flows'].items()}
+    starter = json.loads((output / STARTER).read_text())
+    expected_overview = overview(etfs,context['calendar'],histories)
+    if starter is not None and expected_overview is not None:
+        expected_overview['built_at'] = starter['built_at']
+    if starter != expected_overview:
+        raise ValueError('Starter briefing does not reconcile to the daily archive')
     if {record['id'] for record in context['references'] if record['frequency']=='四半期'} != set(QUARTERLY):
         raise ValueError('The verified Federal Reserve quarterly archive is incomplete')
     for reference in context['references']:
@@ -196,7 +215,7 @@ def verify(output):
                 or briefing['files'] != FILES or any(row['status'] != '研究中' for row in briefing['patterns'])):
             raise ValueError('Published product references an unsupported ETF signal')
         episode = briefing['episode']
-        if briefing['market_video'] != market_edition(etfs, context['calendar']):
+        if briefing['market_video'] != market_edition(etfs, context['calendar'], histories):
             raise ValueError('Market video evidence does not reconcile to the daily archive')
         actual = sessions[-1]['funds'][episode['fund']]
         if (episode['date'] != days[-1] or episode['amount'] != actual[0] or actual[2] != 'ok'

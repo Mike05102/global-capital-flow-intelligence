@@ -17,6 +17,7 @@ from gcfi.forecast_gate import forecast_coverage
 from gcfi.etf_holdings import lookthrough
 from gcfi.etf_metrics import classify, flow_metrics, same_index_offsets
 from gcfi.names import describe_funds, equity_label
+from gcfi.starter import source_publication
 
 ORIGIN = 'https://etfiq.com'
 LICENSE = ORIGIN + '/license/'
@@ -105,6 +106,7 @@ def daily_snapshot(doc, source, retrieved, today):
     if len(output) < 300:
         raise ValueError('Unexpected reduction in ETFIQ coverage')
     return {'date': day.isoformat(), 'first_seen': retrieved, 'retrieved_at': retrieved, 'source': source,
+            'published_at':source_publication(doc,day.isoformat()),
             'funds': output}, labels
 
 
@@ -206,6 +208,8 @@ def merge_snapshot(sessions, edition):
     if key in sessions:
         previous = sessions[key]
         if previous['funds'] == edition['funds']:
+            if not previous.get('published_at') and edition.get('published_at'):
+                previous['published_at'] = edition['published_at']
             return
         edition['first_seen'] = previous['first_seen']
         original = previous.get('first_values', {}).copy()
@@ -251,13 +255,17 @@ def collect_open(today, output, sec_client=None):
     published_dates = saved.get('published_dates', [])
     state = 'ok'
     live_snapshot, live_outcome = None, 'unavailable'
+    source_checked = utc_now()
     try:
-        body, retrieved, outcome = download(ARCHIVE + 'latest.json', 1800,
+        body, retrieved, outcome = download(ARCHIVE + 'latest.json', 0,
                                             stale_on_error=3 * 86400, with_outcome=True)
         current, current_labels = daily_snapshot(json.loads(body), ARCHIVE + 'latest.json', retrieved, today)
         if sessions and current['date'] < max(sessions):
             raise ValueError('ETFIQ latest moved backwards')
         live_snapshot, live_outcome = current.copy(), outcome
+        source_checked = utc_now()
+        if outcome == 'stale':
+            state = 'stale'
         merge_snapshot(sessions, current)
         labels.update(current_labels)
         archive, _ = download(ARCHIVE, 6 * 3600)
@@ -344,7 +352,8 @@ def collect_open(today, output, sec_client=None):
         increasing = [row for row in rows if row['estimated'] > 0][:6]
         decreasing = [row for row in rows if row['estimated'] < 0][:6]
         network[day] = [[row['display'], row['estimated']] for row in increasing + decreasing]
-    result = {'schema': 1, 'credit': CREDIT, 'state': state, 'checked_at': utc_now(), 'sessions': editions,
+    result = {'schema': 1, 'credit': CREDIT, 'state': state, 'source_state': live_outcome,
+              'checked_at': source_checked, 'sessions': editions,
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
               'profiles': profiles, 'leverage': leverage, 'taxonomy': taxonomy, 'published_dates': published_dates,
               'metrics': flow_metrics(labels, editions, profiles),
