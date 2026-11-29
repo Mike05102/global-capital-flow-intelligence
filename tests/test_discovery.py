@@ -7,7 +7,7 @@ import numpy as np
 from gcfi.discovery import Event, evaluate, peer_signs, split_events
 from gcfi.flow_history import distinct_filings
 from gcfi.narration import clean, reading
-from gcfi.video import SCENES, caption_lines, verify_audio
+from gcfi.video import SCENES, caption_lines, chapter_spans, verify_audio
 from gcfi.video_evidence import amount_ja, analogues, episode
 from gcfi.video_story import chapters
 
@@ -69,6 +69,15 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(amount_ja(36476447959,'円',rounded=True),'364億7,600万円')
         lines=caption_lines(f'医療機器ETFから推定で約{label}が流出しました。')
         self.assertTrue(any(label in line for line in lines))
+
+    def test_documentary_timing_gives_the_single_sentence_opening_a_shorter_slot(self):
+        speeches=[[7.],[6.,6.,5.],[7.,8.],[9.,10.,10.],[8.,7.,8.],[5.,8.]]
+        spans, pause=chapter_spans(speeches,180)
+        self.assertAlmostEqual(sum(spans),180.)
+        self.assertLess(spans[0],14)
+        self.assertGreater(spans[3],38)
+        self.assertLessEqual(pause,6.)
+        self.assertEqual(chapter_spans(speeches,40),([40/6]*6,.28))
 
     def test_same_day_peers_discard_stale_scope_and_multiday_rows(self):
         editions = [{'date':'2026-11-02', 'funds':{'SOXX':[12,None,'ok'],'SMH':[13,None,'ok'],

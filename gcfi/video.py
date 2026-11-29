@@ -1,5 +1,6 @@
 """Render Japanese, data-driven MP4s with a bounded public distribution budget."""
 import argparse
+from bisect import bisect_right
 from collections import namedtuple
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -52,19 +53,38 @@ def accelerate(sound, ratio):
     return np.frombuffer(result.stdout, dtype='<f4')
 
 
+def chapter_spans(durations, runtime):
+    if runtime < 60:
+        return [runtime/len(durations)]*len(durations), .28
+    sentences = sum(len(chapter) for chapter in durations)
+    spoken = sum(sum(chapter) for chapter in durations)
+    if spoken+.8*len(durations)+.28*(sentences-len(durations)) >= runtime:
+        return [runtime/len(durations)]*len(durations), .28
+    # Give each sentence a similar reading pause, so a one-line opening
+    # does not consume the same time as a three-part evidence chapter.
+    extra = (runtime-spoken)/sentences
+    return [sum(part)+extra*len(part) for part in durations], max(.28, min(extra*.78, 6.))
+
+
 def write_wav(target, story, runtime, voice):
     hz = 48000
     audio = np.zeros(hz*runtime, dtype=np.float32)
-    interval = runtime/len(story)
     cues = []
-    for number, chapter in enumerate(story):
-        start = number*interval
-        phrases = []
+    prepared = []
+    for chapter in story:
+        sounds = []
         for beat in chapter.beats:
             spoken_text = beat.narration or re.sub(r'(?<=\d),(?=\d)', '', beat.caption)
-            phrases.append((beat, voice.speak(spoken_text)))
+            sounds.append(voice.speak(spoken_text))
+        prepared.append(sounds)
+    intervals, gap = chapter_spans([[len(sound)/hz for sound in part] for part in prepared], runtime)
+    start = 0.
+    starts = []
+    for chapter, sounds, interval in zip(story, prepared, intervals):
+        starts.append(start)
+        phrases = list(zip(chapter.beats, sounds))
         spoken = sum(len(snd) for _, snd in phrases)/hz
-        available = interval-.80-.28*(len(phrases)-1)
+        available = interval-.80-gap*(len(phrases)-1)
         cursor = start+.20
         for beat, sound in phrases:
             if spoken > available:
@@ -78,15 +98,16 @@ def write_wav(target, story, runtime, voice):
             audio[begin:end] += sound
             finish = end/hz
             cues.append(Cue(cursor, finish, beat.caption, chapter.key, beat.focus))
-            cursor = finish+.28
+            cursor = finish+gap
         t = np.arange(hz//3, dtype=np.float32)/hz
         effect = .017*np.exp(-13*t)*(np.sin(2*pi*220*t)+.32*np.sin(2*pi*440*t))
         trigger = round(start*hz)
         audio[trigger:trigger+len(t)] += effect
+        start += interval
     with wave.open(str(target), 'wb') as output:
         output.setparams((1, 2, hz, 0, 'NONE', 'not compressed'))
         output.writeframes((np.clip(audio,-.98,.98)*32767).astype('<i2').tobytes())
-    return cues
+    return cues, starts
 
 
 def timestamp(seconds):
@@ -137,11 +158,10 @@ def render_file(key, args, story, episode, media, voice):
     target = media / f'{key}.mp4'
     with TemporaryDirectory() as temp:
         audio = Path(temp) / 'narration.wav'
-        cues = write_wav(audio, story, runtime, voice)
+        cues, starts = write_wav(audio, story, runtime, voice)
         (media / f'{key}.vtt').write_text(vtt(cues))
         (media / f'{key}.txt').write_text('\n\n'.join(f"{part.title}\n"+'\n'.join(beat.caption for beat in part.beats)
                                                        for part in story) + '\n')
-        length = runtime/len(story)
         command = ['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_threads','2',
                    '-f','rawvideo','-pix_fmt','rgb24','-s',f'{draw_width}x{draw_height}','-r',str(FPS),'-i','pipe:0',
                    '-i',str(audio),'-vf',f'scale={width}:{height}:flags=lanczos','-c:v','libx264','-threads','4',
@@ -152,7 +172,7 @@ def render_file(key, args, story, episode, media, voice):
         with pipe_video(command) as stream:
             for index in range(runtime*FPS):
                 at = index/FPS
-                part = min(len(story)-1, int(at/length))
+                part = bisect_right(starts, at)-1
                 while cue_at < len(cues) and at >= cues[cue_at].end:
                     cue_at += 1
                 speaking = cues[cue_at] if cue_at < len(cues) and cues[cue_at].start <= at else None
@@ -160,7 +180,7 @@ def render_file(key, args, story, episode, media, voice):
                 section = story[part]
                 focus = speaking.focus if speaking else prior.focus if prior and prior.chapter==section.key else section.beats[0].focus
                 caption = caption_lines(speaking.text) if speaking else ()
-                elapsed = at-part*length
+                elapsed = at-starts[part]
                 image = render(section, at, focus, caption)
                 if part and elapsed < .30:
                     previous = render(story[part-1], at, story[part-1].beats[-1].focus, ())
