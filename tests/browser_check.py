@@ -188,7 +188,7 @@ def check(base_url):
                 expect(page.locator('#open-mode')).to_have_value('region')
                 page.locator('#open-search').fill('SOXX')
                 expect(page.get_by_role('table', name='世界 ETF フローランキング')).to_contain_text('SOXX')
-            page.locator('#open-results').get_by_role('button', name=re.compile(r'^SOXX（米国半導体株ETF）$')).tap()
+                page.locator('#open-results').get_by_role('button', name=re.compile(r'^SOXX（米国半導体株ETF）$')).tap()
                 expect(page.get_by_role('table', name='ファンドの収録履歴')).to_be_visible()
                 expect(page.get_by_role('table', name='推定フローの集計')).to_be_visible()
                 broker = page.get_by_role('table', name='国内証券会社の現物取扱確認')
