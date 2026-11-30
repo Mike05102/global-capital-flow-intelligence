@@ -89,7 +89,8 @@ def verify(output):
     histories = histories | {ticker:{'daily':list(row['values'].items())}
                              for ticker,row in context['verified_fund_flows'].items()}
     starter = json.loads((output / STARTER).read_text())
-    expected_overview = overview(etfs,context['calendar'],histories)
+    market_video=market_edition(etfs,context['calendar'],histories)
+    expected_overview = overview(etfs,context['calendar'],histories,market_video['period_example'] if market_video else None)
     if starter is not None and expected_overview is not None:
         expected_overview['built_at'] = starter['built_at']
     if starter != expected_overview:
@@ -215,7 +216,7 @@ def verify(output):
                 or briefing['files'] != FILES or any(row['status'] != '研究中' for row in briefing['patterns'])):
             raise ValueError('Published product references an unsupported ETF signal')
         episode = briefing['episode']
-        if briefing['market_video'] != market_edition(etfs, context['calendar'], histories):
+        if briefing['market_video'] != market_video:
             raise ValueError('Market video evidence does not reconcile to the daily archive')
         actual = sessions[-1]['funds'][episode['fund']]
         if (episode['date'] != days[-1] or episode['amount'] != actual[0] or actual[2] != 'ok'

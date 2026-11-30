@@ -29,10 +29,12 @@
         <div class="section-head"><div><h2 id="starter-title">お金はどこへ向かった？</h2><p>世界の主な資金の動きと、前回からの変化を5分で確認できます。</p></div>
           <div class="starter-mode" role="group" aria-label="表示モード"><button type="button" id="mode-simple" aria-pressed="true">かんたん</button><button type="button" id="mode-detailed" aria-pressed="false">詳細分析</button></div></div>
         <p class="note" id="starter-time" role="status">観測日を確認中…</p>
+        <div id="starter-funds" class="starter-funds" aria-label="流入・流出が最大のファンド"></div>
         <div id="starter-headlines" class="starter-cards"></div>
         <h3>前回・1週間前・4週間前との違い</h3>
         <div id="starter-changes" class="starter-cards"></div>
         <p class="note">各比較は両方の日に金額があるファンドだけを集計します。比較日は期間の基準日以前の直近取引日です。</p>
+        <div id="starter-horizon" class="starter-horizon" hidden></div>
         <details id="starter-unusual"><summary>通常より大きく動いたファンド</summary><p class="note">過去20取引日のフローの大きさの中央値と比較します。</p><div id="starter-anomalies" class="starter-list"></div></details>
         <details id="starter-glossary"><summary>用語の意味</summary><dl class="starter-glossary">
           <div><dt>純流入</dt><dd>流入額から流出額を引いた金額。マイナスは流出超です。</dd></div>

@@ -422,6 +422,7 @@ def build_reports(output, today, market):
                                 for ticker,record in profiles.items()
                                 if ticker in etfs['labels'] and record.get('daily_single_session')}
     summary['market_video'] = market_edition(etfs,calendar,histories)
-    first_view = overview(etfs,calendar,histories)
+    edition=summary['market_video']
+    first_view = overview(etfs,calendar,histories,edition['period_example'] if edition else None)
     (output / STARTER).write_text(json.dumps(first_view,ensure_ascii=False,allow_nan=False,separators=(',',':')))
     (directory / 'index.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False))

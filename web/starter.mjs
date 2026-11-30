@@ -87,8 +87,9 @@ function show(payload) {
   header.classList.toggle('warning',archived);
   header.textContent=`${status} · 観測日 ${date}（米国市場）${daysOld>=2 ? ` · 対象日から${daysOld}暦日経過` : ''} · 米国上場ETF ${number.format(count)}本の推定値`;
   const context=el('details');
+  context.className='starter-timing';
   context.append(el('summary','公表・取得・最終更新の時刻'),el('p',`公表 ${timestamp(payload.published_at)} · 取得 ${timestamp(payload.retrieved_at)} · 最終照合 ${timestamp(payload.checked_at)} · ページ更新 ${timestamp(payload.built_at)}`,'note'));
-  header.after(context);
+  $('starter-funds').after(context);
   const lead=article('全体の動き');
   lead.append(el('strong',money(net),tone(net)),el('p',net>0 ? '流入が流出を上回りました。' : net<0 ? '流出が流入を上回りました。' : '流入と流出は同額でした。'));
   const assets=payload.assets;
@@ -103,16 +104,17 @@ function show(payload) {
       line.append(el('small',category),button(row.name,() => activate({key,name:row.name})),el('strong',money(row.net),tone(row.net)));
       box.append(line);
     }
-    const fund=fund_leaders[side];
-    if(fund) {
-      const line=el('p',null,'starter-leader');
-      line.append(el('small','ファンド'),button(fund.name,() => activate({fund:fund.code})),el('strong',money(fund.value),tone(fund.value)));
-      box.append(line);
-    }
     if(box.children.length===1) box.append(el('p','該当する資金移動はありません。'));
     cards.push(box);
   }
   $('starter-headlines').replaceChildren(...cards);
+  $('starter-funds').replaceChildren(...[['in','純流入が最大'],['out','純流出が最大']].map(([side,title]) => {
+    const fund=fund_leaders[side];
+    const card=article(title);
+    if(fund) card.append(el('strong',money(fund.value),tone(fund.value)),button(fund.name,() => activate({fund:fund.code})));
+    else card.append(el('small','該当するファンドはありません。'));
+    return card;
+  }));
   $('starter-changes').replaceChildren(...comparison.map(({label,date,change,sample,past,current}) => {
     const box=article(label);
     if(!sample) {
@@ -129,6 +131,21 @@ function show(payload) {
     line.append(button(name,() => activate({fund:code})),el('span',`${sector ?? '産業未確認'} · 今回 ${money(flow)} · 通常の ${number.format(multiple)}倍（通常 ${money(typical,false)}）`,tone(flow)));
     return line;
   }) : [el('p','比較条件を満たす大きな動きは確認できませんでした。','note')]));
+  const example=payload.period_example;
+  if(example) {
+    const spot=$('starter-horizon');
+    spot.hidden=false;
+    const values=['1','4','13'].map((weeks) => {
+      const value=example.values[weeks];
+      const item=el('span');
+      item.append(el('small',`${weeks}週間`),el('strong',money(value),tone(value)));
+      return item;
+    });
+    const line=el('div',null,'starter-horizon-values');
+    line.append(...values);
+    spot.replaceChildren(el('h3','期間によって資金の向きが変わった例'),
+      button(example.name,() => activate({fund:example.ticker})),line);
+  }
 }
 
 $('mode-simple').addEventListener('click',() => setMode(false));

@@ -29,7 +29,7 @@ def source_publication(document, as_of):
     return value if stamp.tzinfo and as_of <= stamp.date().isoformat() and stamp <= datetime.now(timezone.utc) else None
 
 
-def overview(etfs, calendar, histories):
+def overview(etfs, calendar, histories, period_example=None):
     sessions = etfs['sessions']
     if not sessions:
         return None
@@ -88,10 +88,12 @@ def overview(etfs, calendar, histories):
         for side,code,direction in (('in',top_in,1),('out',max_out,-1))
     }
     state=etfs.get('source_state',etfs['state'])
+    periods=period_example['values'].values() if period_example else ()
+    rotation=period_example if any(value<0 for value in periods) and any(value>0 for value in periods) else None
     return {'date':as_of,'signature':fingerprint(latest),'retrieved_at':latest['retrieved_at'],
             'published_at':latest.get('published_at'),'first_seen':latest.get('first_seen'),
             'checked_at':etfs.get('checked_at'),'source_state':state,
             'latest_available':state not in {'stale','missing','unavailable'},'built_at':utc_now(),'source':latest['source'],'count':len(current),
             'assets':{'same_day':len(same_day_assets),'previous_only':len(nearby_assets-same_day_assets)},
             'net':fsum(current.values()),'leaders':leaders,'fund_leaders':fund_leaders,'comparison':comparison,
-            'unusual':unusual[:12]}
+            'unusual':unusual[:12],'period_example':rotation}

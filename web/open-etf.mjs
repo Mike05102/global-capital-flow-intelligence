@@ -53,6 +53,7 @@ let heatFilter;
 let drill=[];
 let pendingStarter;
 let picked;
+let matching=[];
 const groupKey = {region:'region_ja',country:'country_ja',sector:'sector_ja',segment:'segment_ja',asset:'asset_ja',strategy:'strategy_ja',maturity:'maturity_ja'};
 const describe = (ticker) => description(ticker,data.labels);
 
@@ -220,6 +221,7 @@ function render() {
   const magnitude = ({ row }) => row[0] == null ? -Infinity : order === 'rate' ? row[1] ?? -Infinity
     : order === 'in' ? row[0] : order === 'out' ? -row[0] : Math.abs(row[0]);
   matched.sort((a, b) => magnitude(b) - magnitude(a) || a.ticker.localeCompare(b.ticker));
+  matching=matched;
   const entries = matched.filter(({ row }) => row[2] === 'ok');
   const projection = (date) => (data.lookthrough_network?.[date] ?? [])
     .map(([ticker, amount]) => ({ ticker, row: [amount] }));
@@ -252,7 +254,7 @@ function render() {
     value.textContent=cash(row[0]);
     item.append(value);
     if(linked) item.addEventListener('click',() => {
-      if(mode==='sankey') return home.selectFund(ticker,true);
+      if(mode==='sankey') return home.selectFund(ticker,true,true);
       const next={region:'sector',country:'sector',sector:'segment',segment:'fund'}[mode];
       drill=drill.filter((entry) => entry.key!==groupKey[mode]);
       drill.push({key:groupKey[mode],name:ticker});
@@ -299,7 +301,7 @@ function render() {
         statusName[row[2]] ?? '欠測'];
     }));
   markPicked();
-  home.update(index,available.map(([ticker,row]) => ({ticker,row,metadata:meta[ticker]})),mode,entries,heatFilter,drill.length ? localEntries : null);
+  home.update(index,available.map(([ticker,row]) => ({ticker,row,metadata:meta[ticker]})),mode,entries,heatFilter,drill.length || heatFilter ? localEntries : null);
   if ($('detail-analysis').open || mode==='equity') renderExposure(session.date);
   redraw();
 }
@@ -307,6 +309,25 @@ function markPicked() {
   for(const button of $('open-results').querySelectorAll('[data-open-ticker]')) {
     button.closest('tr').classList.toggle('map-picked',picked===button.dataset.openTicker);
   }
+}
+function syncRanking(ticker,fromMap) {
+  picked=ticker;
+  const at=matching.findIndex((entry) => entry.ticker===ticker);
+  if (fromMap && at<0 && data.sessions[index].funds[ticker]) {
+    $('open-search').value=ticker;
+    $('open-group').value='';
+    heatFilter=undefined;
+    drill=[];
+    page=0;
+    render();
+    return;
+  }
+  if (at>=0 && Math.floor(at/pageSize)!==page) {
+    page=Math.floor(at/pageSize);
+    render();
+    return;
+  }
+  markPicked();
 }
 
 function groupRows(funds, mode) {
@@ -495,7 +516,7 @@ async function init() {
       $('open-group').value=selected?.name && Array.from($('open-group').options).some((o) => o.value===selected.name) ? selected.name : '';
       page=0;
       render();
-    }, (ticker) => {picked=ticker; markPicked();}, {isFavorite,toggleSaved});
+    }, syncRanking, {isFavorite,toggleSaved});
     const latest = data.sessions[index];
     const age = Math.floor((Date.now() - Date.parse(latest.date)) / 86400000);
     const quality = ['stale','unavailable'].includes(data.source_state) || data.state === 'stale' ? ' · 取得失敗、前回データを表示'

@@ -370,11 +370,11 @@ export function homeOverview(data, showFund, filterGroup, selectRow, bookmarks) 
     for (const {canvas,values,bars} of charts) drawChart(canvas,values,bars);
   });
   chartsResize.observe($('flow-charts'));
-  function selectFund(next, scroll=false) {
+  function selectFund(next, scroll=false, fromMap=false) {
     if (!data.labels[next]) return;
     ticker=next;
     if (mode==='fund') updateMap(index,ticker,scoped ?? cohort);
-    selectRow(next);
+    selectRow(next,fromMap);
     rankingBars();
     renderChart();
     if (scroll) {
@@ -382,7 +382,7 @@ export function homeOverview(data, showFund, filterGroup, selectRow, bookmarks) 
       select.focus({preventScroll:true});
     }
   }
-  const updateMap = fundMap(data,cohort,(fund) => selectFund(fund,true));
+  const updateMap = fundMap(data,cohort,(fund) => selectFund(fund,true,true));
   function rankingBars() {
     const max=Math.max(1,...bars.map(({row}) => Math.abs(row[0])));
     $('flow-ranking-bars').replaceChildren(...bars.map(({ticker:code,row}) => {
