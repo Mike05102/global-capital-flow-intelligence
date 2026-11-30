@@ -1,5 +1,7 @@
 """Build the ad-free Cloudflare mirror from the verified public GitHub Pages release."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import hashlib
 import io
 import json
@@ -7,14 +9,17 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import tarfile
 import tempfile
 import time
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZipFile
 
 from gcfi.commercial import PUBLIC, prepare
 from gcfi.distribution import GOOGLE_VERIFICATION_FILE, validate_release
+from gcfi.monetization import configure_preview
 
 CLOUDFLARE = 'https://global-capital-flow-intelligence.pages.dev/'
 EXPORT = 'cloudflare-export'
@@ -22,9 +27,12 @@ PART_SIZE = 20 * 1024 * 1024
 FILE_LIMIT = 25 * 1024 * 1024
 FILE_COUNT = 20_000
 SITE_LIMIT = 250 * 1024 * 1024
+INLINE_LIMIT = 96 * 1024
 SHA = re.compile(r'[0-9a-f]{40}')
 DIGEST = re.compile(r'[0-9a-f]{64}')
 HOOK = re.compile(r'https://api\.cloudflare\.com/client/v4/pages/webhooks/deploy_hooks/[A-Za-z0-9_-]+')
+OVERLAY_FILES = {'gcfi/monetization.py','tests/test_monetization.py','DEVELOPMENT_STATUS.md','DISTRIBUTION_OPERATIONS.md'}
+GITHUB_COMPARE = 'https://api.github.com/repos/Mike05102/global-capital-flow-intelligence/compare/'
 
 
 def read_json(path):
@@ -40,11 +48,19 @@ def pack(source, destination):
     validate_release(etfs, lambda name: (source/name).read_bytes(), with_media=True)
     destination.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryFile() as stream:
-        with ZipFile(stream, 'w', ZIP_DEFLATED, compresslevel=6) as archive:
+        remote = {}
+        with tarfile.open(fileobj=stream,mode='w:xz',preset=3) as archive:
             for path in sorted(source.rglob('*')):
                 name = path.relative_to(source)
-                if path.is_file() and name.parts[0] != EXPORT:
-                    archive.write(path, name.as_posix())
+                if not path.is_file() or name.parts[0] == EXPORT:
+                    continue
+                size = path.stat().st_size
+                if path.is_symlink() or size>FILE_LIMIT:
+                    raise ValueError('The public release contains an unsupported Cloudflare asset')
+                if size>INLINE_LIMIT:
+                    remote[name.as_posix()]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'bytes':size}
+                else:
+                    archive.add(path,arcname=name.as_posix(),recursive=False)
         stream.seek(0)
         parts = []
         while chunk := stream.read(PART_SIZE):
@@ -53,9 +69,10 @@ def pack(source, destination):
             parts.append({'sha256': digest, 'bytes':len(chunk)})
     if not 0 < len(parts) <= 6:
         raise ValueError('Cloudflare export exceeds the bounded transfer allowance')
-    index = {'schema':1, 'revision':revision, 'built_at':snapshot['built_at'], 'parts':parts}
+    index = {'schema':2, 'revision':revision, 'built_at':snapshot['built_at'], 'parts':parts, 'remote':remote}
     (destination/'index.json').write_text(json.dumps(index, separators=(',', ':')), encoding='utf-8')
-    print(f'Packed verified release {revision[:7]} for Cloudflare in {len(parts)} parts', flush=True)
+    bundled = sum(part['bytes'] for part in parts)
+    print(f'Packed release {revision[:7]} in {len(parts)} parts ({bundled:,} bytes) with {len(remote)} direct assets', flush=True)
 
 
 def download(path, limit):
@@ -67,14 +84,26 @@ def download(path, limit):
     return body
 
 
+@lru_cache(maxsize=8)
+def only_overlay_changes(published, checked_out):
+    request = Request(GITHUB_COMPARE+published+'...'+checked_out,
+                      headers={'User-Agent':'GCFI Cloudflare Pages build','Accept':'application/vnd.github+json'})
+    with urlopen(request,timeout=15) as reply:
+        result = json.loads(reply.read(2 * 1024 * 1024))
+    files = result['files']
+    return (result['status']=='ahead' and 0<len(files)<300
+            and all(row['filename'] in OVERLAY_FILES
+                    and row.get('previous_filename',row['filename']) in OVERLAY_FILES for row in files))
+
+
 def fetch_bundle(expected=None):
     # Match both read-only URLs to avoid mixing data editions when a CDN refreshes.
     stamp = str(time.time_ns())
-    index = json.loads(download(f'{EXPORT}/index.json?check={stamp}',8192))
-    if (index['schema']!=1 or not SHA.fullmatch(index['revision'])
+    index = json.loads(download(f'{EXPORT}/index.json?check={stamp}',FILE_LIMIT))
+    if (index['schema'] not in (1,2) or not SHA.fullmatch(index['revision'])
             or not 0<len(index['parts'])<=6):
         raise ValueError('Invalid Cloudflare export manifest')
-    if expected and index['revision']!=expected:
+    if expected and index['revision']!=expected and not only_overlay_changes(index['revision'],expected):
         raise ValueError('Waiting for the checked-out commit to finish its GitHub Pages build')
     served = json.loads(download(f'snapshot.json?check={stamp}',FILE_LIMIT))
     if (served['revision'],served['built_at']) != (index['revision'],index['built_at']):
@@ -93,32 +122,73 @@ def fetch_bundle(expected=None):
     return index, archive
 
 
-def extract(archive, output):
+def check_member(name, size, names):
+    path = PurePosixPath(name)
+    if (not path.parts or path.is_absolute() or path.as_posix()!=name or '\\' in name or '..' in path.parts
+            or path.parts[0] in {'.git', EXPORT} or name in names or not 0<=size<=FILE_LIMIT):
+        raise ValueError('Cloudflare bundle contains an unsafe or oversized asset')
+    names.add(name)
+
+
+def checked_size(outputs):
+    if len(outputs)+2>FILE_COUNT or sum(outputs.values())>SITE_LIMIT:
+        raise ValueError('Cloudflare bundle exceeds the free file count or site allowance')
+
+
+def extract(archive, output, schema=1, remote=None):
     names = set()
-    total = 0
+    sizes = {}
+    remote = remote if remote is not None else {}
+    for name, entry in remote.items():
+        digest, size = entry['sha256'], entry['bytes']
+        if not DIGEST.fullmatch(digest) or type(size) is not int or size<=INLINE_LIMIT:
+            raise ValueError('Invalid direct Cloudflare asset')
+        check_member(name,size,names)
+        sizes[name]=size
+    if schema==2:
+        with tarfile.open(fileobj=archive,mode='r:xz') as bundle:
+            files = bundle.getmembers()
+            for entry in files:
+                if not entry.isfile():
+                    raise ValueError('Cloudflare bundle contains an unsupported member')
+                check_member(entry.name,entry.size,names)
+                sizes[entry.name]=entry.size
+            checked_size(sizes)
+            bundle.extractall(output,filter='data')
+        return
     with ZipFile(archive) as bundle:
         files = bundle.infolist()
-        if len(files)+2>FILE_COUNT:
-            raise ValueError('Cloudflare bundle exceeds the free file count')
         for entry in files:
-            name = entry.filename
-            path = PurePosixPath(name)
             kind = stat.S_IFMT(entry.external_attr >> 16)
-            if (not path.parts or path.is_absolute() or path.as_posix()!=name or '\\' in name or '..' in path.parts
-                    or path.parts[0] in {'.git', EXPORT} or kind not in (0, stat.S_IFREG)
-                    or entry.is_dir() or name in names or entry.file_size>FILE_LIMIT):
-                raise ValueError('Cloudflare bundle contains an unsafe or oversized asset')
-            names.add(name)
-            total += entry.file_size
-        if total>SITE_LIMIT:
-            raise ValueError('Cloudflare bundle exceeds the site size allowance')
+            if kind not in (0,stat.S_IFREG) or entry.is_dir():
+                raise ValueError('Cloudflare bundle contains an unsupported member')
+            check_member(entry.filename,entry.file_size,names)
+            sizes[entry.filename]=entry.file_size
+        checked_size(sizes)
         bundle.extractall(output)
+
+
+def fetch_direct(remote, output):
+    def get_asset(name, entry):
+        digest, size = entry['sha256'], entry['bytes']
+        data=download(f'{quote(name,safe="/")}?sha256={digest}',size)
+        if len(data)!=size or hashlib.sha256(data).hexdigest()!=digest:
+            raise ValueError(f'Direct Cloudflare asset checksum mismatch: {name}')
+        file=output/name
+        file.parent.mkdir(parents=True,exist_ok=True)
+        file.write_bytes(data)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for task in [pool.submit(get_asset,name,entry) for name,entry in remote.items()]:
+            task.result()
 
 
 def stage(index, archive, output):
     with tempfile.TemporaryDirectory() as work:
         source = Path(work)
-        extract(archive, source)
+        remote = index.get('remote',{})
+        extract(archive,source,index['schema'],remote)
+        fetch_direct(remote,source)
         snapshot = read_json(source/'snapshot.json')
         if (snapshot['revision'],snapshot['built_at']) != (index['revision'],index['built_at']):
             raise ValueError('Cloudflare bundle does not match the public manifest')
@@ -133,6 +203,8 @@ def stage(index, archive, output):
         markup = re.sub(r'<meta name="(?:google-site-verification|msvalidate\.01)" content="[^"]+">', '', markup)
         home.write_text(markup, encoding='utf-8')
         prepare(source, output, CLOUDFLARE)
+        if os.getenv('CF_PAGES_BRANCH')=='main':
+            configure_preview(output)
         # Cloudflare otherwise falls back to index.html for nonexistent URLs.
         (output/'404.html').write_text('<!doctype html><html lang="ja"><meta charset="utf-8">'
                                        '<title>ページが見つかりません | GCFI</title>'

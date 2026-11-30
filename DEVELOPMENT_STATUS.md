@@ -225,6 +225,8 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 
 ### 無料公開の配信・集客
 
+- G09-01・G10-01・G11-01。Cloudflare同期パッケージを圧縮し、大容量資産を公開元からSHA-256照合付きで直接取得するようにした。2026-11-30の手動実行ではGitHub Pagesの公開が完了し、Cloudflare向けの全量複製が既存の無料運用予算で保留されたため、この転送方式を適用する。[初回実行記録](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46414522894)
+
 - G09-01・G10-01・G11-01。GCFI専用Cloudflare PagesのGit連携向けに、同一コミットのGitHub Pages成果物を検証し転送するビルドを追加した。Cloudflareは既存の商用プレビュー機能を使って無広告・noindexで組み立てる。GitHub Pagesは既存の無料運用予算を先に確保する。日次・手動更新のCloudflare同期には当該プロジェクトのフックを利用できる。
 
 - G09-01・G10-01。Google Search Consoleの所有権確認ファイルはコミット `9ba3ba1` の生成処理で毎回の公開成果物に含める。初回pushは台帳の未更新を検出した既存の監査で停止した。台帳を更新し、ビルド検証と公開後のHTTP取得で、所有者指定のファイル名と本文を照合する。

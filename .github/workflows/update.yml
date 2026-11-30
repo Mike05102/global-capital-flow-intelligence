@@ -3,6 +3,11 @@ name: GCFI データ更新と公開
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - gcfi/monetization.py
+      - tests/test_monetization.py
+      - DEVELOPMENT_STATUS.md
+      - DISTRIBUTION_OPERATIONS.md
   workflow_dispatch:
     inputs:
       probe_only:
@@ -160,9 +165,23 @@ jobs:
           GCFI_REPOSITORY: ${{ github.repository }}
         run: |
           set -o pipefail
-          artifact_usage=$(gh api --paginate "repos/$GCFI_REPOSITORY/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.expired | not) | .size_in_bytes' | awk '{sum += $1} END {printf "%.0f", sum}')
           incoming=$(tar -C dist -cf - . | gzip -6c | wc -c)
+          extra=0
+          if [ -s .cache/cloudflare-export/index.json ]; then
+            extra=$(du -sb .cache/cloudflare-export | cut -f1)
+          fi
+          # A manual refresh or push can wait for one-day artifacts to expire.
+          # Keep scheduled GitHub Pages publication on its existing path.
+          for attempt in $(seq 0 28); do
+            artifact_usage=$(gh api --paginate "repos/$GCFI_REPOSITORY/actions/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired | not) | .size_in_bytes' | awk '{sum += $1} END {printf "%.0f", sum}')
+            if [ "${{ github.event_name }}" = schedule ] || [ "$attempt" = 28 ] ||
+               [ "$((artifact_usage + incoming + extra + 2097152))" -le 450000000 ]; then
+              break
+            fi
+            if [ "$attempt" = 0 ]; then echo "Waiting for retained artifacts to expire within the free allowance"; fi
+            sleep 30
+          done
           artifact_total=$((artifact_usage + incoming + 1048576))
           # Keep a repository limit below the GitHub Free artifact allowance,
           # separately from the requirement to run only on public standard runners.
@@ -176,7 +195,6 @@ jobs:
           fi
           # Reserve capacity for the original site first, so the mirror never blocks it.
           if [ -s .cache/cloudflare-export/index.json ]; then
-            extra=$(du -sb .cache/cloudflare-export | cut -f1)
             if [ "$((artifact_total + extra + 1048576))" -le 450000000 ]; then
               mv .cache/cloudflare-export dist/cloudflare-export
               echo "cloudflare=true" >> "$GITHUB_OUTPUT"
@@ -233,7 +251,7 @@ jobs:
           PAGE_URL: ${{ steps.publish.outputs.page_url }}
         run: python -m gcfi.live_check
       - name: Refresh the configured Cloudflare Pages mirror
-        if: needs.build.outputs.cloudflare == 'true' && ((github.event_name == 'schedule' && github.event.schedule == '17 2 * * *') || github.event_name == 'workflow_dispatch')
+        if: needs.build.outputs.cloudflare == 'true' && (github.event_name != 'schedule' || github.event.schedule == '17 2 * * *')
         continue-on-error: true
         env:
           GCFI_CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.GCFI_CLOUDFLARE_DEPLOY_HOOK }}

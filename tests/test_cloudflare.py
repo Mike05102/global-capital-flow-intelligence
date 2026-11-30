@@ -48,8 +48,9 @@ class CloudflareTests(unittest.TestCase):
         digest=hashlib.sha256(data).hexdigest()
         index={**RELEASE,'schema':1,'parts':[{'sha256':digest,'bytes':len(data)}]}
         download.side_effect=[json.dumps(index).encode()]
-        with self.assertRaisesRegex(ValueError,'checked-out commit'):
-            cloudflare.fetch_bundle('b' * 40)
+        with patch('gcfi.cloudflare.only_overlay_changes',return_value=False):
+            with self.assertRaisesRegex(ValueError,'checked-out commit'):
+                cloudflare.fetch_bundle('b' * 40)
         download.side_effect=[json.dumps(index).encode(),json.dumps({**RELEASE,'built_at':'later'}).encode()]
         with self.assertRaisesRegex(ValueError,'rolling out'):
             cloudflare.fetch_bundle(REVISION)
@@ -64,3 +65,16 @@ class CloudflareTests(unittest.TestCase):
         with TemporaryDirectory() as work:
             with self.assertRaisesRegex(ValueError,'unsafe'):
                 cloudflare.extract(payload,Path(work))
+
+    @patch('gcfi.cloudflare.download')
+    def test_direct_assets_must_match_the_export_fingerprint(self, download):
+        data = b'video'
+        info={'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+        download.return_value=data
+        with TemporaryDirectory() as work:
+            output=Path(work)
+            cloudflare.fetch_direct({'media/vertical.mp4':info},output)
+            self.assertEqual((output/'media/vertical.mp4').read_bytes(),data)
+            download.return_value=b'other'
+            with self.assertRaisesRegex(ValueError,'checksum'):
+                cloudflare.fetch_direct({'media/vertical.mp4':info},output)
