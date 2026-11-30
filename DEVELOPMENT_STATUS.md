@@ -2,7 +2,7 @@
 
 全体判定は **未完成 / NO TRADE**。下表の状態は個々の要件を対象とする。「一部」は実装があっても受入条件を満たす証拠が不足している状態。「未着手」は有効な実装や実データがない状態。「適合」は現在の絶対条件の運用適合で、将来の変更ごとに再確認する。「完了」は受入テスト合格と現行本番の証拠がそろった場合に限る。
 
-検証済みの本番版は [06627c0](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46212826137)。44件の内訳は完了2件、絶対条件への適合2件、一部40件。
+両公開先で照合したデータ版は [cc00a51](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46532088720)。従来の44件に世界市場・日英公開の12件を追加し、全56件を管理する。全体の内訳は完了2件、絶対条件への適合2件、一部52件。
 
 ## 変更時の運用
 
@@ -245,18 +245,18 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 
 | ID | 状態 | 実装対象 | データソース | 実取得 | 検証 | 本番 | 課題 | 根拠 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| G12-01 | 一部 | `gcfi/world_markets.py` | ECB・Statistics Canada・World Bank・日米台既存元 | ECB月次19地域、カナダ月次2系列、WDI年次140経済を取得した。 | 原典の単位・符号・対象を照合し、ビルドで検証。 | 初回同期の実績待ち | 指定市場すべての現地上場ETF・投資信託の日次公表値 | [AT-G12-01](ACCEPTANCE_TESTS.md) |
-| G12-02 | 一部 | `gcfi/tpex_flows.py`,`gcfi/world_markets.py` | TPEx・SITCA・財務省ほか | 既存の台湾独自推定と公的統計を別系列で統合。 | 欠測と固有系列、日付、取得日時の試験。 | 初回同期の実績待ち | 台湾以外の現地ETFでの同検証、重複上場排除の世界対応 | [AT-G12-02](ACCEPTANCE_TESTS.md) |
-| G12-03 | 一部 | `web/world.mjs`,`gcfi/world_markets.py` | ETFIQ・公的統計・SEC | ETF分類と公式系列の表示を分離。 | 日付・尺度・前回差のテスト。 | 初回同期の実績待ち | 十分な履歴と率の分母が無い系列、各国の投資主体比較 | [AT-G12-03](ACCEPTANCE_TESTS.md) |
-| G12-04 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 各統計元・ETFIQ | 観測日・公表日・取得時刻の区分、データ範囲別表示。 | 保存済みデータと未収録を個別に表示。 | 初回同期の実績待ち | 全ソースの初回公表時刻と公表遅延の自動照合 | [AT-G12-04](ACCEPTANCE_TESTS.md) |
-| G12-05 | 一部 | `web/world.mjs`,`web/world.css`,`gcfi/world_site.py` | ETFIQ・公的統計 | ETF観測の4場面と日付変更を自動生成。 | iPhone相当WebKitの手順を追加。 | 初回同期の実績待ち | 初見利用者による15〜30秒での理解評価 | [AT-G12-05](ACCEPTANCE_TESTS.md) |
-| G12-06 | 一部 | `gcfi/world_site.py`,`web/world.mjs`,`tests/browser_check.py` | 実データと既存ダッシュボード | ダッシュボードに説明、検索、分析の導線。 | WebKitで基本操作と旧機能も検証する。 | 初回同期の実績待ち | 初見ユーザーによる実地評価 | [AT-G12-06](ACCEPTANCE_TESTS.md) |
-| G12-07 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 日英共通のJSON | トップ、公式統計、分析の基本機能とSEOページを日英化。 | 英語自動表示・手動切替・検索をWebKitで検証する。 | 初回同期の実績待ち | 既存高度統計の全表示、全動画ナレーション、通知の完全日英化 | [AT-G12-07](ACCEPTANCE_TESTS.md) |
-| G12-08 | 一部 | `gcfi/world_site.py`,`gcfi/cloudflare.py` | 公式統計・ETFIQ | 市場の実データと既存ETFカタログで生成。 | canonical、hreflang、静的発見性を照合する。 | 初回同期の実績待ち | Google・Bing索引と実流入の継続計測 | [AT-G12-08](ACCEPTANCE_TESTS.md) |
-| G12-09 | 一部 | `gcfi/distribution.py`,`gcfi/world_site.py`,`web/distribution.mjs` | ETFIQ・公的統計 | 旧配信と日本語共有を維持し英語投稿素材を生成。 | RSS/Atom ID、配信JSON、Power by GCFIを確認する。 | 初回同期の実績待ち | 集客・広告の実績、英語の通知画面と計測管理 | [AT-G12-09](ACCEPTANCE_TESTS.md) |
-| G12-10 | 一部 | `gcfi/video.py`,`gcfi/video_market.py` | ETFIQ・Kokoro・合成音 | 5場面29秒の縦型と計算値の字幕を生成。 | メディア検査と公開後の形式確認を行う。 | 初回同期の実績待ち | 各SNSでの再生・視聴評価、完全英語化 | [AT-G12-10](ACCEPTANCE_TESTS.md) |
-| G12-11 | 一部 | `gcfi/cloudflare.py`,`gcfi/monetization.py`,`gcfi/world_site.py` | GitHub Pages・Cloudflare Pages | 既存アカウント変数を引き継ぐ。 | 公開後に両先のハッシュを比較する。 | 初回同期の実績待ち | 審査結果はGoogle側の判断待ち | [AT-G12-11](ACCEPTANCE_TESTS.md) |
-| G12-12 | 一部 | `.github/workflows/update.yml`,`gcfi/audit.py` | 公開標準ランナー・Pages無料枠 | 追加要件を3台帳へ固定。 | 台帳照合・各種試験を実施する。 | 初回同期の実績待ち | 本番の受入証拠を記録する | [AT-G12-12](ACCEPTANCE_TESTS.md) |
+| G12-01 | 一部 | `gcfi/world_markets.py` | ECB・Statistics Canada・World Bank・日米台既存元 | ECB月次19地域、カナダ月次2系列、WDI年次140経済を取得した。 | 原典の単位・符号・対象を照合し、ビルドで検証。 | `cc00a51` の該当公開資産を確認 | 指定市場すべての現地上場ETF・投資信託の日次公表値 | [AT-G12-01](ACCEPTANCE_TESTS.md) |
+| G12-02 | 一部 | `gcfi/tpex_flows.py`,`gcfi/world_markets.py` | TPEx・SITCA・財務省ほか | 既存の台湾独自推定と公的統計を別系列で統合。 | 欠測と固有系列、日付、取得日時の試験。 | `cc00a51` の該当公開資産を確認 | 台湾以外の現地ETFでの同検証、重複上場排除の世界対応 | [AT-G12-02](ACCEPTANCE_TESTS.md) |
+| G12-03 | 一部 | `web/world.mjs`,`gcfi/world_markets.py` | ETFIQ・公的統計・SEC | ETF分類と公式系列の表示を分離。 | 日付・尺度・前回差のテスト。 | `cc00a51` の該当公開資産を確認 | 十分な履歴と率の分母が無い系列、各国の投資主体比較 | [AT-G12-03](ACCEPTANCE_TESTS.md) |
+| G12-04 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 各統計元・ETFIQ | 観測日・公表日・取得時刻の区分、データ範囲別表示。 | 保存済みデータと未収録を個別に表示。 | `cc00a51` の該当公開資産を確認 | 全ソースの初回公表時刻と公表遅延の自動照合 | [AT-G12-04](ACCEPTANCE_TESTS.md) |
+| G12-05 | 一部 | `web/world.mjs`,`web/world.css`,`gcfi/world_site.py` | ETFIQ・公的統計 | ETF観測の4場面と日付変更を自動生成。 | iPhone相当WebKitの手順を追加。 | `cc00a51` の該当公開資産を確認 | 初見利用者による15〜30秒での理解評価 | [AT-G12-05](ACCEPTANCE_TESTS.md) |
+| G12-06 | 一部 | `gcfi/world_site.py`,`web/world.mjs`,`tests/browser_check.py` | 実データと既存ダッシュボード | ダッシュボードに説明、検索、分析の導線。 | WebKitで基本操作と旧機能も検証する。 | `cc00a51` の該当公開資産を確認 | 初見ユーザーによる実地評価 | [AT-G12-06](ACCEPTANCE_TESTS.md) |
+| G12-07 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 日英共通のJSON | トップ、公式統計、分析の基本機能とSEOページを日英化。 | 英語自動表示・手動切替・検索をWebKitで検証する。 | `cc00a51` の該当公開資産を確認 | 既存高度統計の全表示、全動画ナレーション、通知の完全日英化 | [AT-G12-07](ACCEPTANCE_TESTS.md) |
+| G12-08 | 一部 | `gcfi/world_site.py`,`gcfi/cloudflare.py` | 公式統計・ETFIQ | 市場の実データと既存ETFカタログで生成。 | canonical、hreflang、静的発見性を照合する。 | `cc00a51` の該当公開資産を確認 | Google・Bing索引と実流入の継続計測 | [AT-G12-08](ACCEPTANCE_TESTS.md) |
+| G12-09 | 一部 | `gcfi/distribution.py`,`gcfi/world_site.py`,`web/distribution.mjs` | ETFIQ・公的統計 | 旧配信と日本語共有を維持し英語投稿素材を生成。 | RSS/Atom ID、配信JSON、Power by GCFIを確認する。 | `cc00a51` の該当公開資産を確認 | 集客・広告の実績、英語の通知画面と計測管理 | [AT-G12-09](ACCEPTANCE_TESTS.md) |
+| G12-10 | 一部 | `gcfi/video.py`,`gcfi/video_market.py` | ETFIQ・Kokoro・合成音 | 5場面29秒の縦型と計算値の字幕を生成。 | メディア検査と公開後の形式確認を行う。 | `cc00a51` の該当公開資産を確認 | 各SNSでの再生・視聴評価、完全英語化 | [AT-G12-10](ACCEPTANCE_TESTS.md) |
+| G12-11 | 一部 | `gcfi/cloudflare.py`,`gcfi/monetization.py`,`gcfi/world_site.py` | GitHub Pages・Cloudflare Pages | 既存アカウント変数を引き継ぐ。 | 公開後に両先のハッシュを比較する。 | `cc00a51` の該当公開資産を確認 | 審査結果はGoogle側の判断待ち | [AT-G12-11](ACCEPTANCE_TESTS.md) |
+| G12-12 | 一部 | `.github/workflows/update.yml`,`gcfi/audit.py` | 公開標準ランナー・Pages無料枠 | 追加要件を3台帳へ固定。 | 台帳照合・各種試験を実施する。 | `cc00a51` の該当公開資産を確認 | 本番の受入証拠を記録する | [AT-G12-12](ACCEPTANCE_TESTS.md) |
 
 ### 収録範囲と調査した代替経路
 
@@ -270,3 +270,10 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - ブラジルCVMの日次報告はブラジルの投資信託で申込・解約を含む候補。ETF専用書類の対象・同一ファンドのクラス重複・遅延改訂とライセンスの付与を確定するため、この公開版ではブラジル中銀の月次証券フローを先に採用した。[CVM日次集計](https://dados.cvm.gov.br/dataset/fi-doc-inf_diario) [CVMファンド分類](https://dados.cvm.gov.br/dataset/fi-cad)
 
 - G12-07・G12-11・G12-12。言語指定付きの既存URLを引き継ぐ。公開相当の実データで、Cloudflareの同期アーカイブは12,158,408から5,361,108バイトへ縮小した。大きい公開ファイルは10並列までで個別に取得し、SHA-256と長さを照合する。429が `Retry-After` を指定したときはその制限を守る。既存のGitHub成果物上限は450,000,000バイト。
+
+### 世界市場版の本番受入証拠
+
+- 2026-12-01 JST、GitHub PagesとCloudflare Pagesの各URLから `cc00a51` の同一データ版を再取得した。303系列、観測を収録した141の国・地域、収録状況を表示する142市場。市場・ファンド・鮮度等のJSONと地理データ、MP4、英語字幕を含む10資産のSHA-256が一致。公開データにはECBの証券投資・ファンド純発行、カナダ、豪州、ブラジル、日米台、WDIを収録した。[本番JSON](https://global-capital-flow-intelligence.pages.dev/world-markets.json)
+- 日英トップ、地理図、分析・ウォッチリスト、日英RSS・Atomを本番確認。Cloudflareを正規URLとする151件のサイトマップ、埋め込みの帰属表示、GitHub PagesのSearch Console確認ファイルを照合した。CloudflareのAdSense確認タグと `ads.txt` を保持し、広告配信タグの不在を確認した。
+- Python 100件、JavaScript 2スイート、iPhone 13相当のWebKit縦横に合格した。公開済みの縦型MP4を `ffprobe` で1080×1920・30fps・29秒・音声付きと確認。英語字幕の時刻、最後の案内、日英配信ページと照合した。公開後の旧トップ用検査を日英トップと既存分析の両方に対応させ、成果物を再生成せず再検証・再同期できる手動入口を追加した。[ビルド・端末試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46532088720)
+- 韓国KRX・インドNSE・シンガポールSGXは商用再配布に適用されるデータ提供条件を確認。スイスSNBの統計サイトは一般の利用案内が非商用を対象とする。中国SSEの設定・解約様式、香港統計局の国際収支API、サウジ中銀月報も調査し、既存WDIと重複しない対象、再配布条件、機械読取での単位の確認を継続する。[KRX](https://openapi.krx.co.kr/contents/OPP/DATA/OPPDATA003.jsp) [NSE](https://www.nseindia.com/static/market-data/nse-data-policy) [SGX](https://www.datadirect.sgx.com/Market-Data-Policy) [SNB](https://data.snb.ch/en) [SSE](https://www.sse.com.cn/market/publicdata/) [香港統計局](https://www.censtatd.gov.hk/en/API.html) [サウジ中銀](https://www.sama.gov.sa/en-US/Statistics/Pages/MonthlyStatistics.aspx)

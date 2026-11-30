@@ -2,6 +2,7 @@
 import json
 import os
 import time
+import re
 from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
@@ -9,7 +10,27 @@ from urllib.request import Request, urlopen
 from gcfi import distribution, priority_etf
 
 
+def verify_world_home(home, fetch, etfs):
+    briefing = json.loads(fetch('world-briefing.json'))
+    markets = json.loads(fetch('world-markets.json'))
+    funds = json.loads(fetch('world-funds.json'))
+    edition = etfs['sessions'][-1]['date']
+    sections = [home.find(f'id="{name}"'.encode()) for name in ('world-film','top-five','shift','markets','sectors','funds','details')]
+    english = fetch('en/')
+    if (sections[0]<0 or sections!=sorted(set(sections))
+            or briefing['sessions'][-1]['date']!=edition or funds['as_of']!=edition
+            or len(funds['rows'])!=briefing['sessions'][-1]['sample']
+            or markets['schema']!='gcfi-world-markets-v1'
+            or not any(feed['series'] for key,feed in markets['feeds'].items() if key!='existing')
+            or b'<html lang="en">' not in english or b'id="world-film"' not in english
+            or b'hreflang="en"' not in home or b'hreflang="ja"' not in english
+            or distribution.SEARCH_ORIGIN.encode()+b'en/' not in fetch('world-sitemap.xml')):
+        raise ValueError('Published bilingual world market homepage is incomplete')
+
+
 def verify_live(base, revision):
+    if not re.fullmatch(r'[0-9a-f]{40}',revision):
+        raise ValueError('Pass the full verified release revision')
     def fetch(path):
         url = urljoin(base.rstrip('/') + '/', path) + f'?revision={revision}'
         with urlopen(url, timeout=10) as response:
@@ -33,7 +54,11 @@ def verify_live(base, revision):
             beginner = json.loads(fetch('market-start.json'))
             histories = json.loads(fetch('flow-history.json'))
             fresh = json.loads(fetch('market-freshness.json'))
-            page = fetch('')
+            home = fetch('')
+            world = b'id="world-film"' in home
+            if world:
+                verify_world_home(home,fetch,etfs)
+            page = fetch('analysis.html') if world else home
             sections = [page.find(f'id="{name}"'.encode()) for name in (
                 'market-start', 'fund-map', 'flow-summary', 'flow-ranking', 'flow-trends', 'flow-heatmap', 'detail-analysis')]
             if (not charts or not etfs['labels'] or sections[0] < 0 or sections != sorted(set(sections))
@@ -76,7 +101,8 @@ def verify_live(base, revision):
                 with urlopen(Request(url, headers={'Range':'bytes=0-31'}), timeout=15) as response:
                     if b'ftyp' not in response.read(32) or response.headers.get_content_type() != 'video/mp4':
                         raise ValueError('Published MP4 did not return an iPhone-compatible header')
-                if not fetch(f'media/{name}.vtt').startswith(b'WEBVTT') or record['bytes'] < 10000:
+                if (not fetch(f'media/{name}.vtt').startswith(b'WEBVTT') or record['bytes'] < 10000
+                        or world and not fetch(f'media/{name}.en.vtt').startswith(b'WEBVTT')):
                     raise ValueError('Published video metadata or caption missing')
             recent = json.loads(fetch('prospective-etf.json'))
             report = etfs['backtest']['prospective']
@@ -84,7 +110,7 @@ def verify_live(base, revision):
                     or len(recent['cases']) != report['forecasts'] or recent['schema'] != 1
                     or briefing['forward']['observations_checked_at'] != recent['checked_at']):
                 raise ValueError('Published forward ETF inputs disagree')
-            if etfs['credit']['name'] != 'ETFIQ' or set(etfs.get('brokers', {})) != {'monex', 'rakuten'} or b'open-market' not in fetch(''):
+            if etfs['credit']['name'] != 'ETFIQ' or set(etfs.get('brokers', {})) != {'monex', 'rakuten'} or b'open-market' not in page:
                 raise ValueError('ETF dashboard or attribution is unavailable')
             if not flow['rows'] or b'GCFI' not in fetch('') or b'parseFund' not in fetch('etf-analysis.mjs'):
                 raise ValueError('Published data or page is incomplete')
@@ -97,4 +123,4 @@ def verify_live(base, revision):
 
 
 if __name__ == '__main__':
-    verify_live(os.environ['PAGE_URL'], os.environ['GITHUB_SHA'])
+    verify_live(os.environ['PAGE_URL'], os.getenv('GCFI_PUBLIC_REVISION') or os.environ['GITHUB_SHA'])

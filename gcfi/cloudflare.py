@@ -31,7 +31,8 @@ INLINE_LIMIT = 64 * 1024
 SHA = re.compile(r'[0-9a-f]{40}')
 DIGEST = re.compile(r'[0-9a-f]{64}')
 HOOK = re.compile(r'https://api\.cloudflare\.com/client/v4/pages/webhooks/deploy_hooks/[A-Za-z0-9_-]+')
-OVERLAY_FILES = {'gcfi/monetization.py','tests/test_monetization.py','DEVELOPMENT_STATUS.md','DISTRIBUTION_OPERATIONS.md'}
+OVERLAY_FILES = {'gcfi/monetization.py','tests/test_monetization.py','DEVELOPMENT_STATUS.md','DISTRIBUTION_OPERATIONS.md',
+                 'gcfi/live_check.py','gcfi/cloudflare.py','.github/workflows/update.yml'}
 GITHUB_COMPARE = 'https://api.github.com/repos/Mike05102/global-capital-flow-intelligence/compare/'
 
 

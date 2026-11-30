@@ -8,12 +8,19 @@ on:
       - tests/test_monetization.py
       - DEVELOPMENT_STATUS.md
       - DISTRIBUTION_OPERATIONS.md
+      - gcfi/live_check.py
+      - gcfi/cloudflare.py
+      - .github/workflows/update.yml
   workflow_dispatch:
     inputs:
       probe_only:
         description: '情報の更新を照合し、判定だけ記録する'
         type: boolean
         default: false
+      published_revision:
+        description: '既存公開版を検証し、Cloudflareだけ再同期する場合の完全なコミットSHA'
+        type: string
+        default: ''
   schedule:
     # Local Asia market close and bounded daily maintenance of long histories.
     - cron: '17 2 * * *'
@@ -39,7 +46,7 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event.repository.full_name == 'Mike05102/global-capital-flow-intelligence' && github.event.repository.visibility == 'public' }}
+    if: ${{ github.event.repository.full_name == 'Mike05102/global-capital-flow-intelligence' && github.event.repository.visibility == 'public' && (github.event_name != 'workflow_dispatch' || inputs.published_revision == '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -256,3 +263,23 @@ jobs:
         env:
           GCFI_CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.GCFI_CLOUDFLARE_DEPLOY_HOOK }}
         run: python -m gcfi.cloudflare hook
+  verify-and-refresh-published:
+    if: ${{ github.event.repository.full_name == 'Mike05102/global-capital-flow-intelligence' && github.event.repository.visibility == 'public' && github.event_name == 'workflow_dispatch' && inputs.published_revision != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the existing published data edition
+        env:
+          PAGE_URL: https://mike05102.github.io/global-capital-flow-intelligence/
+          GCFI_PUBLIC_REVISION: ${{ inputs.published_revision }}
+        run: python -m gcfi.live_check
+      - name: Confirm its Cloudflare transfer and refresh the mirror
+        env:
+          GCFI_CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.GCFI_CLOUDFLARE_DEPLOY_HOOK }}
+          GCFI_PUBLIC_REVISION: ${{ inputs.published_revision }}
+        run: |
+          python -c 'import os; from gcfi.cloudflare import fetch_bundle; fetch_bundle(os.environ["GCFI_PUBLIC_REVISION"])'
+          python -m gcfi.cloudflare hook
