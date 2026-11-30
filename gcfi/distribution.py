@@ -511,6 +511,9 @@ def export(output, etfs, base=PUBLIC):
                                         'retrieved_at':modified,'method':METHOD,'attribution':SOURCES,'pages':index,
                                         'guide':base+'data-guide/','rss':base+'feed.xml','atom':base+'atom.xml'})
     home_metadata(output,base,global_image,opened['observed_on'])
+    # Owner-provided Google Search Console HTML verification; preserve on every public build.
+    if base == PUBLIC:
+        write(output/'google220f539104775fea.html', 'google-site-verification: google220f539104775fea.html')
     sitemap=xml.Element('urlset',xmlns=SITEMAP)
     times = {'':modified,'data-guide/':None,'share/':modified,
              **{entry['path']:entry['latest']['retrieved_at'] for entry in index}}
