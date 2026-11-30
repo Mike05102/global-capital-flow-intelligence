@@ -10,6 +10,7 @@ from gcfi.video_scene import (AMBER, CORAL, CYAN, MUTED, WHITE, backdrop, box, d
 from gcfi.video_story import Beat, Chapter, day_ja
 
 SCENES = ('market', 'map', 'regions', 'sectors', 'themes', 'funds', 'history')
+SHORT_SCENES = ('market', 'map', 'sectors', 'funds', 'follow')
 SUBJECT = '米国上場ETF市場'
 READINGS = {'SPY':'エス・ピー・ワイ','EFA':'イー・エフ・エー','QQQ':'キュー・キュー・キュー','SOXX':'ソックス',
             'SGOV':'エス・ガブ','TLT':'ティー・エル・ティー','IVV':'アイ・ブイ・ブイ','IHI':'アイ・エイチ・アイ'}
@@ -131,6 +132,13 @@ def sections(edition, *, detailed):
             Chapter('sectors','産業セクター',tuple(compare(sectors,'産業'))),
             Chapter('themes','投資テーマ',tuple(compare(edition['groups']['segment_ja'],'テーマ'))),
             Chapter('funds','ファンド比較',tuple(funds)),Chapter('history','期間ごとの資金移動',tuple(history)))
+
+
+def short_sections(edition):
+    normal={section.key:section for section in sections(edition,detailed=False)}
+    return tuple(normal[key] for key in SHORT_SCENES[:-1]) + (
+        Chapter('follow','世界の資金フローを無料で確認',(Beat('follow','GCFIで検索 · プロフィールにURL掲載',
+                                                              'ジーシーエフアイで検索。リンクはプロフィールにあります。'),)),)
 
 
 def nodes_for(edition, area, narrow):
@@ -343,14 +351,20 @@ def renderer(width,height,edition,story):
             spotlight(draw,dimension,at,elapsed)
         elif chapter.key=='funds':
             funds_table(draw,132 if narrow else 118)
+        elif chapter.key=='follow':
+            network(draw,at,elapsed,False)
+            box(draw,(pad,400 if narrow else 238,width-pad,526 if narrow else 319),True)
+            fit(draw,(pad+16,421 if narrow else 249),'GCFIで検索',available-32,46 if narrow else 39,fill=CYAN,bold=True)
+            fit(draw,(pad+16,484 if narrow else 293),'プロフィールにURL掲載',available-32,23 if narrow else 17,fill=WHITE)
         elif focus=='windows' and edition.get('period_example'):
             period_bars(draw,142 if narrow else 129)
         else:
             history_chart(draw,142 if narrow else 129)
         rail=height-(164 if narrow else 94)
         draw.line((pad,rail,width-pad,rail),fill='#38526e',width=2)
-        for i,key in enumerate(SCENES):
-            px=pad+available*i/(len(SCENES)-1)
+        for i,part in enumerate(story):
+            key=part.key
+            px=pad+available*i/(len(story)-1)
             asset_circle(draw,px,rail,4 if chapter.key==key else 2,CYAN if chapter.key==key else MUTED,
                          CYAN if chapter.key==key else MUTED)
         if caption:

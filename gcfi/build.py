@@ -10,7 +10,7 @@ from urllib.error import URLError
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
 from gcfi.credit import TERMS as CREDIT_TERMS, collect_credit
-from gcfi import distribution, pink_sheet, priority_etf, taiwan
+from gcfi import distribution, pink_sheet, priority_etf, taiwan, world_markets, world_site
 from gcfi import source_health
 from gcfi.flow_reconciliation import collect_reconciliation
 from gcfi.reports import build_reports
@@ -87,7 +87,8 @@ def build(output):
     checked=priority_probe.get('priority_checked_at')
     priority=priority_probe.get('priority') if checked and (
         timedelta(0) <= datetime.now(timezone.utc)-datetime.fromisoformat(checked) <= timedelta(minutes=30)) else None
-    priority_etf.export(stage,today,etfs,taiwan_report,priority)
+    priority_report=priority_etf.export(stage,today,etfs,taiwan_report,priority)
+    markets=world_markets.export(stage,today,items,priority_report)
     reconciliation=collect_reconciliation(etfs)
     source_health.export(stage,today,items,taiwan_report,previous_health,references,reconciliation)
     detail = stage / 'series'
@@ -165,6 +166,7 @@ def build(output):
                'missing': MISSING, 'trade_status': 'NO TRADE'}
     (stage / 'snapshot.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
     distribution.export(stage, etfs)
+    world_site.export(stage, etfs, markets)
     if output.exists():
         shutil.rmtree(output)
     stage.replace(output)

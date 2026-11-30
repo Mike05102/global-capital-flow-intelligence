@@ -22,13 +22,13 @@ from PIL import Image
 from gcfi.reports import MARKET_LINK
 from gcfi.narration import VOICE, VOICE_LICENSE, Synthesizer, model_root, prepare
 from gcfi.video_scene import ease
-from gcfi.video_market import SCENES, SUBJECT, renderer, sections
+from gcfi.video_market import SCENES, SHORT_SCENES, SUBJECT, renderer, sections, short_sections
 
 MANIFEST = 'media/index.json'
 MEDIA_BUDGET = 13 * 1024 * 1024
 PROFILES = {
     'x-video': (1920, 1080, 960, 540, 40, 475),
-    'vertical': (1080, 1920, 486, 864, 40, 475),
+    'vertical': (1080, 1920, 486, 864, 29, 475),
     'documentary': (1920, 1080, 960, 540, 180, 280),
 }
 FPS = 30
@@ -68,6 +68,12 @@ def chapter_spans(durations, runtime):
 def write_wav(target, story, runtime, voice):
     hz = 48000
     audio = np.zeros(hz*runtime, dtype=np.float32)
+    if runtime <= 30:
+        # Original synthesized bed. Fade the ends and keep it below the narration.
+        timeline=np.arange(audio.size,dtype=np.float32)/hz
+        envelope=np.minimum(1,np.minimum(timeline,runtime-timeline))
+        for frequency in (110, 164.81, 220, 261.63):
+            audio += (.003*envelope*(.55+.45*np.sin(2*pi*.24*timeline))*np.sin(2*pi*frequency*timeline)).astype(np.float32)
     cues = []
     prepared = []
     for chapter in story:
@@ -163,6 +169,7 @@ def render_file(key, args, story, episode, media, voice):
         audio = Path(temp) / 'narration.wav'
         cues, starts = write_wav(audio, story, runtime, voice)
         (media / f'{key}.vtt').write_text(vtt(cues))
+        (media / f'{key}.en.vtt').write_text(vtt(english_captions(cues,episode)),encoding='utf-8')
         (media / f'{key}.txt').write_text('\n\n'.join(f"{part.title}\n"+'\n'.join(beat.caption for beat in part.beats)
                                                        for part in story) + '\n')
         command = ['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_threads','2',
@@ -192,6 +199,23 @@ def render_file(key, args, story, episode, media, voice):
                     image.save(media/'poster.jpg', quality=89, optimize=True)
                 stream.write(image.tobytes())
     return probe(target, args), [cue._asdict() for cue in cues]
+
+
+def english_captions(cues, episode):
+    def cash(value):
+        return f'{value:+,.0f} USD'
+    focus=episode['focus']
+    captions={
+        'market':f'{episode["date"]}: estimated net subscriptions for U.S.-listed ETFs: {cash(episode["net"])}.',
+        'map':'Green is inflow and red is outflow. The central pool is schematic, and direct routes are unverified.',
+        'regions':'U.S.-listed ETF flows grouped by the funds’ geographic exposure.',
+        'sectors':'Industry groups of U.S.-listed ETFs, measured by estimated net subscriptions.',
+        'themes':'Investment themes of U.S.-listed ETFs, measured by estimated net subscriptions.',
+        'funds':f'{focus["ticker"]}: estimated net subscriptions of {cash(focus["flow"])}.',
+        'history':'Daily observations can cover different numbers of funds. Source: ETFIQ.',
+        'follow':'Follow global capital flows for free. Search GCFI. Link in profile.',
+    }
+    return [cue._replace(text=captions[cue.chapter]) for cue in cues]
 
 
 def probe(path, args):
@@ -241,7 +265,7 @@ def reuse(media, fingerprint):
             if len(downloaded) != meta['bytes'] or sha256(downloaded).hexdigest() != meta['sha256']:
                 return False
             (media/name).write_bytes(downloaded)
-            for ext in ('vtt','txt'):
+            for ext in ('vtt','en.vtt','txt'):
                 name = f'{key}.{ext}'
                 (media/name).write_bytes(media_get(name, 30_000))
         (media/'poster.jpg').write_bytes(media_get('poster.jpg', 500_000))
@@ -272,11 +296,14 @@ def verify(media):
         captions = (media/f'{key}.vtt').read_text()
         cues = [Cue(**item) for item in storyboard['tracks'][key]]
         if (declared != probe(media/f'{key}.mp4', profile) or captions != vtt(cues)
-                or tuple(dict.fromkeys(cue.chapter for cue in cues)) != SCENES
+                or tuple(dict.fromkeys(cue.chapter for cue in cues)) != (SHORT_SCENES if key=='vertical' else SCENES)
                 or cues[0].focus != 'headline' or cues[0].start > .5 or 'NO TRADE' in captions):
             raise ValueError('Published media assets do not match the manifest')
         if not (media/f'{key}.txt').read_text().strip():
             raise ValueError('Missing narration transcript')
+        en=(media/f'{key}.en.vtt').read_text()
+        if not en.startswith('WEBVTT') or re.findall(r'([\d:.]+ --> [\d:.]+)', captions)!=re.findall(r'([\d:.]+ --> [\d:.]+)',en):
+            raise ValueError('English caption timestamps diverge from the narration')
         verify_audio(media/f'{key}.mp4', captions)
     if not (media/'poster.jpg').read_bytes().startswith(b'\xff\xd8'):
         raise ValueError('Missing video poster')
@@ -310,7 +337,8 @@ def build(output, *, try_reuse=True):
             (temporary/'index.json').write_text('{"status":"missing"}')
         else:
             episode = brief['market_video']
-            stories = {key: sections(episode, detailed=key == 'documentary') for key in PROFILES}
+            stories = {key: short_sections(episode) if key=='vertical' else sections(episode, detailed=key=='documentary')
+                       for key in PROFILES}
             fingerprint = key_for(episode, stories)
             if not (try_reuse and reuse(temporary, fingerprint)):
                 voice = Synthesizer(prepare(model_root()))

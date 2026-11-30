@@ -62,6 +62,8 @@ def verify(output):
         raise ValueError('Missing expected source types')
     etfs = json.loads((output / 'etf-open.json').read_text())
     distribution.validate_release(etfs,lambda name:(output/name).read_bytes(),deep=True)
+    from gcfi.world_site import verify as verify_world_site
+    verify_world_site(output)
     priority_etf.verify(json.loads((output / priority_etf.FILE).read_text()), etfs,
                         json.loads((output / taiwan.FILE).read_text()))
     sessions = etfs['sessions']

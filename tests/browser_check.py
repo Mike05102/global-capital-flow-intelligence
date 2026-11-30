@@ -14,7 +14,6 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 def check_distribution(context, base):
-    published = context.request.get(base+'discovery.json').json()
     page = context.new_page()
     page.goto(base+'flows/',wait_until='domcontentloaded')
     expect(page.get_by_role('heading',name='投資先・ファンドから探す')).to_be_visible()
@@ -22,7 +21,7 @@ def check_distribution(context, base):
     assert icon.ok and icon.body().startswith(b'\x89PNG')
     page.get_by_role('link',name='日本',exact=True).tap()
     expect(page.get_by_role('heading',name='日本のETF資金フロー')).to_be_visible()
-    expect(page.locator('link[rel="canonical"]')).to_have_attribute('href',published['base']+'flows/country/japan/')
+    expect(page.locator('link[rel="canonical"]')).to_have_attribute('href',re.compile('/flows/country/japan/$'))
     save = page.get_by_role('button',name='お気に入りに追加')
     save.tap()
     expect(page.get_by_role('button',name='お気に入りを解除')).to_have_attribute('aria-pressed','true')
@@ -53,6 +52,40 @@ def check_distribution(context, base):
     page.close()
 
 
+def check_world(browser, options, base):
+    for locale, title in [('ja-JP','世界のお金は、いまどこへ？'),('en-US','Where is money moving?')]:
+        context=browser.new_context(**options, locale=locale, reduced_motion='reduce')
+        page=context.new_page()
+        errors=[]
+        page.on('pageerror',lambda error:errors.append(str(error)))
+        page.goto(base)
+        expect(page.get_by_role('heading',name=title)).to_be_visible()
+        expect(page.locator('#film-lists li').first).to_be_visible()
+        expect(page.locator('#film-play')).to_have_attribute('aria-pressed','false')
+        page.locator('#film-play').tap()
+        expect(page.locator('#film-play')).to_have_attribute('aria-pressed','true')
+        page.locator('#film-play').tap()
+        page.locator('[data-stage="fund"]').tap()
+        expect(page.locator('[data-stage="fund"]')).to_have_attribute('aria-pressed','true')
+        dates=page.locator('#film-date option')
+        if dates.count()>1:
+            old=dates.nth(1).get_attribute('value')
+            page.locator('#film-date').select_option(old)
+            expect(page.locator('#film-date')).to_have_value(old)
+        page.locator('#market-grid').scroll_into_view_if_needed()
+        expect(page.locator('#market-coverage')).not_to_be_empty(timeout=20000)
+        page.locator('#market-tabs button').last.tap()
+        page.locator('#market-search').fill('TW')
+        expect(page.locator('#market-grid button').first).to_be_visible()
+        page.locator('#fund-search').fill('ZZZ_FUND_MISSING')
+        expect(page.locator('#fund-list button')).to_have_count(0)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), locale
+        page.locator('a[data-language]').first.tap()
+        expect(page.get_by_role('heading',name='Where is money moving?' if locale=='ja-JP' else '世界のお金は、いまどこへ？')).to_be_visible()
+        assert not errors, (locale,errors)
+        context.close()
+
+
 def check(base_url):
     with sync_playwright() as driver:
         browser = driver.webkit.launch()
@@ -64,11 +97,12 @@ def check(base_url):
                 height = phone['viewport']['height']
                 options['viewport'] = {'width': height, 'height': width}
                 options['screen'] = {'width': height, 'height': width}
+            check_world(browser,options,base_url)
             context = browser.new_context(**options, reduced_motion='reduce')
             page = context.new_page()
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(base_url)
+            page.goto(base_url+'analysis.html')
             expect(page.get_by_role('heading',name='お金はどこへ向かった？')).to_be_visible(timeout=5000)
             expect(page.locator('#mode-simple')).to_have_attribute('aria-pressed','true')
             expect(page.get_by_role('heading',name='資金が集まった先')).to_be_visible(timeout=30000)

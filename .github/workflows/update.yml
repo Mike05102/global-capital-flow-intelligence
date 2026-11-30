@@ -125,7 +125,7 @@ jobs:
         if: steps.release.outputs.ready == 'true'
       - run: node --test tests/*.test.mjs
         if: steps.release.outputs.ready == 'true'
-      - run: node --check web/distribution.mjs && node --check web/app-sw.js && node --check web/traffic.mjs && node --check web/measurement.mjs
+      - run: node --check web/distribution.mjs && node --check web/app-sw.js && node --check web/traffic.mjs && node --check web/measurement.mjs && node --check web/world.mjs
         if: steps.release.outputs.ready == 'true'
       - run: python -m gcfi.build
         if: steps.release.outputs.ready == 'true'

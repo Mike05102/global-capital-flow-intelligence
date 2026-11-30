@@ -202,8 +202,15 @@ def stage(index, archive, output):
             raise ValueError('The source page contains an advertising or analytics integration')
         markup = re.sub(r'<meta name="(?:google-site-verification|msvalidate\.01)" content="[^"]+">', '', markup)
         home.write_text(markup, encoding='utf-8')
+        production = os.getenv('CF_PAGES_BRANCH')=='main'
+        world_release = (source/'world-sitemap.xml').is_file()
+        if world_release:
+            from gcfi.world_site import verify
+            verify(source)
         prepare(source, output, CLOUDFLARE)
-        if os.getenv('CF_PAGES_BRANCH')=='main':
+        if production:
+            if world_release:
+                (output/'sitemap.xml').write_bytes((output/'world-sitemap.xml').read_bytes())
             configure_preview(output)
         # Cloudflare otherwise falls back to index.html for nonexistent URLs.
         (output/'404.html').write_text('<!doctype html><html lang="ja"><meta charset="utf-8">'

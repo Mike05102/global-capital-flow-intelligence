@@ -82,9 +82,10 @@ def publish_search_routes(output):
     routes = []
     for node in root.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc'):
         url = node.text or ''
-        if not url.startswith(PUBLIC):
+        origin=next((candidate for candidate in (PUBLIC,base) if url.startswith(candidate)),None)
+        if origin is None:
             raise ValueError('Unexpected source sitemap URL')
-        route = url[len(PUBLIC):]
+        route = url[len(origin):]
         if route.startswith('/') or '..' in route.split('/') or not re.fullmatch(r'[A-Za-z0-9_/-]*', route):
             raise ValueError('Unexpected source sitemap route')
         page = output / route / 'index.html'
@@ -300,10 +301,13 @@ def configure_preview(output):
     else:
         link = ''
 
+    world_release=(output/'world-sitemap.xml').is_file()
     if publisher:
         add_commercial_features(output, [], publisher, None)
+    if world_release or publisher:
         publish_search_routes(output)
-        publish_english(output)
+        if not world_release:
+            publish_english(output)
         publish_growth_hub(output)
     write_page(output, 'privacy', 'プライバシー', '''
 <section class="panel spaced" aria-labelledby="device"><h2 id="device">端末に保存される情報</h2>

@@ -1,0 +1,387 @@
+"""Shared Japanese and English entry points and source-attributed discovery pages."""
+from datetime import date, datetime
+from email.utils import format_datetime
+from html import escape as h
+import json
+from pathlib import Path
+import re
+import xml.etree.ElementTree as xml
+
+from gcfi import distribution as dist, world_markets
+
+PRIMARY = world_markets.PRIMARY
+HOME = {'ja':('世界のお金は、いまどこへ？','ETFと公的統計から、資金の動きを毎日確認。'),
+        'en':('Where is money moving?','Follow capital flows through ETFs and official market statistics.')}
+
+
+def alternates(ja='', en='en/'):
+    return ''.join(f'<link rel="alternate" hreflang="{lang}" href="{PRIMARY+path}">'
+                   for lang, path in [('ja',ja),('en',en),('x-default',ja)])
+
+
+def html(lang, path, title, desc, body, *, alternate=None, image=None, meta='', interactive=False, structured=None):
+    root='../' * path.count('/') or './'
+    ja=lang=='ja'
+    headline=h(title)
+    canonical=PRIMARY+path
+    head=dist.core_head(PRIMARY,title,desc,path,image,structured).replace('ja_JP','ja_JP' if ja else 'en_US')
+    if alternate:
+        head+=alternates(*alternate)
+    script= f'<script type="module" src="{root}world.mjs"></script>' if interactive else ''
+    return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">'
+            f'<title>{headline}</title>{head}{meta}<link rel="stylesheet" href="{root}world.css">{script}'
+            f'</head><body data-root="{root}" data-public="{canonical}">{body}</body></html>')
+
+
+def header(root, lang, alternate):
+    ja=lang=='ja'
+    home=root if ja else root+'en/'
+    return (f'<header class="world-header"><a class="world-brand" href="{home}"><span aria-hidden="true">↗</span> GCFI</a>'
+            f'<nav aria-label="{"サイト案内" if ja else "Site navigation"}"><a href="{home}#markets">{"世界市場" if ja else "Markets"}</a>'
+            f'<a href="{home}#funds">{"ファンド" if ja else "Funds"}</a><a class="lang" href="{alternate}" '
+            f'hreflang="{"en" if ja else "ja"}" data-language="{"en" if ja else "ja"}">{"EN" if ja else "日本語"}</a></nav></header>')
+
+
+def footer(root, lang):
+    ja=lang=='ja'
+    links=[('market-data/' if ja else 'en/market-data/', 'データ・出典' if ja else 'Data & sources'),('watch/', 'お気に入り' if ja else 'Watchlist (JA)'),
+           ('share/' if ja else 'en/share/','共有・動画' if ja else 'Share & video'),
+           ('feed.xml' if ja else 'en/feed.xml','RSS'),('atom.xml' if ja else 'en/atom.xml','Atom')]
+    return '<footer class="world-footer"><b>GCFI</b>' + ''.join(f'<a href="{root+path}">{label}</a>' for path,label in links) + '</footer>'
+
+
+def home(lang,path,overview,image,meta):
+    ja=lang=='ja'
+    root='./' if ja else '../'
+    t=lambda j,e: j if ja else e
+    title,desc=HOME[lang]
+    newest=overview[-1]
+    count=f'{newest["sample"]:,}'
+    summary=t(f'{newest["date"]} · 米国上場ETF {count}本 · 純設定・解約の推定',
+              f'{newest["date"]} · {count} U.S.-listed ETFs · estimated subscriptions and redemptions')
+    cap=t('線と粒子は共通の仮想プールへの流入・流出を表します。市場やファンド間の直接移動は確認できません。',
+          'Particles show inflows and outflows against a shared virtual pool. Direct transfers between markets or funds are unverified.')
+    shortcut=t('取引・推定の種類、観測日、出典を確認できます。','See the measurement type, observation date and source for each series.')
+    preview = (f'<p class="world-scope" id="overview-date">{h(summary)}</p>'
+               f'<a class="source" href="https://etfiq.com/methodology/flows">ETFIQ · {t("算出方法", "methodology")}</a>')
+    stages=[('country',t('投資対象国','Equity destinations')),('sector',t('産業','Industries')),
+            ('theme',t('投資テーマ','Themes')),('fund',t('個別ファンド','Funds'))]
+    buttons=''.join(f'<button type="button" data-stage="{key}" aria-pressed="{str(i==0).lower()}">{name}</button>'
+                    for i,(key,name) in enumerate(stages))
+    body=header(root,lang,('./en/' if ja else '../'))+f'''<main class="world-main" id="overview">
+<section class="hero" aria-labelledby="home-title"><div class="hero-top"><div><h1 id="home-title">{title}</h1><p>{desc}</p></div>{preview}</div>
+<div class="film" id="world-film"><canvas id="flow-film" aria-hidden="true"></canvas>
+<div class="film-direction"><div><span></span>{t('流出', 'Outflow')}</div><div><span></span>{t('流入', 'Inflow')}</div></div>
+<div class="film-lists" id="film-lists"></div></div>
+<div class="film-player"><div id="film-stages" role="group" aria-label="{t('場面', 'Scenes')}">{buttons}</div>
+<div class="film-controls"><button type="button" id="film-play" aria-pressed="false">{t('再生', 'Play')}</button><label>{t('観測日', 'Observation')} <select id="film-date" disabled></select></label></div></div>
+<div class="film-progress" aria-hidden="true"><span id="film-progress"></span></div><p class="caption">{cap}</p></section>
+<section class="world-section" id="top-five"><div class="section-title"><h2>{t('資金の流入・流出 TOP 5', 'Top five inflows and outflows')}</h2><span id="rank-date"></span></div><div id="top-rank" class="rank-pair"></div></section>
+<section class="world-section" id="shift"><div class="section-title"><h2>{t('前回から何が変わった？', 'What changed since the previous session?')}</h2><span id="shift-date"></span></div><div id="shift-list" class="world-rank"></div></section>
+<section class="world-section" id="markets"><div class="section-title"><h2>{t('世界各国の資金フロー','Capital flows by market')}</h2><span id="market-coverage"></span></div>
+<div class="world-tabs" id="market-tabs" role="group" aria-label="{t('データの種類','Data type')}"></div>
+<p class="caption" id="market-scope">{shortcut}</p><div class="world-controls"><label>{t('国・地域・銘柄','Market or fund')} <input id="market-search" type="search"></label><label>{t('期間','Period')} <select id="market-period"></select></label><label id="market-direction-label">{t('方向','Direction')} <select id="market-direction"></select></label></div><div id="market-grid" class="market-grid"></div><div id="market-detail" class="market-detail" aria-live="polite"></div></section>
+<section class="world-section" id="sectors"><div class="section-title"><h2>{t('産業・テーマへの資金集中','Capital by industry and theme')}</h2><span>{t('米国上場ETFの推定','U.S.-listed ETF estimates')}</span></div><div id="group-tabs" class="world-tabs" role="group" aria-label="{t('分類軸','Classification')}"></div><div id="group-map" class="market-grid"></div><p id="group-note" class="caption"></p></section>
+<section class="world-section" id="funds"><div class="section-title"><h2>{t('ファンド別の資金フロー','Capital flows by fund')}</h2><span id="fund-count"></span></div><div class="world-controls"><label>{t('銘柄コード・名称','Ticker or fund name')} <input id="fund-search" type="search" placeholder="SOXX"></label><label>{t('並べ替え','Sort')} <select id="fund-order"><option value="absolute">{t('金額の大きさ','Flow magnitude')}</option><option value="in">{t('流入順','Inflows')}</option><option value="out">{t('流出順','Outflows')}</option><option value="rate">{t('流入率順','Flow rate')}</option></select></label></div><div id="fund-list" class="world-rank"></div><button id="fund-more" type="button" hidden>{t('さらに表示','Show more')}</button><div id="fund-detail" class="market-detail" aria-live="polite"></div></section>
+<section class="world-section" id="details"><div class="section-title"><h2>{t('詳細分析','Detailed analysis')}</h2></div><div class="detail-links">
+<a href="{root}{'analysis/' if ja else 'en/analysis/'}"><b>{t('分析ターミナル','Analysis terminal')}</b><span>{t('時系列、価格、資金波及、統計を確認','Fund history, returns, equity exposure and validation')}</span></a>
+<a href="{root}{'flows/' if ja else 'en/flows/'}"><b>{t('国・産業・ファンド別のレポート','Country, industry and fund reports')}</b><span>{t('観測履歴、比較、出典、埋め込み','History, comparisons, sources and charts')}</span></a>
+<a href="{root}market-data/"><b>{t('公的統計とデータ定義','Official sources and data downloads')}</b><span>{shortcut}</span></a></div>
+<details class="world-glossary"><summary>{t('用語の意味','Glossary')}</summary><dl>
+<dt>{t('純流入','Net inflow')}</dt><dd>{t('流入合計から流出合計を引いた金額。','Inflows minus outflows.')}</dd>
+<dt>{t('純設定・解約','Net subscriptions and redemptions')}</dt><dd>{t('ファンドの口数が設定で増え、解約で減る動きを金額に換算したもの。','The value of fund shares created minus shares redeemed.')}</dd>
+<dt>{t('純資産総額（AUM）','Assets under management (AUM)')}</dt><dd>{t('ファンドの保有資産から負債を差し引いた総額。','The value of fund assets less liabilities.')}</dd>
+<dt>{t('流入率','Flow rate')}</dt><dd>{t('ファンド規模に対する純流入額の割合。','Net inflow as a share of fund assets.')}</dd></dl></details></section>
+<p id="world-state" class="caption" role="status"></p><noscript>{t('グラフの再生にはJavaScriptが必要です。', 'Enable JavaScript to play the interactive charts.')} <a href="{root}market-data/">{t('静的な市場統計を見る','Read the static market statistics')}</a></noscript></main>'''+footer(root,lang)
+    metadata={'@context':'https://schema.org','@type':'WebSite','name':'GCFI','url':PRIMARY+path,'inLanguage':lang,'description':desc}
+    return html(lang,path,title+' | GCFI',desc,body,alternate=('', 'en/'),image=image,meta=meta,interactive=True,structured=metadata)
+
+
+def write_page(output, lang, path, title, desc, body, alternate, *, image=None, structured=None):
+    root='../'*path.count('/')
+    opposite=alternate[1 if lang=='ja' else 0]
+    dist.document(output,Path(path),html(lang,path,title,desc,header(root,lang,root+opposite)+
+                  f'<main class="world-main world-article">{body}</main>'+footer(root,lang),
+                  alternate=alternate,image=image,structured=structured))
+
+
+def money(value, currency='USD'):
+    return '—' if value is None else f'{value:,.0f} {currency}'
+
+
+def series_table(points, currency, lang):
+    ja=lang=='ja'
+    rows=list(reversed(points[-15:]))
+    scale=max((abs(r['value']) for r in rows if r['value'] is not None),default=1) or 1
+    table=[]
+    for row in rows:
+        value=row['value']
+        width=round(abs(value)/scale*100) if value is not None else 0
+        klass='up' if value is not None and value>=0 else 'down'
+        table.append(f'<tr><th scope="row">{row["observed_on"]}</th><td>{money(value,currency)}<div class="mini-track"><i class="{klass}" style="--width:{width}%"></i></div></td>'
+                     f'<td>{h(row.get("published_on") or "—")}</td><td>{h(row["retrieved_at"] or "—")}</td></tr>')
+    headings=('観測日','純取引額','公表日','取得日時') if ja else ('Period end','Net transactions','Published','Retrieved')
+    return '<div class="world-scroll"><table><thead><tr>'+''.join('<th>'+x+'</th>' for x in headings)+'</tr></thead><tbody>'+''.join(table)+'</tbody></table></div>'
+
+
+NAMES={'monthly':('月次','Monthly'),'annual':('年次','Annual'),'weekly':('週次','Weekly'), 'daily':('日次','Daily'),
+       'quarterly':('四半期','Quarterly'), 'portfolio':('証券投資','Portfolio investment'),
+       'portfolio_equity':('株式・ファンド持分','Portfolio equity'), 'long_term_portfolio':('長期証券投資','Long-term securities'),
+       'institutional_trades':('投資主体の純売買','Institutional net trades'), 'etf_subscriptions':('ETF純設定推定','Estimated ETF subscriptions'),
+       'fund_asset_transactions':('ファンドの金融資産取引','Fund asset transactions'),
+       'inbound':('対内','Inbound'),'outbound':('対外','Outbound'),'net':('純取引','Net')}
+MARKET_NAMES={'US':('米国','United States'),'JP':('日本','Japan'),'CN':('中国','China'),'HK':('香港','Hong Kong'),
+              'TW':('台湾','Taiwan'),'KR':('韓国','South Korea'),'IN':('インド','India'),'SG':('シンガポール','Singapore'),
+              'GB':('英国','United Kingdom'),'DE':('ドイツ','Germany'),'FR':('フランス','France'),'CH':('スイス','Switzerland'),
+              'CA':('カナダ','Canada'),'AU':('オーストラリア','Australia'),'BR':('ブラジル','Brazil'),'U2':('ユーロ圏','Euro area'),
+              'AE':('アラブ首長国連邦','United Arab Emirates'),'SA':('サウジアラビア','Saudi Arabia'),'IL':('イスラエル','Israel'),
+              'QA':('カタール','Qatar'),'IT':('イタリア','Italy'),'ES':('スペイン','Spain'),'NL':('オランダ','Netherlands'),
+              'BE':('ベルギー','Belgium'),'AT':('オーストリア','Austria'),'PT':('ポルトガル','Portugal'),
+              'FI':('フィンランド','Finland'),'GR':('ギリシャ','Greece'),'IE':('アイルランド','Ireland')}
+
+
+def official_pages(output, market_doc):
+    entries = {}
+    for feed in market_doc['feeds'].values():
+        for row in feed['series']:
+            if len([item for item in row['points'] if item['value'] is not None])>=3 and row['market'] in MARKET_NAMES:
+                entries.setdefault(row['market'],[]).append((row,feed['status']))
+    paths={}
+    for lang in HOME:
+        ja=lang=='ja'
+        i=0 if ja else 1
+        root='' if ja else 'en/'
+        guides=[]
+        for market, groups in sorted(entries.items()):
+            name=MARKET_NAMES[market][i]
+            sub=f'market-data/{market.lower()}/'
+            path=root+sub
+            title=f'{name}の資金フロー' if ja else f'{name} capital flows'
+            scope=('観測範囲、対象期間、通貨の異なる統計を系列ごとに表示します。' if ja else
+                   'The series cover different populations, periods and currencies. Each is shown separately.')
+            body=[f'<h1>{title}</h1><p>{scope}</p>']
+            for row,state in groups:
+                labels=' · '.join(NAMES[k][i] for k in (row['kind'],row['frequency'],row['direction']))
+                newest=next(x for x in reversed(row['points']) if x['value'] is not None)
+                provenance='出典 · 利用条件' if ja else 'Source · licence'
+                archived='（保存済み）' if ja else ' (archived release)'
+                flag=archived if state=='stale' or row.get('status')=='archived' else ''
+                prev=next((item for item in reversed(row['points']) if item['observed_on']<newest['observed_on']),None)
+                delta=money(newest['value']-prev['value'],row['currency']) if prev and prev['value'] is not None else '—'
+                body.append(f'<section><h2>{labels}{flag}</h2><p><strong>{money(newest["value"],row["currency"])}</strong> · {newest["observed_on"]} · '
+                            f'{"前回差" if ja else "Change"} {delta}</p>{series_table(row["points"],row["currency"],lang)}'
+                            f'<p>{provenance} <a href="{h(newest["source_url"])}">{h(row["source"])}</a> · '
+                            f'<a href="{h(row["terms"])}">{"利用条件" if ja else "Licence"}</a></p></section>')
+            write_page(output,lang,path,title+' | GCFI',scope,''.join(body),(sub,'en/'+sub),
+                       structured={'@context':'https://schema.org','@type':'Dataset','name':title,'description':scope,
+                                   'url':PRIMARY+path,'isAccessibleForFree':True,'inLanguage':lang,
+                                   'distribution':{'@type':'DataDownload','encodingFormat':'application/json',
+                                                   'contentUrl':PRIMARY+world_markets.FILE}})
+            paths[path]=None
+            guides.append(f'<li><a href="./{market.lower()}/">{name}</a></li>')
+        desc=('取引所・中央銀行・統計機関の公表値と、ETF純設定推定の区分。' if ja else
+              'Exchange, central bank and statistical agency data, with ETF subscription estimates shown separately.')
+        title='世界市場のデータと出典' if ja else 'Market data and sources'
+        source_info=('主要項目：kind は測定対象、frequency は観測頻度、published_on は公表日、retrieved_at は取得日時。空欄は未確認です。'
+                     if ja else 'Fields: kind identifies the measurement, frequency the observation interval, published_on the release date, and retrieved_at the retrieval time. Null means unavailable.')
+        write_page(output,lang,root+'market-data/',title+' | GCFI',desc,
+                   f'<h1>{title}</h1><p>{desc}</p><p>{source_info}</p><a href="{PRIMARY+world_markets.FILE}">JSON · {world_markets.FILE}</a>'
+                   +'<ul class="market-directory">'+''.join(guides)+'</ul>',('market-data/','en/market-data/'))
+        paths[root+'market-data/']=None
+    return paths
+
+
+def topic_name(entry):
+    if entry['ticker']:
+        return entry['ticker'] + ' · ' + (entry.get('formal_name') or entry['ticker'])
+    return {'world':'U.S.-listed ETF flows','country/us':'United States','country/japan':'Japan','country/china':'China',
+            'country/india':'India','industry/health':'Health care','industry/technology':'Technology',
+            'industry/industrials':'Industrials','industry/financials':'Financials','industry/real-estate':'Real estate',
+            'industry/utilities':'Utilities','subsector/medical-devices':'Medical devices',
+            'subsector/long-treasury':'Long-term U.S. Treasuries','theme/ai':'Artificial intelligence',
+            'theme/ai-infra':'AI infrastructure'}.get(entry['id'],entry['id'].split('/')[-1].replace('-',' ').title())
+
+
+def english_topics(output, etfs, catalogue):
+    records = [{**entry,'formal_name':etfs['labels'].get(entry['ticker'],{}).get('name')} for entry in catalogue['pages']]
+    directory='<ul class="market-directory">'+''.join(f'<li><a href="{PRIMARY+"en/"+entry["path"]}">{h(topic_name(entry))}</a></li>'
+                                                         for entry in records if entry['id']!='world')+'</ul>'
+    routes={}
+    for entry in records:
+        path=entry['path']
+        mirror='en/'+path
+        topic=topic_name(entry)
+        scope='Estimates of net subscriptions and redemptions for U.S.-listed ETFs, classified by investment exposure.'
+        data=json.loads((output/entry['json']).read_bytes())
+        latest=data['latest']
+        headline=f'{latest["observed_on"]}: {money(latest["usd"])} across {latest["sample"]:,} funds.'
+        points=[{'observed_on':r['observed_on'],'value':r['usd'],'published_on':r.get('published_at'),
+                 'retrieved_at':r.get('retrieved_at')} for r in data['history']]
+        prior=data.get('comparison') or {}
+        comparison=(f'<p>Change since {h(prior["observed_on"])}: {money(prior["change_usd"])} '
+                    f'across {prior["sample"]:,} matched funds.</p>' if prior.get('observed_on') else '')
+        iframe=f'<iframe title="Fund-flow chart" loading="lazy" src="{PRIMARY}embed/{entry["id"]}/chart/"></iframe>'
+        embed=f'<details><summary>Embed this chart</summary><code>{h(iframe)}</code></details>'
+        share=f'{PRIMARY+mirror}?utm_source=share&amp;utm_medium=referral&amp;utm_campaign=capital_flows'
+        body=(f'<h1>{h(topic)}</h1><p>{scope}</p><p><strong>{headline}</strong></p>{comparison}'
+              f'{series_table(points,"USD","en")}<p>Source <a href="{dist.SOURCES["source"]}">ETFIQ</a> · '
+              f'<a href="{dist.SOURCES["license"]}">Licence</a> · <a href="{PRIMARY+entry["json"]}">JSON</a> · '
+              f'<a href="{share}">Shareable URL</a></p>{embed}'+(directory if entry['id']=='world' else ''))
+        dataset = {'@context':'https://schema.org','@type':'Dataset','name':topic,'description':scope,
+                   'url':PRIMARY+mirror,'inLanguage':'en','isAccessibleForFree':True,
+                   'distribution':{'@type':'DataDownload','contentUrl':PRIMARY+entry['json'],'encodingFormat':'application/json'}}
+        write_page(output,'en',mirror,topic+' | GCFI',headline+' '+scope,body,(path,mirror),image=entry['image'],structured=dataset)
+        original=output/path/'index.html'
+        text=original.read_text(encoding='utf-8')
+        dist.write(original,text.replace('</head>',alternates(path,mirror)+'</head>',1))
+        routes[mirror]=latest['retrieved_at']
+    return routes
+
+
+def analytical_pages(output):
+    for lang in HOME:
+        en=lang=='en'
+        title='Analysis terminal' if en else '分析ターミナル'
+        path='en/analysis/' if en else 'analysis/'
+        root='../'*path.count('/')
+        desc=('Explore ETF flows, fund returns, and estimated stock exposure.' if en else 'ETF、価格指数と株式への推定配分を比較できます。')
+        legacy='Advanced legacy tools (Japanese)' if en else '高度な分析・統計検証'
+        body=f'''<h1>{title}</h1><p>{desc}</p>
+<section><h2>{'Fund history and returns' if en else 'ファンドのフロー履歴と価格指数'}</h2>
+<div class="world-controls"><label>{'Ticker' if en else '銘柄コード'} <input id="analysis-ticker" type="search" value="SOXX"></label><button type="button" id="analysis-go">{'Show fund' if en else '表示'}</button></div><div id="analysis-result" class="market-detail" aria-live="polite"></div></section>
+<section><h2>{'Estimated stock exposure' if en else '個別株への推定配分'}</h2><div id="analysis-equity" class="world-rank"></div></section>
+<p><a href="{root}analysis.html#detail-analysis">{legacy}</a></p><p id="world-state" role="status"></p>'''
+        dist.document(output,Path(path),html(lang,path,title+' | GCFI',desc,header(root,lang,root+('analysis/' if en else 'en/analysis/'))+
+            f'<main class="world-main world-article">{body}</main>'+footer(root,lang),alternate=('analysis/','en/analysis/'),interactive=True))
+
+
+def english_share(output):
+    social=json.loads((output/'social.json').read_bytes())
+    catalogue=json.loads((output/'discovery.json').read_bytes())
+    row=catalogue['pages'][0]['latest']
+    day=social['observed_on']
+    posts={key:(f'{day} | U.S.-listed ETFs: {money(row["usd"])} in estimated net subscriptions across {row["sample"]:,} funds. '
+                'Source: ETFIQ. Explore global capital flows for free.\n'+PRIMARY+
+                f'en/?utm_source={key}&utm_medium=social&utm_campaign=capital_flows') for key in social['posts']}
+    social['posts_en']=posts
+    dist.write_json(output/'social.json',social)
+    cards=''.join(f'<section><h2>{h(key)}</h2><textarea rows="4" readonly aria-label="{h(key)}">{h(value)}</textarea></section>' for key,value in posts.items())
+    media=''.join(f'<li><a href="../../{item["path"]}" download>{h(key)} MP4</a> · {item["seconds"]} sec · Japanese audio · '
+                  f'<a href="../../media/{h(key)}.en.vtt" download>English captions</a></li>'
+                  for key,item in social['videos'].items())
+    body=(f'<h1>Share the latest capital flows</h1><p>Observation {day}. Source '
+          f'<a href="{dist.SOURCES["source"]}">ETFIQ</a>.</p><p><a href="../../{social["image"]}" download>Download share image</a></p>'
+          f'<ul>{media}</ul>{cards}')
+    write_page(output,'en','en/share/','Share capital flows | GCFI','Daily social posts, graphics and video.',body,('share/','en/share/'),image=social['image'])
+
+
+def canonicalize(output):
+    for file in output.rglob('index.html'):
+        text=file.read_text(encoding='utf-8')
+        new=re.sub(r'(<link rel="canonical" href="|<meta property="og:url" content=")'+re.escape(dist.PUBLIC),
+                   lambda match:match.group(1)+PRIMARY,text)
+        if text!=new:
+            file.write_text(new,encoding='utf-8')
+
+
+def english_feeds(output, overview):
+    rss=xml.Element('rss',version='2.0')
+    channel=xml.SubElement(rss,'channel')
+    atom=xml.Element('feed',xmlns=dist.ATOM)
+    base=PRIMARY+'en/'
+    for name,value in [('title','GCFI capital flows'),('link',base),('description',HOME['en'][1]),('language','en')]:
+        xml.SubElement(channel,name).text=value
+    xml.SubElement(atom,'title').text='GCFI capital flows'
+    xml.SubElement(atom,'id').text=base+'atom.xml'
+    xml.SubElement(atom,'updated').text=overview[-1]['retrieved_at']
+    xml.SubElement(atom,'link',href=base+'atom.xml',rel='self')
+    xml.SubElement(xml.SubElement(atom,'author'),'name').text='GCFI'
+    for edition in reversed(overview[-12:]):
+        observation=edition['date']
+        url=base+'flows/?utm_source=en_feed&utm_medium=feed#edition-'+observation
+        key=base+'flows/?observation='+observation
+        title=f'{observation} U.S.-listed ETF flows'
+        description=f'{money(edition["net"])} in estimated net subscriptions across {edition["sample"]:,} funds. Source: ETFIQ.'
+        item=xml.SubElement(channel,'item')
+        for tag,value in [('title',title),('link',url),('description',description)]:
+            xml.SubElement(item,tag).text=value
+        xml.SubElement(item,'guid',isPermaLink='false').text=key
+        if edition.get('published_at'):
+            xml.SubElement(item,'pubDate').text=format_datetime(datetime.fromisoformat(edition['published_at']))
+        entry=xml.SubElement(atom,'entry')
+        for tag,value in [('title',title),('id',key),('updated',edition['retrieved_at']),('summary',description)]:
+            xml.SubElement(entry,tag).text=value
+        xml.SubElement(entry,'link',href=url)
+    for name,node in [('feed',rss),('atom',atom)]:
+        (output/'en'/f'{name}.xml').write_bytes(xml.tostring(node,encoding='utf-8',xml_declaration=True))
+
+
+def export(output, etfs, markets):
+    overview,funds=world_markets.frames(etfs)
+    if not overview:
+        raise ValueError('No observed ETF session for the home page')
+    dist.write_json(output/'world-briefing.json',{'schema':1,'status':etfs['source_state'],'sessions':overview})
+    dist.write_json(output/'world-funds.json',{'as_of':overview[-1]['date'],'rows':funds})
+    original=(output/'index.html').read_text(encoding='utf-8')
+    meta=''.join(re.findall(r'<meta name="(?:google-site-verification|msvalidate\.01)" content="[^"<>]+">',original))
+    original=re.sub(r'<link rel="canonical" href="[^"<>]+">','<meta name="robots" content="noindex,follow">',original,count=1)
+    dist.write(output/'analysis.html',original)
+    catalogue=json.loads((output/'discovery.json').read_bytes())
+    for lang,path in [('ja',''),('en','en/')]:
+        dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else ''))
+    analytical_pages(output)
+    routes=official_pages(output,markets) | english_topics(output,etfs,catalogue)
+    english_feeds(output,overview)
+    legacy=output/'english-dashboard.html'
+    if legacy.exists():
+        content=legacy.read_text(encoding='utf-8')
+        dist.write(legacy,content.replace('</head>', '<meta name="robots" content="noindex,follow"></head>',1))
+    routes |= {'en/':overview[-1]['retrieved_at'],'analysis/':None,'en/analysis/':None,'en/share/':None}
+    english_share(output)
+    sitemap=xml.parse(output/'sitemap.xml')
+    for node in sitemap.getroot():
+        location=node.find(f'{{{dist.SITEMAP}}}loc')
+        location.text=location.text.replace(dist.PUBLIC,PRIMARY,1)
+    for route,value in sorted(routes.items()):
+        node=xml.SubElement(sitemap.getroot(),f'{{{dist.SITEMAP}}}url')
+        xml.SubElement(node,f'{{{dist.SITEMAP}}}loc').text=PRIMARY+route
+        if value:
+            xml.SubElement(node,f'{{{dist.SITEMAP}}}lastmod').text=value
+    xml.register_namespace('',dist.SITEMAP)
+    sitemap.write(output/'world-sitemap.xml',encoding='utf-8',xml_declaration=True)
+    dist.write(output/'robots.txt',f'User-agent: *\nAllow: /\nSitemap: {PRIMARY}world-sitemap.xml\n')
+    guide=(output/'llms.txt').read_text(encoding='utf-8').replace(dist.PUBLIC,PRIMARY)
+    dist.write(output/'llms.txt',guide+f'\n- [Official international flows]({PRIMARY+world_markets.FILE}): compare observations within the same measure, direction and frequency.\n'
+               f'- [Bilingual market sources and definitions]({PRIMARY}en/market-data/).\n')
+    canonicalize(output)
+
+
+def verify(output):
+    markets=json.loads((output/world_markets.FILE).read_bytes())
+    briefing=json.loads((output/'world-briefing.json').read_bytes())
+    funds=json.loads((output/'world-funds.json').read_bytes())
+    index=json.loads((output/'discovery.json').read_bytes())
+    if markets['schema']!='gcfi-world-markets-v1' or len(markets['markets'])!=len(set(markets['markets'])):
+        raise ValueError('Invalid world market catalogue')
+    editions=briefing['sessions']
+    if (not editions or sorted({x['date'] for x in editions})!=[x['date'] for x in editions]
+            or editions[-1]['date']!=funds['as_of'] or funds['as_of']!=index['observed_on']
+            or len(funds['rows'])!=editions[-1]['sample']):
+        raise ValueError('World ETF briefing disagrees with published observation')
+    for feed in markets['feeds'].values():
+        keys=set()
+        for row in feed['series']:
+            key=tuple(row.get(k) for k in ('market','kind','frequency','direction','instrument','source'))
+            if key in keys or not row['terms'].startswith('https://'):
+                raise ValueError('Duplicate or unlicensed world market series')
+            keys.add(key)
+            timeline=[point['observed_on'] for point in row['points']]
+            if timeline!=sorted(set(timeline)):
+                raise ValueError('Duplicate or out-of-order world market observation')
+            if any(not point['source_url'].startswith('https://') or date.fromisoformat(point['observed_on'])>date.today() for point in row['points']):
+                raise ValueError('World market observation has invalid provenance')
+    for route,lang in [('', 'ja'),('en/','en')]:
+        page=(output/route/'index.html').read_text(encoding='utf-8')
+        if f'<html lang="{lang}">' not in page or f'href="{PRIMARY+route}"' not in page or 'flow-film' not in page:
+            raise ValueError('Bilingual world market home is incomplete')

@@ -16,6 +16,7 @@ from gcfi.flow_dashboard import valid_flow
 from gcfi.names import fund_label
 
 PUBLIC = 'https://mike05102.github.io/global-capital-flow-intelligence/'
+SEARCH_ORIGIN = 'https://global-capital-flow-intelligence.pages.dev/'
 GOOGLE_VERIFICATION_FILE = 'google220f539104775fea.html'
 GOOGLE_VERIFICATION_TEXT = f'google-site-verification: {GOOGLE_VERIFICATION_FILE}'
 DESCRIPTION = '米国上場ETFの資金フローを日本語で確認。国・産業・投資テーマの比較と、対象日・出典付きのファンド別推定値を無料で提供します。'
@@ -562,7 +563,8 @@ def media_export(output, base=PUBLIC):
     formats={key:{'name':label,'path':'media/'+name,'as_of':day,'seconds':video['files'][key]['duration']}
              for key,(label,name) in video_names.items() if video.get('as_of')==day and video.get('status')=='ready'
              and key in video.get('files',{}) and (output/'media'/name).is_file()}
-    src=base+'flows/?utm_source={source}&utm_medium=social&utm_campaign=etf_flows'
+    destination=SEARCH_ORIGIN if (output/'world-briefing.json').exists() else base
+    src=destination+'flows/?utm_source={source}&utm_medium=social&utm_campaign=etf_flows'
     report_name=report.get('topic',{}).get('headline') if report.get('as_of')==day else None
     label=f'{day} 米国上場ETFの資金フロー'
     line=f'{overall["latest"]["sample"]:,}本の推定純設定額は {money(overall["latest"]["usd"])}。'
@@ -629,7 +631,7 @@ def validate_release(etfs, read, base=PUBLIC, *, deep=False, with_media=False):
             raise ValueError('Discovery dataset does not match the public archive')
         page_html=read(path+'index.html').decode()
         widget=read(f'embed/{row["id"]}/chart/index.html').decode()
-        if (f'<link rel="canonical" href="{base}{path}">' not in page_html
+        if (not any(f'<link rel="canonical" href="{origin}{path}">' in page_html for origin in (base,SEARCH_ORIGIN))
                 or f'content="{base}{row["image"]}"' not in page_html or 'application/ld+json' not in page_html
                 or 'Powered by GCFI' not in widget or 'ETFIQ' not in widget
                 or row['latest']['observed_on'] not in widget
@@ -647,5 +649,9 @@ if __name__=='__main__':
     args=parser.parse_args()
     if args.media_only:
         media_export(args.output)
+        if (args.output/'world-briefing.json').exists():
+            from gcfi.world_site import canonicalize, english_share
+            english_share(args.output)
+            canonicalize(args.output)
     else:
         export(args.output,json.loads((args.output/'etf-open.json').read_text()))

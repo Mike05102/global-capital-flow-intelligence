@@ -240,3 +240,27 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - G10-01。共有画像の生成と検証に使う日本語フォントを、自動テストより前にインストールする。
 - G11-01〜G11-04。GitHub Pagesは無広告の無料情報公開を継続。商用ホストの入力検証、非インデックスのプレビュー、審査済みリンクを表示する設定、AdSenseの確認ファイル準備、同意時だけのGA4、端末内の実測記録とCSV出力を追加した。所有者のアカウントへの操作・広告申請・契約を含まない。手順は [配信・収益測定の運用](DISTRIBUTION_OPERATIONS.md) に記録する。
 - G02-03〜G02-05・G08-01〜G08-04・G09-01・G10-01の本番証拠。公開版 `4898087` を確認。観測日2026-11-25の実データから静的分析42ページ（全体1、国4、産業7、サブセクター2、テーマ8、ファンド20）、106の埋め込み、RSS・Atom各12件、SNS画像42枚・同日動画3本・投稿文4種を公開。全42ページの静的本文とJSONを照合し、本番の画面幅320・390・844pxでお気に入り、外部iframeの表示、縦型動画リンクを確認した。Python 85件、JavaScript 2スイート、iPhone 13相当WebKit縦横に合格。端末内CSV保存とPWAのオフライン案内も確認。今回の公開見積29,581,110バイトは既存容量との合算で上限以内。集客・収益実績、外部ホストでの稼働、iPhone実機でのホーム画面追加は未計測または未試験。[本番公開記録](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46367200819)
+
+## 世界市場拡張・日英公開・集客
+
+| ID | 状態 | 実装対象 | データソース | 実取得 | 検証 | 本番 | 課題 | 根拠 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G12-01 | 一部 | `gcfi/world_markets.py` | ECB・Statistics Canada・World Bank・日米台既存元 | ECB月次19地域、カナダ月次2系列、WDI年次140経済を取得した。 | 原典の単位・符号・対象を照合し、ビルドで検証。 | 初回同期の実績待ち | 指定市場すべての現地上場ETF・投資信託の日次公表値 | [AT-G12-01](ACCEPTANCE_TESTS.md) |
+| G12-02 | 一部 | `gcfi/tpex_flows.py`,`gcfi/world_markets.py` | TPEx・SITCA・財務省ほか | 既存の台湾独自推定と公的統計を別系列で統合。 | 欠測と固有系列、日付、取得日時の試験。 | 初回同期の実績待ち | 台湾以外の現地ETFでの同検証、重複上場排除の世界対応 | [AT-G12-02](ACCEPTANCE_TESTS.md) |
+| G12-03 | 一部 | `web/world.mjs`,`gcfi/world_markets.py` | ETFIQ・公的統計・SEC | ETF分類と公式系列の表示を分離。 | 日付・尺度・前回差のテスト。 | 初回同期の実績待ち | 十分な履歴と率の分母が無い系列、各国の投資主体比較 | [AT-G12-03](ACCEPTANCE_TESTS.md) |
+| G12-04 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 各統計元・ETFIQ | 観測日・公表日・取得時刻の区分、データ範囲別表示。 | 保存済みデータと未収録を個別に表示。 | 初回同期の実績待ち | 全ソースの初回公表時刻と公表遅延の自動照合 | [AT-G12-04](ACCEPTANCE_TESTS.md) |
+| G12-05 | 一部 | `web/world.mjs`,`web/world.css`,`gcfi/world_site.py` | ETFIQ・公的統計 | ETF観測の4場面と日付変更を自動生成。 | iPhone相当WebKitの手順を追加。 | 初回同期の実績待ち | 初見利用者による15〜30秒での理解評価 | [AT-G12-05](ACCEPTANCE_TESTS.md) |
+| G12-06 | 一部 | `gcfi/world_site.py`,`web/world.mjs`,`tests/browser_check.py` | 実データと既存ダッシュボード | ダッシュボードに説明、検索、分析の導線。 | WebKitで基本操作と旧機能も検証する。 | 初回同期の実績待ち | 初見ユーザーによる実地評価 | [AT-G12-06](ACCEPTANCE_TESTS.md) |
+| G12-07 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 日英共通のJSON | トップ、公式統計、分析の基本機能とSEOページを日英化。 | 英語自動表示・手動切替・検索をWebKitで検証する。 | 初回同期の実績待ち | 既存高度統計の全表示、全動画ナレーション、通知の完全日英化 | [AT-G12-07](ACCEPTANCE_TESTS.md) |
+| G12-08 | 一部 | `gcfi/world_site.py`,`gcfi/cloudflare.py` | 公式統計・ETFIQ | 市場の実データと既存ETFカタログで生成。 | canonical、hreflang、静的発見性を照合する。 | 初回同期の実績待ち | Google・Bing索引と実流入の継続計測 | [AT-G12-08](ACCEPTANCE_TESTS.md) |
+| G12-09 | 一部 | `gcfi/distribution.py`,`gcfi/world_site.py`,`web/distribution.mjs` | ETFIQ・公的統計 | 旧配信と日本語共有を維持し英語投稿素材を生成。 | RSS/Atom ID、配信JSON、Power by GCFIを確認する。 | 初回同期の実績待ち | 集客・広告の実績、英語の通知画面と計測管理 | [AT-G12-09](ACCEPTANCE_TESTS.md) |
+| G12-10 | 一部 | `gcfi/video.py`,`gcfi/video_market.py` | ETFIQ・Kokoro・合成音 | 5場面29秒の縦型と計算値の字幕を生成。 | メディア検査と公開後の形式確認を行う。 | 初回同期の実績待ち | 各SNSでの再生・視聴評価、完全英語化 | [AT-G12-10](ACCEPTANCE_TESTS.md) |
+| G12-11 | 一部 | `gcfi/cloudflare.py`,`gcfi/monetization.py`,`gcfi/world_site.py` | GitHub Pages・Cloudflare Pages | 既存アカウント変数を引き継ぐ。 | 公開後に両先のハッシュを比較する。 | 初回同期の実績待ち | 審査結果はGoogle側の判断待ち | [AT-G12-11](ACCEPTANCE_TESTS.md) |
+| G12-12 | 一部 | `.github/workflows/update.yml`,`gcfi/audit.py` | 公開標準ランナー・Pages無料枠 | 追加要件を3台帳へ固定。 | 台帳照合・各種試験を実施する。 | 初回同期の実績待ち | 本番の受入証拠を記録する | [AT-G12-12](ACCEPTANCE_TESTS.md) |
+
+### 収録範囲と調査した代替経路
+
+- ECB BPSは総経済・ポートフォリオ取引・ユーロ建ての対内負債純発生と対外資産純取得を別に取得する。ユーロ圏集計は加盟国系列と重複し、加算しない。国系列の参照範囲とユーロ圏域外系列の範囲は同一とは限らない。カナダはStatistics Canada表36-10-0028-01のカナダ証券と外国証券の月次純取引。公表日時をAPIから確定できない場合は空欄とする。[ECB](https://data.ecb.europa.eu/data/datasets/BPS) [Statistics Canada](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610002801)
+- 年次の世界銀行WDIはIMFを含む公的原典の株式・ファンド持分の対内純流入。集計地域を国数に含めず、残高・国内上場ETFの設定額・日次価格とは区別する。最終更新日はデータセットの属性であり個々の観測の公表日には使わない。[WDI 指標と利用条件](https://data.worldbank.org/indicator/BX.PEF.TOTL.CD.WD)
+- 日本は財務省の指定報告機関・週次、米国はTIC長期証券とFRB四半期、台湾はTPExの純売買と発行口数×NAV推定を独立系列で統合。主要市場のうち日々の現地上場ETF純設定を継続確認できる対象は米国上場と一部台湾上場。その他の市場は公的統計の収録状況を表示する。ETFの実取引・口数履歴・分割・重複上場の処理に必要な許諾がそろわない場合は日次フローを掲載しない。
+- 香港の取引所再配布データはデータ製品とベンダー許諾を要する。日本のJPXでも対象の商用再配布権を確定していない。豪州ABSは四半期の金融勘定表13を自動取得して、総ポートフォリオ資産（符号を変換）と負債の純取引を掲載する。英国ONSでは公式カタログを取得できたが、安定したCSV経路を確認できずWDI年次を使用する。中国、香港、韓国、インド、シンガポール、スイス、ブラジル、中東ではWDI年次の個別収録を表示し、ローカル市場ETFを代替したかのように表示しない。日次口数の公表許諾・履歴・NAV・分割の同時確認は継続対象。[HKEXデータ許諾](https://www.hkex.com.hk/Global/Exchange/FAQ/Market-Data/Getting-Market-Data?sc_lang=en) [JPX利用条件](https://www.jpx.co.jp/english/term-of-use/index.html) [ONS国際収支](https://www.ons.gov.uk/economy/nationalaccounts/balanceofpayments/datasets/balanceofpayments) [ABS国際収支](https://www.abs.gov.au/statistics/economy/international-trade/balance-payments-and-international-investment-position-australia/latest-release)
