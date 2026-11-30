@@ -16,7 +16,7 @@ from gcfi.forecast_gate import forecast_coverage
 from gcfi.etf_holdings import lookthrough
 from gcfi.etf_metrics import classify, flow_metrics, same_index_offsets
 from gcfi.names import describe_funds, equity_label
-from gcfi.etf_source import ARCHIVE, CREDIT, LICENSE, LIVE, ORIGIN, computed, daily_snapshot, finite
+from gcfi.etf_source import ARCHIVE, CREDIT, LICENSE, LIVE, ORIGIN, computed, daily_snapshot, finite, published_editions
 
 FORECAST_ARCHIVE = 'forecast-inputs.json'
 FORECAST_DAYS = 2600
@@ -176,22 +176,23 @@ def collect_open(today, output, sec_client=None):
     published_dates = saved.get('published_dates', [])
     state = 'ok'
     live_snapshot, live_outcome = None, 'unavailable'
-    source_checked = utc_now()
+    selected,alias,dated,edition_checks=published_editions(today,300)
+    source_checked=utc_now()
+    archive_outcome='unavailable'
     try:
-        body, retrieved, outcome = download(ARCHIVE + 'latest.json', 0,
-                                            stale_on_error=3 * 86400, with_outcome=True)
-        current, current_labels = daily_snapshot(json.loads(body), ARCHIVE + 'latest.json', retrieved, today)
+        if not selected:
+            raise ValueError('Both published edition routes unavailable')
+        current,current_labels,archive_outcome=selected
         if sessions and current['date'] < max(sessions):
+            archive_outcome='stale'
             raise ValueError('ETFIQ latest moved backwards')
-        live_snapshot, live_outcome = current.copy(), outcome
-        source_checked = utc_now()
-        if outcome == 'stale':
-            state = 'stale'
+        if alias and alias[0]['date']==current['date']:
+            live_snapshot,live_outcome=alias[0].copy(),alias[2]
         merge_snapshot(sessions, current)
         labels.update(current_labels)
-        archive, _ = download(ARCHIVE, 6 * 3600)
-        dates = set(re.findall(r'/data/flows/daily/(\d{4}-\d{2}-\d{2})\.json', archive.decode()))
-        published_dates = sorted(dates)
+        dates=set(dated)
+        if dates:
+            published_dates=sorted(dates)
         cutoff = (today - timedelta(days=150)).isoformat()
         eligible = set(sorted(sessions.keys() | {day for day in dates if cutoff <= day < current['date']})[-KEEP:])
         missing = sorted(eligible - sessions.keys(), reverse=True)[:BACKFILL]
@@ -273,8 +274,9 @@ def collect_open(today, output, sec_client=None):
         increasing = [row for row in rows if row['estimated'] > 0][:6]
         decreasing = [row for row in rows if row['estimated'] < 0][:6]
         network[day] = [[row['display'], row['estimated']] for row in increasing + decreasing]
-    result = {'schema': 1, 'credit': CREDIT, 'state': state, 'source_state': live_outcome,
+    result = {'schema': 1, 'credit': CREDIT, 'state': state, 'source_state': archive_outcome,
               'checked_at': source_checked, 'sessions': editions,
+              'edition_checks':edition_checks,
               'labels': {ticker: labels[ticker] for ticker in sorted(used)},
               'profiles': profiles, 'leverage': leverage, 'taxonomy': taxonomy, 'published_dates': published_dates,
               'metrics': flow_metrics(labels, editions, profiles),

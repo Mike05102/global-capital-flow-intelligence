@@ -82,7 +82,7 @@ async function assets() {
         $('film-transcript').href = `./media/${key}.txt`;
         const duration = video.duration >= 60 ? `${video.duration / 60}分` : `${video.duration}秒`;
         const audio = data.fallback_sentences ? ` · 予備音声 ${data.fallback_sentences}文` : '';
-        $('film-status').textContent = `${data.as_of} 対象 · ${video.width}×${video.height} · ${video.fps} fps · ${duration} · ${number(video.bytes / 1e6)} MB${audio}`;
+        $('film-status').textContent = `${report.market_session_lag > 0 ? '収録版 · ' : ''}${data.as_of} 対象 · ${video.width}×${video.height} · ${video.fps} fps · ${duration} · ${number(video.bytes / 1e6)} MB${audio}`;
       };
       select.addEventListener('change', choose);
       choose();

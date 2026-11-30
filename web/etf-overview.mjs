@@ -30,9 +30,9 @@ const usable = (row) => row?.[2] === 'ok' && Number.isFinite(row[0]);
 export const amount = (row) => usable(row) ? row[0] : null;
 export const flowAt = (edition, profile) => edition == null ? profile ?? null : amount(edition);
 export const description = (ticker, labels) => `${ticker}（${labels[ticker]?.ja ?? '投資対象未確認'}）`;
-export const aumRange = (row) => {
+export const aumRange = (row,minimum=.02) => {
   const value = amount(row), rate = row?.[1];
-  if (!value || !Number.isFinite(rate) || Math.abs(rate) < .02 || Math.sign(value) !== Math.sign(rate)) return null;
+  if (!value || !Number.isFinite(rate) || Math.abs(rate) < minimum || Math.sign(value) !== Math.sign(rate)) return null;
   const numerator = 100*Math.abs(value);
   const rounded = Math.abs(rate);
   return [numerator/rounded,numerator/(rounded+.005),numerator/(rounded-.005)];
@@ -503,6 +503,9 @@ export function homeOverview(data, showFund, filterGroup, selectRow, bookmarks) 
     if (prices[ticker]?.source?.startsWith('https://etfiq.com/')) {
       const link=el('a','ETFIQ 総収益指数');
       link.href=prices[ticker].source;
+      const freshest=Object.entries(price).at(-1);
+      if(freshest?.[0]>end && index===data.sessions.length-1)
+        note.append(` 参考指数の最終観測 ${freshest[0]} ${num.format(freshest[1])}。`);
       note.append(' ',link);
     }
     const detail=el('button', 'ファンド詳細へ', 'table-link');

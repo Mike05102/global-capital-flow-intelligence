@@ -4,12 +4,20 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      probe_only:
+        description: '情報の更新を照合し、判定だけ記録する'
+        type: boolean
+        default: false
   schedule:
-    # Poll across the US and Japanese reporting windows. Network TTLs
-    # differ by source and remain separate from publication cadence.
-    - cron: '17 2,6,10,14,18,22 * * *'
-    # ETFIQ posts after US trading. Run a lightweight comparison hourly in that window.
-    - cron: '47 1-11 * * 2-6'
+    # Local Asia market close and bounded daily maintenance of long histories.
+    - cron: '17 2,6 * * *'
+    # MOF publication window and CFTC Friday/Monday releases (including holiday delays).
+    - cron: '57 23 * * 3,4'
+    - cron: '37 19,20 * * 1,5'
+    # ETFIQ overnight, ECB afternoon and US Treasury closing observations.
+    - cron: '47 1-9 * * 2-6'
+    - cron: '27 14-17,20-23 * * 1-5'
 
 permissions:
   contents: read
@@ -50,16 +58,34 @@ jobs:
             gcfi-http-v3-
             gcfi-http-v2-
             gcfi-http-v1-
+      - id: restore-polls
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/source-health
+          key: gcfi-health-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: gcfi-health-v1-
       - id: release
-        name: Check for a new or revised ETF edition
+        name: Check for new market data
         env:
-          ETF_PROBE: ${{ github.event_name == 'schedule' && github.event.schedule == '47 1-11 * * 2-6' }}
+          CHECK_CHANGES: ${{ github.event_name == 'schedule' && (github.event.schedule == '47 1-9 * * 2-6' || github.event.schedule == '27 14-17,20-23 * * 1-5') }}
+          PROBE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.probe_only }}
+        run: python -m gcfi.probe_etf
+      - id: probe-budget
+        if: steps.restore-polls.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GCFI_REPOSITORY: ${{ github.repository }}
         run: |
-          if [ "$ETF_PROBE" = "true" ]; then
-            python -m gcfi.probe_etf
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          usage=$(gh api "repos/$GCFI_REPOSITORY/actions/cache/usage" --jq '.active_caches_size_in_bytes')
+          if [ "$((usage + 1048576))" -le 8589934592 ]; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Store the bounded source checks
+        if: steps.probe-budget.outputs.save == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/source-health
+          key: gcfi-health-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Audit requirement coverage
         if: steps.release.outputs.ready == 'true'
         env:
@@ -75,7 +101,7 @@ jobs:
         if: steps.release.outputs.ready == 'true'
       - run: python -m unittest discover -s tests -v
         if: steps.release.outputs.ready == 'true'
-      - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs && node --check web/etf-overview.mjs && node --check web/navigation.mjs && node --check web/starter.mjs
+      - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs && node --check web/etf-overview.mjs && node --check web/navigation.mjs && node --check web/starter.mjs && node --check web/freshness.mjs
         if: steps.release.outputs.ready == 'true'
       - run: node --test tests/*.test.mjs
         if: steps.release.outputs.ready == 'true'

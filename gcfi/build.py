@@ -11,6 +11,8 @@ from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
 from gcfi.credit import TERMS as CREDIT_TERMS, collect_credit
 from gcfi import pink_sheet, taiwan
+from gcfi import source_health
+from gcfi.flow_reconciliation import collect_reconciliation
 from gcfi.reports import build_reports
 from gcfi.liquidity import LIQUIDITY
 from gcfi.eia import COPYRIGHT, energy_series
@@ -76,8 +78,13 @@ def build(output):
         shutil.rmtree(stage)
     shutil.copytree(Path('web'), stage)
     collect_open(today, stage, sec_client)
-    build_reports(stage, today, items)
+    previous_health=source_health.previous()
+    references=source_health.current_references(today,previous_health)
+    build_reports(stage, today, items,references)
     taiwan_report = taiwan.collect(today, items.get('DEXJPUS', {}).get('rows', []), stage)
+    etfs=json.loads((stage/'etf-open.json').read_text())
+    reconciliation=collect_reconciliation(etfs)
+    source_health.export(stage,today,items,taiwan_report,previous_health,references,reconciliation)
     detail = stage / 'series'
     detail.mkdir()
     catalog = []

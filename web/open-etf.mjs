@@ -203,11 +203,14 @@ function render() {
   const group = $('open-group').value;
   const order = $('open-order').value;
   const yen = $('flow-currency').value==='JPY';
-  const reference = Object.keys(data.context?.fx ?? {}).filter((day) => day<=session.date &&
+  const rateAt=(series) => Object.keys(series ?? {}).filter((day) => day<=session.date &&
     Date.parse(session.date)-Date.parse(day)<=7*86400000).sort().at(-1);
-  const rate = data.context?.fx?.[reference];
+  const fed=rateAt(data.context?.fx), ecb=rateAt(data.context?.ecb_fx);
+  const useEcb=ecb && (!fed || ecb>fed);
+  const reference=useEcb ? ecb : fed;
+  const rate=useEcb ? data.context.ecb_fx[ecb] : data.context?.fx?.[fed];
   useCurrency(yen ? rate ?? NaN : 1);
-  const currency = yen ? reference ? `参考円換算 ${reference} の1米ドル=${fmt.format(rate)}円。同じレートで比較。`
+  const currency = yen ? reference ? `参考円換算 ${reference} の1米ドル=${fmt.format(rate)}円（${useEcb ? 'ECB対ユーロ参考値から算出' : 'FRB H.10'}）。同じレートで比較。`
     : 'この日付に近い為替参照値は欠測。' : '米ドル建て。';
   const publication=session.published_at ? timeFormat.format(new Date(session.published_at))+' JST' : '未確認';
   $('flow-currency-note').textContent = `観測日 ${session.date} · 公表 ${publication} · 取得 ${timeFormat.format(new Date(session.retrieved_at))} JST · ${currency}`;
@@ -293,7 +296,9 @@ function render() {
       const assets=aumRange(row);
       const range=assets && Math.abs(row[1])<.05 ? `<small class="aum-bounds">${cash(assets[1],false)}〜${cash(assets[2],false)}</small>` : '';
       const older=!assets && data.sessions.slice(0,index).findLast((entry) => Date.parse(session.date)-Date.parse(entry.date)<=28*86400000 && aumRange(entry.funds[ticker]));
-      const size=older ? `${cash(aumRange(older.funds[ticker])[0],false)}<small class="aum-bounds">参考 ${older.date}</small>` : cash(assets?.[0],false)+range;
+      const wide=!assets && !older ? aumRange(row,.01) : null;
+      const size=older ? `${cash(aumRange(older.funds[ticker])[0],false)}<small class="aum-bounds">参考 ${older.date}</small>` :
+        wide && (!yen || Number.isFinite(rate)) ? `${cash(wide[1],false)}〜${cash(wide[2],false)}<small class="aum-bounds">丸めによる幅・参考のみ</small>` : cash(assets?.[0],false)+range;
       const streakText=streak==null ? '欠測' : streak===0 ? '0日' : `${streak>0?'流入':'流出'} ${Math.abs(streak)}日`;
       return [`<button type="button" class="table-link" title="${safe(metadata.name)}" data-open-ticker="${safe(ticker)}">${safe(describe(ticker))}</button>`,
         size, `<span class="${tones(current)}">${cash(current)}</span>`, cash(previous),

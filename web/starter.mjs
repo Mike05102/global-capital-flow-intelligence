@@ -6,6 +6,7 @@ const clock = new Intl.DateTimeFormat('ja-JP', {dateStyle:'medium',timeStyle:'sh
 const dims = {'地域':'region_ja','産業':'sector_ja','投資テーマ':'segment_ja','資産':'asset_ja'};
 const cacheKey='gcfi-starter-preferences-v1';
 let saved={funds:[],themes:[]};
+let observations;
 try {
   const previous=JSON.parse(localStorage.getItem(cacheKey));
   if (Array.isArray(previous?.funds) && Array.isArray(previous?.themes)) saved=previous;
@@ -41,6 +42,11 @@ function renderSaved() {
       const remove=button('解除',() => toggleSaved(type,item.code,item.label));
       remove.setAttribute('aria-label',item.label+'の登録を解除');
       row.append(open,remove);
+      const fund=observations?.watch?.funds[item.code];
+      const theme=observations?.watch?.themes[item.code];
+      const span=type==='funds' ? fund : theme && [theme.current,theme.previous];
+      if(span) row.append(el('small',`${observations.date} 今回 ${money(span[0])} · 前回 ${money(span[1])}`,'note'));
+      else if(observations) row.append(el('small','前回と比較できる観測がありません。','note'));
       rows.push(row);
     }
   }
@@ -79,6 +85,8 @@ function article(title) {
   return box;
 }
 function show(payload) {
+  observations=payload;
+  renderSaved();
   const {date,count,net,leaders,fund_leaders,comparison,unusual}=payload;
   const archived=!payload.latest_available;
   const header=$('starter-time');
@@ -93,7 +101,7 @@ function show(payload) {
   const lead=article('全体の動き');
   lead.append(el('strong',money(net),tone(net)),el('p',net>0 ? '流入が流出を上回りました。' : net<0 ? '流出が流入を上回りました。' : '流入と流出は同額でした。'));
   const assets=payload.assets;
-  if(assets) lead.append(el('p',`ファンド規模の概算は同日の${number.format(assets.same_day)}本。別日に確認した参考値は${number.format(assets.previous_only)}本。`,'note'));
+  if(assets) lead.append(el('p',`ファンド規模の概算は同日の${number.format(assets.same_day)}本。別日参考値は${number.format(assets.previous_only)}本。${assets.wide_interval_only ? `丸めによる幅のみ ${number.format(assets.wide_interval_only)}本。` : ''}`,'note'));
   const cards=[lead];
   for (const [side,title] of [['in','資金が集まった先'],['out','資金が離れた先']]) {
     const box=article(title);
@@ -115,6 +123,38 @@ function show(payload) {
     else card.append(el('small','該当するファンドはありません。'));
     return card;
   }));
+  $('starter-ranks').replaceChildren(...[['in','推定流入 TOP5'],['out','推定流出 TOP5']].map(([side,title]) => {
+    const box=article(title);
+    const ranked=payload.fund_ranks?.[side] ?? [];
+    for(const fund of ranked) {
+      const line=el('div',null,'starter-rank-row');
+      line.append(button(fund.name,() => activate({fund:fund.code})),el('strong',money(fund.value),tone(fund.value)));
+      box.append(line);
+    }
+    if(!ranked.length) box.append(el('p','該当する観測はありません。','note'));
+    return box;
+  }));
+  const move=payload.movement;
+  if(move) {
+    $('starter-movement-date').textContent=move.date ? `${move.date} と ${date} の両方で推定できたファンドを比較。` : '前回の観測は未確認。';
+    const choices=[
+      ['流入方向に最も動いた産業',move.sector_in,'sector_ja'],
+      ['流出方向に最も動いた産業',move.sector_out,'sector_ja'],
+      ['流入増加が最大の投資テーマ',move.theme,'segment_ja'],
+    ];
+    $('starter-rotation').replaceChildren(...choices.map(([title,row,key]) => {
+      const box=article(title);
+      if(row) box.append(button(row.name,() => activate({key,name:row.name})),el('p',`${money(row.previous)} → ${money(row.current)}`),
+        el('strong',`前回比 ${money(row.change)}`,tone(row.change)),el('p',`比較できた ${number.format(row.count)} 本`,'note'));
+      else box.append(el('p','該当する観測はありません。','note'));
+      return box;
+    }));
+    $('starter-reversal-list').replaceChildren(...(move.reverse.length ? move.reverse.map((row) => {
+      const line=el('div',null,'starter-list-item');
+      line.append(button(row.name,() => activate({fund:row.code})),el('span',`${money(row.previous)} → ${money(row.current)}`,tone(row.current)));
+      return line;
+    }) : [el('p','両日で符号が逆のファンドは確認できませんでした。','note')]));
+  }
   $('starter-changes').replaceChildren(...comparison.map(({label,date,change,sample,past,current}) => {
     const box=article(label);
     if(!sample) {

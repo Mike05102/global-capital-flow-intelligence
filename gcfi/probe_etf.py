@@ -1,34 +1,67 @@
-"""Check for a new ETF edition without building or publishing unchanged data."""
+"""Detect publication changes in the ETF edition and independent daily gauges."""
 from datetime import datetime, timezone
 import json
 import os
 
-from gcfi.data import download
-from gcfi.etf_source import ARCHIVE, LIVE, daily_snapshot
+from gcfi.data import download, utc_now
+from gcfi.etf_source import LIVE, published_editions
+from gcfi.fresh_sources import independent
+from gcfi.source_health import CACHE, polling, previous, local
 from gcfi.starter import FILENAME, fingerprint
 
 
-def needs_release(today):
-    try:
-        raw, retrieved, outcome = download(ARCHIVE+'latest.json',0,timeout=12,max_attempts=1,with_outcome=True)
-        current,_ = daily_snapshot(json.loads(raw),ARCHIVE+'latest.json',retrieved,today)
-    except (OSError, ValueError, KeyError) as error:
-        print(f'ETF release probe unavailable: {error}. The full refresh will check the saved edition.')
+def needs_release(today, selected=None):
+    current=selected if selected is not None else published_editions(today)[0]
+    if not current:
         return False
     try:
-        raw,_ = download(LIVE.rsplit('/',1)[0]+'/'+FILENAME,0,timeout=8,max_attempts=1)
-        published = json.loads(raw)
-        prior = published['date']
-        signature = published['signature']
-    except (OSError, ValueError, TypeError, KeyError) as error:
+        raw,_=download(LIVE.rsplit('/',1)[0]+'/'+FILENAME,0,timeout=8,max_attempts=1)
+        published=json.loads(raw)
+        prior=published['date']
+        signature=published['signature']
+    except (OSError,ValueError,TypeError,KeyError) as error:
         print(f'Served ETF edition could not be compared: {error}')
         return False
-    ready = current['date'] > prior or current['date'] == prior and fingerprint(current) != signature
-    print(f'ETF probe {outcome}: source {current["date"]}, served {prior}, rebuild {ready}')
+    row,_,outcome=current
+    ready=row['date']>prior or row['date']==prior and fingerprint(row)!=signature
+    print(f'ETF probe {outcome}: source {row["date"]}, served {prior}, rebuild {ready}')
     return ready
 
 
-if __name__ == '__main__':
-    ready = needs_release(datetime.now(timezone.utc).date())
+def collect_probes(today):
+    old=previous()
+    saved=local('probes.json')
+    past=saved.get('polls',old.get('polls',{}))
+    refs=independent(today,saved.get('references') or old.get('references',{}))
+    current,_,_,checks=published_editions(today)
+    checked=utc_now()
+    primary={'status':current[2] if current else 'unavailable','date':current[0]['date'] if current else None,
+             'checked_at':checked,'checks':checks}
+    log={**past}
+    for key,row in {'etfiq':primary,**refs}.items():
+        log[key]=polling(past,key,row)
+    CACHE.mkdir(parents=True,exist_ok=True)
+    (CACHE/'probes.json').write_text(json.dumps({'checked_at':checked,'references':refs,'polls':log},
+                                               ensure_ascii=False,allow_nan=False,separators=(',',':')))
+    old_etf=next((row for row in old.get('series',[]) if row['key']=='etfiq'),{})
+    etf_changed=bool(current) and needs_release(today,current)
+    tier=lambda value: 'down' if value in {'stale','unavailable'} else 'up'
+    state_changed=bool(old_etf) and (tier(primary['status'])!=tier(old_etf['status']) or
+                  checks.get('newer_unread')!=old_etf.get('checks',{}).get('newer_unread'))
+    old_refs=old.get('references',{})
+    reference_change=any(ref['signature']!=old_refs.get(key,{}).get('signature') or
+                         key in old_refs and tier(ref['status'])!=tier(old_refs[key]['status'])
+                         for key,ref in refs.items())
+    for key,ref in refs.items():
+        print(f'{key} probe {ref["status"]}: {ref["date"]} ({len(ref["rows"])} observations)')
+    return etf_changed or state_changed or reference_change
+
+
+if __name__=='__main__':
+    fresh=collect_probes(datetime.now(timezone.utc).date())
+    if os.environ.get('PROBE_ONLY')=='true':
+        fresh=False
+    elif os.environ.get('CHECK_CHANGES')=='false':
+        fresh=True
     with open(os.environ['GITHUB_OUTPUT'],'a') as output:
-        print(f'ready={str(ready).lower()}',file=output)
+        print(f'ready={str(fresh).lower()}',file=output)

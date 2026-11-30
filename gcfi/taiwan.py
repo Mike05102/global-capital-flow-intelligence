@@ -196,7 +196,14 @@ def collect(today, jpy_reference, output):
             body, received, outcome = download(url, 5400, stale_on_error=3*86400, timeout=12, max_attempts=2,
                                                with_outcome=True)
             data[key] = parse(body)
-            health[key] = {'status': outcome, 'received_at': received}
+            observed=data[key].get('date')
+            count=len(data[key].get('rows',data[key]))
+            if key in {'nav','units'}:
+                observed=max((row[0] for row in data[key].values() if row[1] is not None),default=None)
+                count=sum(row[1] is not None for row in data[key].values())
+            elif key=='fx':
+                observed=max(data[key],default=None)
+            health[key] = {'status': outcome, 'received_at': received,'date':observed,'coverage':count}
         except (OSError, ValueError, KeyError) as error:
             print(f'Taiwan {key}: {error}')
             health[key] = {'status': 'unavailable', 'received_at': None}

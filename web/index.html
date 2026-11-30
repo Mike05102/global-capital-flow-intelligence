@@ -14,6 +14,7 @@
   <script type="module" src="./open-etf.mjs"></script>
   <script type="module" src="./navigation.mjs"></script>
   <script type="module" src="./starter.mjs"></script>
+  <script type="module" src="./freshness.mjs"></script>
 </head>
 <body>
   <header class="masthead">
@@ -30,6 +31,21 @@
           <div class="starter-mode" role="group" aria-label="表示モード"><button type="button" id="mode-simple" aria-pressed="true">かんたん</button><button type="button" id="mode-detailed" aria-pressed="false">詳細分析</button></div></div>
         <p class="note" id="starter-time" role="status">観測日を確認中…</p>
         <div id="starter-funds" class="starter-funds" aria-label="流入・流出が最大のファンド"></div>
+        <section class="freshness" id="market-freshness" aria-labelledby="fresh-title">
+          <h3 id="fresh-title">データの鮮度</h3>
+          <div id="fresh-gauges" class="starter-cards"></div>
+          <p class="note" id="fresh-state" role="status">情報源の観測日を取得中…</p>
+          <p class="note" id="fresh-assets"></p>
+          <details><summary>通貨別の参考為替と米国債の期間別利回り</summary><div class="table-scroll" id="fresh-detail"></div></details>
+          <details><summary>すべての情報源の観測日・公表・取得状況</summary><div class="table-scroll" id="fresh-sources"></div></details>
+          <details><summary>推定値とSEC届出の月次照合</summary><div id="fresh-calibration" class="table-scroll"></div></details>
+        </section>
+        <div id="starter-ranks" class="starter-cards"></div>
+        <section class="starter-movement" aria-labelledby="movement-title">
+          <h3 id="movement-title">前回から何が変わった？</h3><p class="note" id="starter-movement-date"></p>
+          <div id="starter-rotation" class="starter-cards"></div>
+          <details id="starter-reversals"><summary>流入・流出の向きが反転したファンド</summary><div id="starter-reversal-list" class="starter-list"></div></details>
+        </section>
         <div id="starter-headlines" class="starter-cards"></div>
         <h3>前回・1週間前・4週間前との違い</h3>
         <div id="starter-changes" class="starter-cards"></div>

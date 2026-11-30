@@ -18,7 +18,7 @@ class StarterTests(unittest.TestCase):
                             'retrieved_at':newer+'T22:00:00+00:00','source':'ETFIQ'}]}
         supplement = {'AAA':{'daily':[[older,1]]},'BBB':{'daily':[[older,40]]}}
         result = overview(data,[older,newer],supplement)
-        self.assertEqual(result['assets'],{'same_day':2,'previous_only':1})
+        self.assertEqual(result['assets'],{'same_day':2,'previous_only':1,'wide_interval_only':0})
         self.assertEqual(result['comparison'][0]['sample'],2)
         self.assertEqual(result['comparison'][0]['change'],40)
         self.assertFalse(result['latest_available'])
@@ -36,8 +36,8 @@ class StarterTests(unittest.TestCase):
         self.assertEqual(accepted('QQQ',row,'2026-11-25')['daily'],[('2026-11-25',0)])
         self.assertIsNone(accepted('QQQM',row,'2026-11-25'))
 
-    @patch('gcfi.probe_etf.download',side_effect=TimeoutError('unavailable'))
-    def test_failed_probe_does_not_publish_a_replacement(self,_download):
+    @patch('gcfi.probe_etf.published_editions',return_value=(None,None,{},{}))
+    def test_failed_probe_does_not_publish_a_replacement(self,_editions):
         self.assertFalse(needs_release(date(2026,11,29)))
 
 

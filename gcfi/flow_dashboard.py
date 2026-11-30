@@ -27,10 +27,10 @@ def valid_flow(row):
     return row[0] if row and row[2] == 'ok' and row[0] is not None else None
 
 
-def aum_range(row):
+def aum_range(row, minimum=ASSESSMENT_RATE):
     flow = valid_flow(row)
     rate = row[1] if row else None
-    if not flow or rate is None or abs(rate) < ASSESSMENT_RATE or flow * rate <= 0:
+    if not flow or rate is None or abs(rate) < minimum or flow * rate <= 0:
         return None
     amount, magnitude = 100 * abs(flow), abs(rate)
     return [amount / magnitude, amount / (magnitude + .005), amount / (magnitude - .005)]
@@ -197,16 +197,18 @@ def compatible_history(items):
             for key,item in selected]
 
 
-def write_flow_context(output, market, etfs, returns, today, profiles=None):
+def write_flow_context(output, market, etfs, returns, today, profiles=None, independent=None):
     latest = etfs['sessions'][-1]['date'] if etfs['sessions'] else ''
     calendar = sorted(day for day in returns.get('SPY',{}).get('points',{}) if day<=latest)[-320:]
     fx = market.get('DEXJPUS',{}).get('rows',[])
     yen = {row['period_end']:row['price'] for row in fx[-180:] if row['status']=='observed' and row['price']>0}
+    ecb=(independent or {}).get('ecb',{})
+    ecb_yen={day:r['JPY']/r['USD'] for day,r in ecb.get('rows',{}).items()}
     verified = {ticker:{'source':profile['source'],'retrieved_at':profile['retrieved_at'],
                        'values':{day:flow for day,flow in profile['daily'] if day in calendar}}
                 for ticker,profile in (profiles or {}).items()
                 if ticker in etfs['labels'] and profile.get('daily_single_session')}
-    public = {'date':latest,'calendar':calendar,'fx':yen,
+    public = {'date':latest,'calendar':calendar,'fx':yen,'ecb_fx':ecb_yen,'ecb_fx_source':ecb.get('page'),
               'verified_fund_flows':verified,
               'fx_source':FRED_PAGE+'DEXJPUS','references':compatible_history(market)+fed_quarterly(today)}
     (output/'flow-context.json').write_text(json.dumps(public,ensure_ascii=False,allow_nan=False,separators=(',',':')))

@@ -2,7 +2,7 @@
 import json
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from math import fsum
 from pathlib import Path
 from urllib.error import HTTPError
@@ -18,6 +18,7 @@ from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
 from gcfi.flow_dashboard import market_edition, write_flow_context
 from gcfi.long_history import write_long
+from gcfi.market_calendar import expected
 from gcfi.starter import FILENAME as STARTER, overview
 
 FILES = {'daily': 'note.md', 'weekly': 'weekly.md', 'image': 'x.png'}
@@ -363,7 +364,7 @@ def structure_profiles(etfs, featured):
     return profiles
 
 
-def build_reports(output, today, market):
+def build_reports(output, today, market, references=None):
     etfs = json.loads((output / 'etf-open.json').read_text())
     returns = indices(today, tuple(dict.fromkeys(TICKERS + discovery.FUNDS + structure.FUNDS)))
     signals = pattern_report(etfs['profiles'], returns)
@@ -413,15 +414,16 @@ def build_reports(output, today, market):
     # Reuse the licensed calculated indices. Never export the provider's vendor close.
     charts = {ticker: {'source': feed['source'],
                        'points': {day: value for day, value in feed['points'].items()
-                                  if etfs['sessions'][0]['date'] <= day <= last}}
+                                  if etfs['sessions'][0]['date'] <= day <= today.isoformat()}}
               for ticker, feed in returns.items() if last and ticker in etfs['labels']}
     (output / 'etf-chart.json').write_text(json.dumps({'series': charts}, allow_nan=False, separators=(',',':')))
-    calendar = write_flow_context(output,market,etfs,returns,today,profiles)
+    calendar = write_flow_context(output,market,etfs,returns,today,profiles,references)
     supplemental = write_long(output,etfs,today)
     histories = supplemental | {ticker:{'daily':[[day,flow] for day,flow in record['daily'] if day in calendar]}
                                 for ticker,record in profiles.items()
                                 if ticker in etfs['labels'] and record.get('daily_single_session')}
     summary['market_video'] = market_edition(etfs,calendar,histories)
+    summary['market_session_lag']=expected('nyse',datetime.fromisoformat(utc_now()),last)['session_lag']
     edition=summary['market_video']
     first_view = overview(etfs,calendar,histories,edition['period_example'] if edition else None)
     (output / STARTER).write_text(json.dumps(first_view,ensure_ascii=False,allow_nan=False,separators=(',',':')))

@@ -59,6 +59,7 @@ def overview(etfs, calendar, histories, period_example=None):
     asset_cutoff = (target-timedelta(days=28)).isoformat()
     nearby_assets = {code for session in sessions[:-1] if session['date']>=asset_cutoff
                      for code,row in session['funds'].items() if code in latest['funds'] and aum_range(row)}
+    broad_assets={code for code,row in latest['funds'].items() if aum_range(row,.01)}-same_day_assets-nearby_assets
     comparison = [match_prior('前回',past[-1] if past else None)]
     for label,distance in (('1週間前',7),('4週間前',28)):
         end = (target-timedelta(days=distance)).isoformat()
@@ -81,12 +82,35 @@ def overview(etfs, calendar, histories, period_example=None):
                 unusual.append({'code':code,'name':fund_label(code,labels),'flow':flow,'typical':typical,
                                 'multiple':abs(flow)/typical,'sector':labels[code].get('sector_ja')})
     unusual.sort(key=lambda row:(-row['multiple'],-abs(row['flow']),row['code']))
-    top_in,max_out = max(current,key=current.get),min(current,key=current.get)
-    fund_leaders = {
-        side: {'code':code,'name':fund_label(code,labels),'value':current[code]}
-        if direction*current[code]>0 else None
-        for side,code,direction in (('in',top_in,1),('out',max_out,-1))
-    }
+    previous_day=comparison[0]['date']
+    prior={code:value_at(code,previous_day) if previous_day else None for code in current}
+    rank={}
+    for side,sign in (('in',1),('out',-1)):
+        codes=sorted((code for code in current if current[code]*sign>0),key=lambda code:(-sign*current[code],code))[:5]
+        rank[side]=[{'code':code,'name':fund_label(code,labels),'value':current[code]} for code in codes]
+    fund_leaders={side:rows[0] if rows else None for side,rows in rank.items()}
+
+    def group_changes(dim):
+        groups={}
+        for code,old in prior.items():
+            group=labels[code].get(dim)
+            if group and old is not None:
+                groups.setdefault(group,[]).append((current[code],old))
+        return sorted(({'name':group,'count':len(entries),'current':fsum(a for a,_ in entries),
+                        'previous':fsum(b for _,b in entries),'change':fsum(a-b for a,b in entries)}
+                       for group,entries in groups.items()),key=lambda row:(-abs(row['change']),row['name']))
+
+    sectors=group_changes('sector_ja')
+    themes=group_changes('segment_ja')
+    reversals=sorted((code for code,old in prior.items() if old and current[code]*old<0),
+                     key=lambda code:(-abs(current[code]-prior[code]),code))[:5]
+    tag=lambda code: {'code':code,'name':fund_label(code,labels),'current':current[code],
+                      'previous':prior[code],'change':current[code]-prior[code]}
+    movement={'date':previous_day,
+              'sector_in':next((row for row in sectors if row['change']>0),None),
+              'sector_out':next((row for row in sectors if row['change']<0),None),
+              'theme':next((row for row in themes if row['current']>0 and row['change']>0),None),
+              'reverse':[tag(code) for code in reversals]}
     state=etfs.get('source_state',etfs['state'])
     periods=period_example['values'].values() if period_example else ()
     rotation=period_example if any(value<0 for value in periods) and any(value>0 for value in periods) else None
@@ -94,6 +118,9 @@ def overview(etfs, calendar, histories, period_example=None):
             'published_at':latest.get('published_at'),'first_seen':latest.get('first_seen'),
             'checked_at':etfs.get('checked_at'),'source_state':state,
             'latest_available':state not in {'stale','missing','unavailable'},'built_at':utc_now(),'source':latest['source'],'count':len(current),
-            'assets':{'same_day':len(same_day_assets),'previous_only':len(nearby_assets-same_day_assets)},
+            'assets':{'same_day':len(same_day_assets),'previous_only':len(nearby_assets-same_day_assets),
+                      'wide_interval_only':len(broad_assets)},
             'net':fsum(current.values()),'leaders':leaders,'fund_leaders':fund_leaders,'comparison':comparison,
-            'unusual':unusual[:12],'period_example':rotation}
+            'unusual':unusual[:12],'period_example':rotation,'fund_ranks':rank,'movement':movement,
+            'watch':{'funds':{code:[amount,prior[code]] for code,amount in current.items()},
+                     'themes':{row['name']:row for row in themes}}}

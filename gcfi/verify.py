@@ -13,6 +13,7 @@ from gcfi.reports import FILES
 from gcfi.flow_dashboard import market_edition, QUARTERLY, FRED_PAGE
 from gcfi.long_history import FILENAME as LONG, LIMIT, accepted
 from gcfi.starter import FILENAME as STARTER, overview
+from gcfi.fresh_sources import FILENAME as FRESHNESS, ECB_TERMS, TREASURY_TERMS
 
 
 def verify(output):
@@ -95,6 +96,26 @@ def verify(output):
         expected_overview['built_at'] = starter['built_at']
     if starter != expected_overview:
         raise ValueError('Starter briefing does not reconcile to the daily archive')
+    health=json.loads((output/FRESHNESS).read_text())
+    observed={entry['key']:entry for entry in health['series']}
+    if (len(observed)!=len(health['series']) or observed['etfiq']['date']!=(days[-1] if days else None)
+            or set(health['references'])!={'ecb','treasury'}
+            or health['references']['ecb']['terms']!=ECB_TERMS
+            or health['references']['treasury']['terms']!=TREASURY_TERMS
+            or context['ecb_fx']!={day:rates['JPY']/rates['USD']
+                                  for day,rates in health['references']['ecb']['rows'].items()}):
+        raise ValueError('Source freshness references do not match public values')
+    for key,feed in health['references'].items():
+        if (feed['date']!=max(feed['rows'],default=None) or observed[key]['date']!=feed['date']
+                or any(date.fromisoformat(day)>now for day in feed['rows'])):
+            raise ValueError('Invalid freshness observation period')
+    for key,record in observed.items():
+        checks=health['polls'][key]
+        if len(checks)>48 or len(checks)!=record['attempts'] or record['successes']>record['attempts']:
+            raise ValueError('Invalid acquisition success measure')
+    for record in health['reconciliation']:
+        if record['ticker'] not in labels or record['daily_estimate']-record['reported_net']!=record['difference']:
+            raise ValueError('Invalid SEC month comparison')
     if {record['id'] for record in context['references'] if record['frequency']=='四半期'} != set(QUARTERLY):
         raise ValueError('The verified Federal Reserve quarterly archive is incomplete')
     for reference in context['references']:
@@ -113,7 +134,7 @@ def verify(output):
     for ticker, chart in charts.items():
         if (ticker not in labels or chart['source'] != f'https://etfiq.com/funds/{ticker.lower()}'
                 or set(chart) != {'points','source'}
-                or any(not days[0] <= day <= days[-1] or not math.isfinite(value) or value <= 0
+                or any(not days[0] <= day <= now.isoformat() or not math.isfinite(value) or value <= 0
                        for day,value in chart['points'].items())):
             raise ValueError('Invalid public total-return chart')
     for session in sessions:

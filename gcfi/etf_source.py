@@ -1,9 +1,11 @@
 """Validate the licensed daily ETFIQ input before archival or release polling."""
 from datetime import date, datetime
+import json
 import math
 import re
 
 from gcfi.starter import source_publication
+from gcfi.data import download
 
 ORIGIN = 'https://etfiq.com'
 LICENSE = ORIGIN + '/license/'
@@ -47,6 +49,20 @@ def finite(value):
     return value
 
 
+def catalogue(doc, today):
+    computed(doc)
+    dates={}
+    for row in doc['editions']:
+        day=row['date']
+        url=ARCHIVE+day+'.json'
+        if date.fromisoformat(day)>today or row['json']!=url or day in dates:
+            raise ValueError('Invalid ETFIQ dated-edition catalogue')
+        dates[day]=url
+    if not dates or max(dates)!=doc['asOf']:
+        raise ValueError('Missing latest dated ETFIQ edition')
+    return dates
+
+
 def daily_snapshot(doc, source, retrieved, today):
     computed(doc)
     day = date.fromisoformat(doc['asOf'])
@@ -82,3 +98,36 @@ def daily_snapshot(doc, source, retrieved, today):
     return {'date': day.isoformat(), 'first_seen': retrieved, 'retrieved_at': retrieved, 'source': source,
             'published_at':source_publication(doc,day.isoformat()),
             'funds': output}, labels
+
+
+def published_editions(today, ttl=0):
+    latest_url=ARCHIVE+'latest.json'
+    selected=alias=None
+    dates={}
+    checks={}
+    for key,url in (('latest',latest_url),('index',ARCHIVE)):
+        try:
+            body,received,outcome=download(url,ttl,timeout=10,max_attempts=1,with_outcome=True)
+            doc=json.loads(body)
+            if key=='latest':
+                row,labels=daily_snapshot(doc,url,received,today)
+                alias=selected=(row,labels,outcome)
+            else:
+                dates=catalogue(doc,today)
+            checks[key]={'status':outcome,'date':doc['asOf']}
+        except (OSError,ValueError,KeyError,TypeError) as error:
+            print(f'ETFIQ {key}: {error}')
+            checks[key]={'status':'unavailable','date':None}
+    newest=max(dates,default=None)
+    if newest and (not selected or newest>selected[0]['date']):
+        try:
+            body,received,outcome=download(dates[newest],ttl,timeout=10,max_attempts=1,with_outcome=True)
+            row,labels=daily_snapshot(json.loads(body),dates[newest],received,today)
+            if row['date']!=newest:
+                raise ValueError('ETFIQ archive date disagrees with index')
+            selected=(row,labels,outcome)
+            checks['dated']={'status':outcome,'date':newest}
+        except (OSError,ValueError,KeyError,TypeError) as error:
+            print(f'ETFIQ dated edition {newest}: {error}')
+            checks['newer_unread']=newest
+    return selected,alias,dates,checks
