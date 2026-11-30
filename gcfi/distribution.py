@@ -16,6 +16,8 @@ from gcfi.flow_dashboard import valid_flow
 from gcfi.names import fund_label
 
 PUBLIC = 'https://mike05102.github.io/global-capital-flow-intelligence/'
+GOOGLE_VERIFICATION_FILE = 'google220f539104775fea.html'
+GOOGLE_VERIFICATION_TEXT = f'google-site-verification: {GOOGLE_VERIFICATION_FILE}'
 DESCRIPTION = '米国上場ETFの資金フローを日本語で確認。国・産業・投資テーマの比較と、対象日・出典付きのファンド別推定値を無料で提供します。'
 METHOD = ('ETFIQ が発行済み口数の変化と基準価額などから推定した日次の純設定・解約額をGCFIが集計。'
           'プラスは設定超、マイナスは解約超。未公表、保留、複数営業日にまたがる観測を除外します。')
@@ -513,7 +515,7 @@ def export(output, etfs, base=PUBLIC):
     home_metadata(output,base,global_image,opened['observed_on'])
     # Owner-provided Google Search Console HTML verification; preserve on every public build.
     if base == PUBLIC:
-        write(output/'google220f539104775fea.html', 'google-site-verification: google220f539104775fea.html')
+        write(output/GOOGLE_VERIFICATION_FILE, GOOGLE_VERIFICATION_TEXT)
     sitemap=xml.Element('urlset',xmlns=SITEMAP)
     times = {'':modified,'data-guide/':None,'share/':modified,
              **{entry['path']:entry['latest']['retrieved_at'] for entry in index}}
@@ -590,6 +592,8 @@ def media_export(output, base=PUBLIC):
 
 
 def validate_release(etfs, read, base=PUBLIC, *, deep=False, with_media=False):
+    if base == PUBLIC and read(GOOGLE_VERIFICATION_FILE) != GOOGLE_VERIFICATION_TEXT.encode('ascii'):
+        raise ValueError('Google Search Console verification file does not match the owner-provided text')
     index=json.loads(read('discovery.json'))
     expected=compile_catalog(etfs)
     if (index['schema']!='gcfi-issuer-estimates-v1' or index['base']!=base or index['attribution']!=SOURCES
