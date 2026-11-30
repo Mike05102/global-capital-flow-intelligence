@@ -188,3 +188,18 @@ body:not(.flow-detailed) #open-results td:nth-child(n+12), body:not(.flow-detail
   .starter-rank-row { grid-template-columns:minmax(0,1fr); gap:0; padding:.2rem 0 .35rem; }
   .starter-rank-row button { min-height:30px; padding:.12rem 0; text-align:left; }
 }
+
+.priority-etfs { margin:.8rem 0; padding:.7rem; background:#0c1828; border:1px solid var(--line); border-radius:9px; }
+.priority-leaders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin-top:.6rem; }
+.priority-leaders:empty { display:none; }
+.priority-leaders article { display:grid; gap:.16rem; justify-items:start; }
+.priority-leaders button { min-height:32px; padding:0; }
+#priority-all .filters { margin-top:.6rem; }
+#priority-table td { vertical-align:top; }
+#priority-table td:first-child { white-space:normal; min-width:10.5rem; max-width:14rem; }
+#priority-table small,#priority-exchange-data span { display:block; }
+#priority-table button { min-height:28px; }
+@media(max-width:400px) {
+  .priority-leaders article { padding:.45rem; }
+  .priority-leaders button,.priority-leaders small { overflow-wrap:anywhere; }
+}

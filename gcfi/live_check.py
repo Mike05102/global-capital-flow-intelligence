@@ -6,6 +6,8 @@ from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
+from gcfi import priority_etf
+
 
 def verify_live(base, revision):
     def fetch(path):
@@ -24,6 +26,7 @@ def verify_live(base, revision):
                     or taiwan['trade_status'] != 'NO TRADE'):
                 raise ValueError('Published Taiwan market data disagrees')
             etfs = json.loads(fetch('etf-open.json'))
+            priority_etf.verify(json.loads(fetch(priority_etf.FILE)), etfs, taiwan)
             charts = json.loads(fetch('etf-chart.json'))['series']
             context = json.loads(fetch('flow-context.json'))
             beginner = json.loads(fetch('market-start.json'))
@@ -37,6 +40,7 @@ def verify_live(base, revision):
                     or beginner['date']!=context['date'] or histories['as_of']!=context['date']
                     or next(row['date'] for row in fresh['series'] if row['key']=='etfiq')!=context['date']
                     or set(fresh['references'])!={'ecb','treasury'} or b'id="market-freshness"' not in page
+                    or b'id="priority-etfs"' not in page or b'priority-etf.json' not in fetch('priority-etf.mjs')
                     or set(beginner['fund_ranks'])!={'in','out'}
                     or len(beginner['comparison'])!=3 or not histories['history']
                     or any(not item.get('ja') for item in etfs['labels'].values())):

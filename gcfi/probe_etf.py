@@ -4,6 +4,7 @@ import json
 import os
 
 from gcfi.data import download, utc_now
+from gcfi import priority_etf
 from gcfi.etf_source import LIVE, published_editions
 from gcfi.fresh_sources import independent
 from gcfi.source_health import CACHE, polling, previous, local
@@ -29,9 +30,25 @@ def needs_release(today, selected=None):
     return ready
 
 
+PRIORITY_WINDOWS={'12 22,23 * * 1-5','12 0-4 * * 2-6'}
+
+
 def collect_probes(today):
-    old=previous()
     saved=local('probes.json')
+    prior_priority=priority_etf.previous()
+    official=prior_priority.get('feeds',{})
+    priority=priority_etf.collect(today,official or saved.get('priority',{}))
+    changed=priority_etf.publication_changed(priority,official)
+    checked=utc_now()
+    for key, feed in priority.items():
+        print(f'CryptoKeyhole {key}: {feed["status"]} through {max(feed["days"], default=None)}')
+    print(f'Priority ETF publication changed: {changed}')
+    CACHE.mkdir(parents=True,exist_ok=True)
+    recorded={**saved,'priority':priority,'priority_checked_at':checked}
+    if os.environ.get('RELEASE_WINDOW') in PRIORITY_WINDOWS and not changed:
+        (CACHE/'probes.json').write_text(json.dumps(recorded,allow_nan=False,separators=(',',':')))
+        return False
+    old=previous()
     past=saved.get('polls',old.get('polls',{}))
     refs=independent(today,saved.get('references') or old.get('references',{}))
     current,_,_,checks=published_editions(today)
@@ -42,7 +59,7 @@ def collect_probes(today):
     for key,row in {'etfiq':primary,**refs}.items():
         log[key]=polling(past,key,row)
     CACHE.mkdir(parents=True,exist_ok=True)
-    (CACHE/'probes.json').write_text(json.dumps({'checked_at':checked,'references':refs,'polls':log},
+    (CACHE/'probes.json').write_text(json.dumps({**recorded,'checked_at':checked,'references':refs,'polls':log},
                                                ensure_ascii=False,allow_nan=False,separators=(',',':')))
     old_etf=next((row for row in old.get('series',[]) if row['key']=='etfiq'),{})
     etf_changed=bool(current) and needs_release(today,current)
@@ -60,7 +77,7 @@ def collect_probes(today):
     regional=official_change(window,old,today) if window else False
     if window:
         print(f'{window} official release comparison: changed={regional}')
-    return etf_changed or state_changed or reference_change or regional
+    return changed or etf_changed or state_changed or reference_change or regional
 
 
 if __name__=='__main__':

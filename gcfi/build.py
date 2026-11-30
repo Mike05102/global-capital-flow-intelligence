@@ -3,14 +3,14 @@ import argparse
 import json
 import os
 import shutil
-from datetime import date, timezone, datetime
+from datetime import date, timedelta, timezone, datetime
 from pathlib import Path
 from urllib.error import URLError
 
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
 from gcfi.credit import TERMS as CREDIT_TERMS, collect_credit
-from gcfi import pink_sheet, taiwan
+from gcfi import pink_sheet, priority_etf, taiwan
 from gcfi import source_health
 from gcfi.flow_reconciliation import collect_reconciliation
 from gcfi.reports import build_reports
@@ -83,6 +83,11 @@ def build(output):
     build_reports(stage, today, items,references)
     taiwan_report = taiwan.collect(today, items.get('DEXJPUS', {}).get('rows', []), stage)
     etfs=json.loads((stage/'etf-open.json').read_text())
+    priority_probe=source_health.local('probes.json')
+    checked=priority_probe.get('priority_checked_at')
+    priority=priority_probe.get('priority') if checked and (
+        timedelta(0) <= datetime.now(timezone.utc)-datetime.fromisoformat(checked) <= timedelta(minutes=30)) else None
+    priority_etf.export(stage,today,etfs,taiwan_report,priority)
     reconciliation=collect_reconciliation(etfs)
     source_health.export(stage,today,items,taiwan_report,previous_health,references,reconciliation)
     detail = stage / 'series'

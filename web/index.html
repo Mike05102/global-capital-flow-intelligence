@@ -15,6 +15,7 @@
   <script type="module" src="./navigation.mjs"></script>
   <script type="module" src="./starter.mjs"></script>
   <script type="module" src="./freshness.mjs"></script>
+  <script type="module" src="./priority-etf.mjs"></script>
 </head>
 <body>
   <header class="masthead">
@@ -36,6 +37,24 @@
           <div id="fresh-gauges" class="starter-cards"></div>
           <p class="note" id="fresh-state" role="status">情報源の観測日を取得中…</p>
           <p class="note" id="fresh-assets"></p>
+          <section class="priority-etfs" id="priority-etfs" aria-labelledby="priority-title">
+            <h3 id="priority-title">主要ETFの最新営業日</h3>
+            <p class="note" id="priority-date" role="status">営業日と銘柄ごとの観測日を確認中…</p>
+            <div id="priority-leaders" class="priority-leaders"></div>
+            <details id="priority-all"><summary>銘柄別の速報・未収録状況</summary>
+              <div class="filters"><label>表示する銘柄 <select id="priority-filter">
+                <option value="all">全銘柄</option><option value="current">最新営業日の値あり</option>
+                <option value="pending">最新営業日の値なし</option>
+              </select></label></div>
+              <p class="note" id="priority-filter-count" aria-live="polite"></p>
+              <div id="priority-table" class="table-scroll" tabindex="0" role="region" aria-label="銘柄別の最新値と照合結果"></div>
+              <p class="note">ETFIQは純設定・解約の推定値。CryptoKeyholeは運用会社が公表した暗号資産の保有数量の変化を米ドルに換算した参考値で、手数料やステーキングも影響します。表示は提供元の丸め精度に従い、欠測は「—」で表示します。同日比較は2手法の差です。</p>
+              <p class="note" id="priority-feeds"></p>
+            </details>
+            <details id="priority-exchange"><summary>台湾取引所公表の債券ETF売買</summary>
+              <p class="note" id="priority-exchange-data"></p>
+            </details>
+          </section>
           <details><summary>通貨別の参考為替と米国債の期間別利回り</summary><div class="table-scroll" id="fresh-detail"></div></details>
           <details><summary>すべての情報源の観測日・公表・取得状況</summary><div class="table-scroll" id="fresh-sources"></div></details>
           <details><summary>推定値とSEC届出の月次照合</summary><div id="fresh-calibration" class="table-scroll"></div></details>
