@@ -12,7 +12,7 @@ import stat
 import tarfile
 import tempfile
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
@@ -27,7 +27,7 @@ PART_SIZE = 20 * 1024 * 1024
 FILE_LIMIT = 25 * 1024 * 1024
 FILE_COUNT = 20_000
 SITE_LIMIT = 250 * 1024 * 1024
-INLINE_LIMIT = 96 * 1024
+INLINE_LIMIT = 64 * 1024
 SHA = re.compile(r'[0-9a-f]{40}')
 DIGEST = re.compile(r'[0-9a-f]{64}')
 HOOK = re.compile(r'https://api\.cloudflare\.com/client/v4/pages/webhooks/deploy_hooks/[A-Za-z0-9_-]+')
@@ -171,14 +171,28 @@ def extract(archive, output, schema=1, remote=None):
 def fetch_direct(remote, output):
     def get_asset(name, entry):
         digest, size = entry['sha256'], entry['bytes']
-        data=download(f'{quote(name,safe="/")}?sha256={digest}',size)
+        route=f'{quote(name,safe="/")}?sha256={digest}'
+        for attempt in range(3):
+            try:
+                data=download(route,size)
+                break
+            except HTTPError as error:
+                delay=error.headers.get('Retry-After','')
+                if (attempt==2 or error.code not in {408,429,500,502,503,504}
+                        or delay and (not delay.isdecimal() or int(delay)>15)):
+                    raise
+                time.sleep(max(2**attempt,int(delay or '0')))
+            except (URLError, TimeoutError, ConnectionError):
+                if attempt==2:
+                    raise
+                time.sleep(2**attempt)
         if len(data)!=size or hashlib.sha256(data).hexdigest()!=digest:
             raise ValueError(f'Direct Cloudflare asset checksum mismatch: {name}')
         file=output/name
         file.parent.mkdir(parents=True,exist_ok=True)
         file.write_bytes(data)
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=10) as pool:
         for task in [pool.submit(get_asset,name,entry) for name,entry in remote.items()]:
             task.result()
 

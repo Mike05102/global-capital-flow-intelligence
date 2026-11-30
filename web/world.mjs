@@ -147,6 +147,8 @@ function installLanguage() {
     link.href=target;
   }
   if (!$('flow-film')) return false;
+  const explicit=new URL(location.href).searchParams.get('lang');
+  if (explicit==='ja' || explicit==='en') preferred=explicit;
   if (jp && /^#(?:open-|detail-analysis|world-etf|flow-(?:ranking|trends|heatmap|summary)|market-start)/.test(location.hash)) {
     location.replace(new URL(`analysis.html${location.search}${location.hash}`,root));
     return true;

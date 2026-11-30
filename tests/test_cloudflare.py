@@ -6,6 +6,7 @@ import shutil
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from zipfile import ZipFile
 
 from gcfi import cloudflare, distribution
@@ -78,3 +79,13 @@ class CloudflareTests(unittest.TestCase):
             download.return_value=b'other'
             with self.assertRaisesRegex(ValueError,'checksum'):
                 cloudflare.fetch_direct({'media/vertical.mp4':info},output)
+
+    @patch('gcfi.cloudflare.time.sleep')
+    @patch('gcfi.cloudflare.download')
+    def test_direct_asset_honors_a_bounded_retry_after(self, download, sleep):
+        data=b'validated data'
+        download.side_effect=[HTTPError('https://example.org/data',429,'rate limited',{'Retry-After':'3'},None),data]
+        with TemporaryDirectory() as work:
+            cloudflare.fetch_direct({'data.json':{'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}},Path(work))
+            self.assertEqual((Path(work)/'data.json').read_bytes(),data)
+        sleep.assert_called_once_with(3)
