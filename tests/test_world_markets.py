@@ -4,7 +4,7 @@ from io import StringIO
 import json
 from unittest import TestCase
 
-from gcfi.world_markets import ecb, frames, wdi, WDI_SERIES
+from gcfi.world_markets import brazil, ecb, ecb_funds, frames, wdi, WDI_SERIES
 from gcfi.world_site import alternates, home
 
 TODAY=date(2026,11,30)
@@ -43,6 +43,25 @@ class WorldMarketTests(TestCase):
         self.assertEqual([p['value'] for p in result[0]['points']],[None,0])
         self.assertEqual(result[0]['dataset_updated_on'],'2026-06-01')
         self.assertIsNone(result[0]['points'][-1]['published_on'])
+
+    def test_european_fund_domicile_and_issuance_are_separate_measures(self):
+        base={'ADJUSTMENT':'N','IVF_ITEM':'L30','MATURITY_ORIG':'A','DATA_TYPE':'0','COUNT_AREA':'Z5',
+              'BS_COUNT_SECTOR':'0000','CURRENCY_TRANS':'Z01','UNIT':'EUR','UNIT_MULT':'6','OBS_CONF':'F',
+              'REF_AREA':'IE','FREQ':'Q','IVF_REP_SECTOR':'TE','TIME_PERIOD':'2026-Q2','OBS_VALUE':'23',
+              'KEY':'IVF.example'}
+        stream=StringIO()
+        writer=csv.DictWriter(stream,fieldnames=base)
+        writer.writeheader()
+        writer.writerows([base,{**base,'IVF_REP_SECTOR':'T0'},{**base,'DATA_TYPE':'1'}])
+        etf, funds=ecb_funds(stream.getvalue().encode(),RETRIEVED,TODAY)
+        self.assertEqual((etf['kind'],funds['kind']),('etf_issuance','fund_issuance'))
+        self.assertEqual((etf['market'],etf['population'],etf['frequency']),('IE','domicile','quarterly'))
+        self.assertEqual((etf['points'][0]['observed_on'],etf['points'][0]['value']),('2026-06-30',23_000_000))
+
+    def test_brazil_monthly_preserves_published_sign(self):
+        rows=brazil(b'[{"data":"01/10/2026","valor":"-21.9"}]',RETRIEVED,TODAY,22906)
+        self.assertEqual((rows[0]['market'],rows[0]['direction'],rows[0]['currency']),('BR','outbound','USD'))
+        self.assertEqual((rows[0]['points'][0]['observed_on'],rows[0]['points'][0]['value']),('2026-10-31',-21_900_000))
 
     def test_exposure_and_matched_change_do_not_imply_local_investment(self):
         labels={'AAA':{'name':'First ETF','ja':'ファンドA','country_ja':'日本','theme':'semis','segment_ja':'半導体'},

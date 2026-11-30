@@ -3,7 +3,7 @@ import calendar
 import csv
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO, TextIOWrapper
 import json
 from math import fsum
@@ -22,9 +22,19 @@ ECB_KEY = 'M.N.' + '+'.join(ECB_AREAS) + '.W1.S1.S1.T.L+A.FA.P.F._Z.EUR._T.M.N.A
 ECB_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/' + ECB_KEY + '?format=csvdata&lastNObservations=30'
 ECB_PAGE = 'https://data.ecb.europa.eu/data/datasets/BPS'
 ECB_TERMS = 'https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html'
+IVF_AREAS = 'U2 DE FR IE LU NL AT ES IT FI BE'.split()
+IVF_PAGE = 'https://data.ecb.europa.eu/data/datasets/IVF'
+IVF_DATA = ('https://data-api.ecb.europa.eu/service/data/IVF/M+Q.' + '+'.join(IVF_AREAS)
+            + '.N.T0+TE+10+20+50.L30.A.0.Z5.0000.Z01.E?format=csvdata&lastNObservations=20')
+IVF_NAMES = {'T0':('投資ファンド全体','All investment funds'), 'TE':('ETF','Exchange-traded funds'),
+             '10':('株式ファンド','Equity funds'), '20':('債券ファンド','Bond funds'), '50':('ヘッジファンド','Hedge funds')}
 CA_DATA = 'https://www150.statcan.gc.ca/n1/tbl/csv/36100028-eng.zip'
 CA_PAGE = 'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610002801'
 CA_TERMS = 'https://www.statcan.gc.ca/en/terms-conditions/open-licence'
+BR_API = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{}/dados?formato=json&dataInicial=01%2F01%2F{}'
+BR_TERMS = 'https://opendatacommons.org/licenses/odbl/1-0/'
+BR_SERIES = {22924:('inbound','https://opendata.bcb.gov.br/dataset/22924-portfolio-investment---net-incurrence-of-liabilities---monthly---net'),
+             22906:('outbound','https://opendata.bcb.gov.br/dataset/22906-portfolio-investment---net-acquisition-of-financial-assets---monthly---net')}
 ABS_ORIGIN = 'https://www.abs.gov.au'
 ABS_TOPIC = '/statistics/economy/international-trade/balance-payments-and-international-investment-position-australia/'
 ABS_DATA = ABS_ORIGIN + ABS_TOPIC + 'latest-release'
@@ -98,6 +108,39 @@ def canada(body, retrieved, today):
                    sorted(rows,key=lambda row:row['observed_on'])) for direction,rows in batches.items()]
 
 
+def ecb_funds(body, retrieved, today):
+    batches = defaultdict(dict)
+    fixed = {'ADJUSTMENT':'N','IVF_ITEM':'L30','MATURITY_ORIG':'A','DATA_TYPE':'0','COUNT_AREA':'Z5',
+             'BS_COUNT_SECTOR':'0000','CURRENCY_TRANS':'Z01','UNIT':'EUR','UNIT_MULT':'6','OBS_CONF':'F'}
+    for row in csv.DictReader(StringIO(body.decode('utf-8-sig'))):
+        if any(row.get(key)!=value for key,value in fixed.items()):
+            continue
+        area,frequency,category=row['REF_AREA'],row['FREQ'],row['IVF_REP_SECTOR']
+        if area not in IVF_AREAS or frequency not in ('M','Q') or category not in IVF_NAMES:
+            continue
+        month=row['TIME_PERIOD']
+        if frequency=='Q':
+            year,quarter=month.split('-Q')
+            month=f'{year}-{3*int(quarter):02d}'
+        end=period(month)
+        value=number(row['OBS_VALUE'])
+        batch=batches[area,frequency,category]
+        if end in batch:
+            raise ValueError('Duplicate ECB fund issuance observation')
+        if end<=today.isoformat():
+            batch[end]=point(end,round(value*1e6) if value is not None else None,retrieved,IVF_PAGE+'/'+row['KEY'])
+    out=[]
+    for (area,frequency,category),observations in batches.items():
+        if not any(row['value'] is not None for row in observations.values()):
+            continue
+        ja,en=IVF_NAMES[category]
+        kind='etf_issuance' if category=='TE' else 'fund_issuance'
+        out.append(series(area,kind,'monthly' if frequency=='M' else 'quarterly','EUR','net','ECB',ECB_TERMS,
+                          [observations[end] for end in sorted(observations)],aggregate=area=='U2',
+                          instrument=category,name_ja=ja,name_en=en,population='domicile',status='official'))
+    return out
+
+
 def wdi(body, countries, retrieved, today):
     meta, observations = json.loads(body)
     country_meta, members = json.loads(countries)
@@ -118,6 +161,24 @@ def wdi(body, countries, retrieved, today):
     return [series(country,'portfolio_equity','annual','USD','inbound','World Bank WDI / IMF',WDI_TERMS,
                    [rows[end] for end in sorted(rows)], dataset_updated_on=meta['lastupdated'])
             for country,rows in out.items() if any(row['value'] is not None for row in rows.values())]
+
+
+def brazil(body, retrieved, today, code):
+    direction,source=BR_SERIES[code]
+    result={}
+    for row in json.loads(body):
+        observed=datetime.strptime(row['data'],'%d/%m/%Y').date()
+        end=period(observed.isoformat()[:7])
+        if end in result:
+            raise ValueError('Duplicate Brazil portfolio observation')
+        if end>today.isoformat():
+            continue
+        amount=number(row['valor'])
+        result[end]=point(end,round(amount*1e6) if amount is not None else None,retrieved,source)
+    if not any(row['value'] is not None for row in result.values()):
+        raise ValueError('No eligible Brazil portfolio observations')
+    return [series('BR','portfolio','monthly','USD',direction,'Banco Central do Brasil',BR_TERMS,
+                   [result[end] for end in sorted(result)])]
 
 
 def australia(body, retrieved, today):
@@ -170,13 +231,16 @@ def australia(body, retrieved, today):
     return rows
 
 
-def collect_official(today):
-    prior = {}
+def previous_feeds():
     try:
         previous, _ = download(PRIMARY+FILE, timeout=5, max_attempts=1)
-        prior = json.loads(previous).get('feeds', {})
+        return json.loads(previous).get('feeds', {})
     except (OSError, ValueError, AttributeError):
-        pass
+        return {}
+
+
+def collect_official(today, prior=None):
+    prior=previous_feeds() if prior is None else prior
 
     def collect(key, source, parser, ttl):
         try:
@@ -195,10 +259,14 @@ def collect_official(today):
             rows = prior.get(key,{}).get('series',[])
             return key, {'status':'stale' if rows else 'unavailable','series':rows}
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         tasks = [pool.submit(collect,'ecb',ECB_DATA,ecb,43200), pool.submit(collect,'ca',CA_DATA,canada,43200),
                  pool.submit(collect,'abs',ABS_DATA,australia,43200),
+                 pool.submit(collect,'ivf',IVF_DATA,ecb_funds,43200),
                  pool.submit(collect,'wdi',WDI_API+f'country/all/indicator/{WDI_SERIES}?format=json&date={today.year-6}%3A{today.year}&per_page=5000',wdi,86400*6)]
+        for code in BR_SERIES:
+            tasks.append(pool.submit(collect,f'bcb_{code}',BR_API.format(code,today.year-5),
+                                     lambda body,stamp,day,code=code:brazil(body,stamp,day,code),43200))
         return dict(task.result() for task in tasks)
 
 
@@ -240,14 +308,34 @@ def existing(items, stage, priority):
 
 
 def export(stage, today, items, priority):
-    feeds = collect_official(today)
-    feeds['existing'] = {'status':'integrated','series':existing(items,stage,priority)}
+    prior=previous_feeds()
+    feeds = collect_official(today,prior)
+    new = existing(items,stage,priority)
+    feeds['existing'] = {'status':'integrated','series':merge_exchange_history(new,prior.get('existing',{}).get('series',[]))}
     markets = sorted(set(REQUIRED) | {row['market'] for f in feeds.values() for row in f['series'] if not row.get('aggregate')})
     public = {'schema':'gcfi-world-markets-v1','checked_at':utc_now(),'markets':markets,'feeds':feeds}
     (stage/FILE).write_text(json.dumps(public, ensure_ascii=False, allow_nan=False, separators=(',',':')))
     print(f'World market statistics: {len(markets)} economies tracked, '
           f'{sum(len(feed["series"]) for feed in feeds.values())} series',flush=True)
     return public
+
+
+def merge_exchange_history(current, previous):
+    kinds={'etf_subscriptions','institutional_trades'}
+    retained={}
+    for row in previous:
+        if row.get('market')=='TW' and row.get('kind') in kinds and row.get('instrument'):
+            retained[(row['kind'],row['instrument'])]={**row,'status':'archived'}
+    others=[]
+    for row in current:
+        if row['market']!='TW' or row['kind'] not in kinds:
+            others.append(row)
+            continue
+        key=(row['kind'],row['instrument'])
+        observations={point['observed_on']:point for point in retained.get(key,{}).get('points',[])}
+        observations.update({point['observed_on']:point for point in row['points']})
+        retained[key]={**row,'points':[observations[day] for day in sorted(observations)[-90:]]}
+    return others+list(retained.values())
 
 
 REGION_CODES = dict(zip(('米国','カナダ','メキシコ','ブラジル','日本','台湾','韓国','中国','インド'),

@@ -17,6 +17,7 @@ const text = {
   net:t('純取引','Net'),observed:t('観測済み','Observed'),missing:t('未収録','Unavailable'),
   portfolio_equity:t('株式・ファンド持分','Portfolio equity'),long_term_portfolio:t('長期証券投資','Long-term securities'),
   etf_subscriptions:t('ETF純設定推定','Estimated ETF subscriptions'),institutional_trades:t('投資主体の純売買','Institutional net trading'),
+  etf_issuance:t('ETFの純発行','ETF net issuance'),fund_issuance:t('投資ファンドの純発行','Investment fund net issuance'),
   fund_asset_transactions:t('ファンドの資産取引','Fund asset transactions'),in:t('流入','Inflow'),out:t('流出','Outflow'),
   no:t('この条件に該当する観測はありません。','No observation matches these filters.'),error:t('最新データを読み込めませんでした。静的ページで出典を確認できます。','Data could not load. Sources remain available on the static pages.'),
 };
@@ -284,11 +285,13 @@ function film(data, onChange) {
 }
 
 const marketKinds = {
+  'etf-month':['monthly','etf_issuance'],'etf-quarter':['quarterly','etf_issuance'],'fund-month':['monthly','fund_issuance'],
   listing:['daily','etf_subscriptions'],trades:['daily','institutional_trades'],quarter:['quarterly','fund_asset_transactions'],
   'official-month':['monthly','portfolio'],'official-quarter':['quarterly','portfolio'],'official-equity':['annual','portfolio_equity'],
   'japan-week':['weekly','portfolio_equity'],'us-month':['monthly','long_term_portfolio'],
 };
-Object.assign(text, {'official-month':t('証券投資 · 月次','Portfolio · monthly'), 'official-quarter':t('証券投資 · 四半期','Portfolio · quarterly'), 'official-equity':t('株式投資 · 年次','Equity · annual'),
+Object.assign(text, {'etf-month':t('欧州籍ETF · 月次','European ETF · monthly'),
+  'etf-quarter':t('欧州籍ETF · 四半期','European ETF · quarterly'),'fund-month':t('欧州投資ファンド · 月次','European funds · monthly'), 'official-month':t('証券投資 · 月次','Portfolio · monthly'), 'official-quarter':t('証券投資 · 四半期','Portfolio · quarterly'), 'official-equity':t('株式投資 · 年次','Equity · annual'),
   'japan-week':t('日本の証券投資 · 週次','Japan portfolio · weekly'),'us-month':t('米国の長期証券 · 月次','U.S. long-term · monthly')});
 
 function marketTile(title, value, unit, detail, pick, tone, note) {
@@ -306,15 +309,17 @@ function marketDetail(box,row,point,status) {
   const last=point || row.points.findLast((item)=>item.value!==null);
   if (!last) {box.textContent=text.no;return;}
   const rows=row.points.filter((p)=>p.observed_on<=last.observed_on);
-  box.append(element('h3',[labelRegion(row.market),text[row.kind],row.name_ja && jp ? row.name_ja : row.instrument].filter(Boolean).join(' · ')),
+  box.append(element('h3',[labelRegion(row.market),text[row.kind],(jp ? row.name_ja : row.name_en) || row.instrument].filter(Boolean).join(' · ')),
              element('p',`${text[row.frequency]} · ${text[row.direction]} · ${cash(last.value,row.currency)}`,'detail-number'));
   if (status==='stale' || row.status==='archived') box.append(element('p',t('取得障害時の保存済みデータ','Archived data after a source outage'),'caption'));
   if (row.method==='abs_assets_sign_reversed') box.append(element('p',t('対外は買い越しがプラスになるよう、ABS原表の符号を反転しました。','The ABS asset sign is reversed so that net purchases abroad are positive.'),'caption'));
   if (row.status==='estimated') box.append(element('p',t('発行済み口数の変化 × 当日の基準価額で推定。','Estimate: change in shares outstanding × same-day NAV.'),'caption'));
   const date=document.createElement('dl');
   date.className='metadata-grid';
+  const age=Math.max(0,Math.floor((Date.now()-Date.parse(last.observed_on+'T00:00:00Z'))/86400000));
   for (const [key,value] of [[t('観測日','Observation'),localDate(last.observed_on)],[t('公表日','Publication date'),last.published_on||'—'],
-    [t('取得日時','Retrieved'),last.retrieved_at||'—'],[t('出典','Source'),row.source]]) date.append(element('dt',key),element('dd',value));
+    [t('取得日時','Retrieved'),last.retrieved_at||'—'],[t('観測からの経過日数','Days since observation'),number.format(age)],
+    [t('出典','Source'),row.source]]) date.append(element('dt',key),element('dd',value));
   box.append(date);
   balanceChart(box,rows.slice(-24).map((p)=>[p.observed_on,p.value]),row.currency,t('純取引額の履歴','Net transaction history'));
   const prev=rows.at(-2);
@@ -330,18 +335,73 @@ function marketDetail(box,row,point,status) {
   box.append(links);
 }
 
+function geography(canvas) {
+  const context=canvas.getContext('2d');
+  let base, marked=[], hit=[];
+  if (!context) return ()=>{};
+  function draw() {
+    if (!base) return;
+    const {width,height}=canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const ratio=Math.min(1.5,devicePixelRatio||1);
+    const w=Math.round(width*ratio), h=Math.round(height*ratio);
+    if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
+    context.setTransform(ratio,0,0,ratio,0,0);
+    context.clearRect(0,0,width,height);
+    const project=([lon,lat])=>[width*(lon+180)/360,height*(88-lat)/148];
+    context.strokeStyle='#435a70';context.fillStyle='#1b3446';context.lineWidth=.42;
+    for (const ring of base.land) {
+      context.beginPath();
+      ring.forEach((point,i)=>context[i?'lineTo':'moveTo'](...project(point)));
+      context.closePath();context.fill();context.stroke();
+    }
+    hit=[];
+    const unique=new Map();
+    for (const marker of marked) {
+      if (!unique.has(marker.market)||marker.strength>unique.get(marker.market).strength) unique.set(marker.market,marker);
+    }
+    for (const marker of [...unique.values()].sort((a,b)=>b.strength-a.strength)) {
+      const centre=base.centres[marker.market];
+      if (!centre) continue;
+      const [x,y]=project(centre);
+      const r=2.7+Math.sqrt(marker.strength)*(width<500?8:13);
+      const color=marker.value>0?'#79ecbc':marker.value<0?'#ff8193':'#a1b8ca';
+      context.globalAlpha=.3;
+      context.fillStyle=color;context.beginPath();context.arc(x,y,r,0,2*Math.PI);context.fill();
+      context.globalAlpha=.9;
+      context.strokeStyle=color;context.lineWidth=1.1;context.stroke();
+      context.globalAlpha=1;
+      hit.push({x,y,r,choose:marker.choose});
+    }
+  }
+  canvas.addEventListener('click',(event)=>{
+    const {left,top}=canvas.getBoundingClientRect();
+    const distance=(marker)=>Math.hypot(event.clientX-left-marker.x,event.clientY-top-marker.y);
+    const marker=hit.filter((point)=>point.choose&&distance(point)<=point.r+6).sort((a,b)=>distance(a)-distance(b))[0];
+    marker?.choose();
+  });
+  new ResizeObserver(draw).observe(canvas);
+  read('world-geography.json').then((outline)=>{base=outline;draw();}).catch(()=>{canvas.hidden=true;});
+  return (next)=>{marked=next;draw();};
+}
+
 function marketBoard(publicData,session) {
   const target=$('market-grid');
   const detail=$('market-detail');
   const selector=$('market-period');
   const direction=$('market-direction');
+  const instrument=$('market-instrument');
   const search=$('market-search');
-  const scopes=['official-month','official-quarter','official-equity','japan-week','us-month','listing','trades','quarter','coverage'];
+  const scopes=['official-month','official-quarter','official-equity','japan-week','us-month','listing','etf-month','etf-quarter','fund-month','trades','quarter','coverage'];
   const series=Object.values(publicData.feeds).flatMap((feed)=>feed.series.map((row)=>({...row,feedStatus:feed.status})));
   let previousScope='official-month';
   let current=session;
   let marketLimit=36;
+  const map=geography($('geo-market'));
   const descriptions={
+    'etf-month':t('ECB公表の純発行。ファンドの籍を集計し、上場する取引所や投資先とは別です。','ECB net issuance by fund domicile. Listing exchanges and investment destinations may differ.'),
+    'etf-quarter':t('ECB公表の四半期純発行。国別系列とユーロ圏集計を加算しません。','ECB quarterly net issuance. National and euro area totals overlap.'),
+    'fund-month':t('ECB公表の純発行。ファンド全体と株式・債券・ヘッジファンドの内訳には重複があります。','ECB net issuance. The fund total overlaps the equity, bond and hedge fund categories.'),
     'official-month':t('対内証券投資の純額。国・ユーロ圏集計は別々に表示し、通貨を足し合わせません。','Net acquisition of domestic securities by foreign investors. National and euro area series overlap, and currencies stay separate.'),
     'official-quarter':t('四半期の国際証券投資。対内と対外の方向を切り替えられます。','Quarterly portfolio investment, with separate inbound and outbound directions.'),
     'official-equity':t('世界銀行の年次統計。外国投資家による株式・ファンド持分の純流入。','Annual World Bank data on net foreign investment in equity and fund shares.'),
@@ -354,7 +414,7 @@ function marketBoard(publicData,session) {
   };
   function allowed() {
     const keys=marketKinds[previousScope];
-    return keys ? series.filter((r)=>r.frequency===keys[0]&&r.kind===keys[1]&&(!direction.value||r.direction===direction.value)) : [];
+    return keys ? series.filter((r)=>r.frequency===keys[0]&&r.kind===keys[1]&&(!direction.value||r.direction===direction.value)&&(!instrument.value||r.instrument===instrument.value)) : [];
   }
   function paint() {
     const q=search.value.trim().toLocaleLowerCase(locale);
@@ -364,6 +424,7 @@ function marketBoard(publicData,session) {
       selector.disabled=true;
       const coverage=publicData.markets.map((key)=>[key,series.filter((s)=>s.market===key),key==='US']);
       const marketNames=coverage.filter(([key])=>matches(`${key} ${labelRegion(key)}`));
+      map(marketNames.map(([market,rows,us])=>({market,value:rows.length+(us?1:0),strength:.24})));
       target.replaceChildren(...marketNames.slice(0,marketLimit).map(([key,present,us])=>{
         const observed=present.some((s)=>s.points.some((p)=>p.value!==null)) || us;
         const node=marketTile(labelRegion(key),null,'USD',observed?text.observed:text.missing,()=>{
@@ -381,13 +442,16 @@ function marketBoard(publicData,session) {
     }
     const rows=allowed().map((row)=>{
       const point=row.points.find((p)=>p.observed_on===day);
-      const title=[labelRegion(row.market),row.instrument,row.direction==='outbound'?text.outbound:null].filter(Boolean).join(' · ');
+      const title=[labelRegion(row.market),(jp ? row.name_ja : row.name_en)||row.instrument,row.direction==='outbound'?text.outbound:null].filter(Boolean).join(' · ');
       return {row,point,title};
     });
-    if (previousScope==='listing') rows.unshift({title:t('米国上場ETF','U.S.-listed ETFs'),point:day===current.date?{value:current.net,observed_on:day}:null, row:null});
+    if (previousScope==='listing') rows.unshift({market:'US',title:t('米国上場ETF','U.S.-listed ETFs'),point:day===current.date?{value:current.net,observed_on:day}:null, row:null});
     const matching=rows.filter(({title,point})=>matches(title)&&point?.value!=null);
     const unitMaximum={};
     for (const {row,point} of matching) unitMaximum[row?.currency||'USD']=Math.max(unitMaximum[row?.currency||'USD']||1,Math.abs(point.value));
+    map(matching.map(({row,point,market})=>({market:row?.market||market,value:point.value,
+      strength:Math.abs(point.value)/unitMaximum[row?.currency||'USD'],
+      choose:()=>{if(row) marketDetail(detail,row,point,row.feedStatus); else target.querySelector('button')?.click();}})));
     target.replaceChildren(...matching.slice(0,marketLimit).map(({row,point,title})=>marketTile(title,point.value,row?.currency||'USD',localDate(point.observed_on),()=>{
       if (row) marketDetail(detail,row,point,row.feedStatus);
       else detail.replaceChildren(element('h3',title),element('p',`${text.etf_subscriptions} · ${cash(point.value)} · ETFIQ`));
@@ -395,12 +459,16 @@ function marketBoard(publicData,session) {
     if (!matching.length) target.append(element('p',text.no,'caption'));
     if (matching.length>marketLimit) target.append(button(t('さらに表示','Show more'),()=>{marketLimit+=36;paint();}));
   }
-  function choose(key, selectedDirection) {
-    previousScope=key;marketLimit=36;direction.value='';
+  function choose(key, selectedDirection, selectedInstrument) {
+    previousScope=key;marketLimit=36;direction.value='';instrument.value='';
     tabs($('market-tabs'),scopes,key,(scope)=>choose(scope));
     const choices=[...new Set(allowed().map((row)=>row.direction))].sort();
     setOptions(direction,choices,(value)=>text[value],selectedDirection);
     $('market-direction-label').hidden=choices.length<2;
+    const categories=new Map(allowed().filter((row)=>row.name_en).map((row)=>[row.instrument,jp?row.name_ja:row.name_en]));
+    const unique=[...categories.keys()].sort((a,b)=>a==='T0'?-1:b==='T0'?1:a.localeCompare(b));
+    setOptions(instrument,unique,(value)=>categories.get(value),selectedInstrument);
+    $('market-instrument-label').hidden=unique.length<2;
     const periods=allowed().flatMap((s)=>s.points.filter((p)=>p.value!==null).map((p)=>p.observed_on));
     if (key==='listing') periods.push(current.date);
     const days=[...new Set(periods)].sort().reverse();
@@ -410,7 +478,8 @@ function marketBoard(publicData,session) {
   }
   search.addEventListener('input',()=>{marketLimit=36;paint();});
   selector.addEventListener('change',()=>{marketLimit=36;detail.replaceChildren();paint();});
-  direction.addEventListener('change',()=>choose(previousScope,direction.value));
+  direction.addEventListener('change',()=>choose(previousScope,direction.value,instrument.value));
+  instrument.addEventListener('change',()=>choose(previousScope,direction.value,instrument.value));
   const covered=new Set(series.filter((s)=>!s.aggregate&&s.points.some((p)=>p.value!==null)).map((s)=>s.market));
   covered.add('US');
   $('market-coverage').textContent=t(`${covered.size}の国・地域に収録あり`,`${covered.size} reporting economies`);
@@ -544,7 +613,12 @@ async function loadAnalysis() {
   const recent=etfs.sessions.at(-1);
   const equity=etfs.lookthrough_network[recent.date]||[];
   const scale=Math.max(1,...equity.map((r)=>Math.abs(r[1])));
-  $('analysis-equity').replaceChildren(...equity.map(([name,amount])=>lineRow(jp?name:name.split('（')[0],amount,scale)));
+  const estimates=$('analysis-equity');
+  estimates.replaceChildren(...equity.map(([name,amount])=>lineRow(jp?name:name.split('（')[0],amount,scale)));
+  if (!equity.length) estimates.append(element('p',text.no));
+  read('reports/index.json').then((report)=>renderResearch(report,etfs.backtest)).catch(()=>{
+    $('analysis-research').textContent=text.error;
+  });
   function show() {
     const ticker=field.value.toUpperCase().trim();
     const meta=Object.hasOwn(etfs.labels,ticker)?etfs.labels[ticker]:null;
@@ -579,6 +653,32 @@ async function loadAnalysis() {
   $('analysis-go').addEventListener('click',show);
   field.addEventListener('keydown',(event)=>{if (event.key==='Enter') show();});
   show();
+}
+
+function renderResearch(report,backtest) {
+  const box=$('analysis-research');
+  const percent=(value)=>Number.isFinite(value)?`${number.format(100*value)}%`:'—';
+  const labels={rebound:'Rebound after a sharp decline',inflow:'Inflows before returns',rotation:'Sector rotation',
+                concentration:'Concentrated estimated equity exposure',outflow:'Outflows before returns'};
+  const prospective=backtest?.prospective;
+  box.replaceChildren(element('p',t(
+    `前向き検証の評価数 ${prospective?.evaluated ?? 0}件。有効性が未確認の条件は研究中です。`,
+    `Prospective evaluations: ${prospective?.evaluated ?? 0}. Exploratory results need independent validation.`),'caption'));
+  const columns=[t('事象日','Event'),t('比較開始','Start'),t('比較終了','End'),t('収益率','Return')];
+  for (const pattern of report.patterns || []) {
+    const details=element('details');
+    details.append(element('summary',[jp?pattern.name:labels[pattern.key]||pattern.key,pattern.ticker,
+      `${t('標本','Sample')} ${pattern.sample}`].filter(Boolean).join(' · ')));
+    const interval=pattern.interval?.length===2?pattern.interval.map(percent).join(' – '):'—';
+    details.append(element('p',`${t('方向一致率','Directional accuracy')} ${percent(pattern.win_rate)} · `+
+      `${t('平均収益率','Mean return')} ${percent(pattern.mean_return)} · 95% CI ${interval}`));
+    if (pattern.period) details.append(element('p',`${t('対象期間','Period')} ${pattern.period.join(' – ')}`,'caption'));
+    if (pattern.failures?.length) {
+      details.append(element('h4',t('期待方向と異なる事例','Examples that moved against the hypothesis')));
+      valuesTable(details,columns,pattern.failures.map((item)=>[item.signal,item.entry,item.exit,percent(item.return)]));
+    }
+    box.append(details);
+  }
 }
 
 if (!installLanguage()) {

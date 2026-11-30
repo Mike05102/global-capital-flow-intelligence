@@ -82,6 +82,11 @@ def check_world(browser, options, base):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), locale
         page.locator('a[data-language]').first.tap()
         expect(page.get_by_role('heading',name='Where is money moving?' if locale=='ja-JP' else '世界のお金は、いまどこへ？')).to_be_visible()
+        if locale=='en-US' and context.request.get(base+'en/watch/').ok:
+            page.goto(base+'en/flows/country/japan/')
+            page.get_by_role('button',name='Add to watchlist').tap()
+            page.goto(base+'en/watch/')
+            expect(page.locator('[data-watch]')).to_contain_text('Japan')
         assert not errors, (locale,errors)
         context.close()
 

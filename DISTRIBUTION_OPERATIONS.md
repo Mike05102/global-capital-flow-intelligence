@@ -1,6 +1,6 @@
 # GCFIの公開・集客・収益測定
 
-無料ダッシュボードとデータ配信は [GitHub Pages](https://mike05102.github.io/global-capital-flow-intelligence/) で更新する。既存の取得・集計・動画生成のたびに検索用ページ、画像、RSS、Atom、エージェント用カタログも更新される。SNSアカウントの接続や自動投稿には別途所有者の承認が必要。
+検索と一般公開の正規URLは [Cloudflare Pages](https://global-capital-flow-intelligence.pages.dev/)。[GitHub Pages](https://mike05102.github.io/global-capital-flow-intelligence/) でもデータを更新し、旧URLから閲覧できる。既存の取得・集計・動画生成のたびに検索用ページ、画像、RSS、Atom、エージェント用カタログも更新される。SNSアカウントの接続や自動投稿には別途所有者の承認が必要。
 
 ## 集客の確認
 
@@ -21,7 +21,7 @@ GitHub Pagesはプロジェクト単位で提供されるため、当リポジ�
 
 GitHub Pagesの公式条件では、オンライン事業、電子商取引や商業取引を主目的とするサイトの無料ホスティングが制限される。現在のPagesは無広告の情報公開に使い、広告・スポンサー・成果報酬は承認後に商用公開環境で有効にする。
 
-候補はCloudflare Pagesの静的無料プラン。無料枠のファイル数2万件、1ファイル25MiBをローカルで検証する。R2・KV・Workers Functionsは不要。Netlify Freeは公式に商用プロジェクトを許容するが、利用クレジット超過時に当月は停止するため、頻繁な更新と動画配信に使う場合は帯域・デプロイ消費を確認する。拡張プランや追加データは購入しない。
+本番はCloudflare Pagesの静的無料プラン。無料枠のファイル数2万件、1ファイル25MiBをローカルで検証する。R2・KV・Workers Functionsは不要。Netlify Freeは公式に商用プロジェクトを許容するが、利用クレジット超過時に当月は停止するため、頻繁な更新と動画配信に使う場合は帯域・デプロイ消費を確認する。拡張プランや追加データは購入しない。
 
 ### Cloudflare Pages専用プロジェクト
 
@@ -32,7 +32,7 @@ GitHub Pagesの公式条件では、オンライン事業、電子商取引や�
 | Build command | `python3 -m gcfi.cloudflare build` |
 | Build output directory | `dist-cloudflare` |
 
-Git連携ビルドは同一コミットのGitHub Pages公開まで待ち、その公開版の静的ファイルをSHA-256付きで取得する。展開・検証後に `gcfi.commercial.prepare` で無広告の並行公開用成果物を組み立てる。公開を確認できない場合、Cloudflareビルドは失敗として既存の公開を保つ。GitHub Pagesの正規URLを使い、Cloudflareの並行公開には `noindex` を設定する。GitHub Pagesの無料運用予算に余裕があるときだけ同期用ファイルを追加する。
+Git連携ビルドは同一コミットのGitHub Pages公開まで待ち、その公開版の静的ファイルをSHA-256付きで取得する。展開・検証後に `gcfi.commercial.prepare` で無広告の並行公開用成果物を組み立てる。公開を確認できない場合、Cloudflareビルドは失敗として既存の公開を保つ。世界市場を含む版ではCloudflareのURLを日英の正規URLとする。Cloudflare本番ではサイトマップ掲載対象だけをインデックス対象にし、埋め込み、内部計測、プライバシー等は `noindex` を維持する。GitHub Pages側の正規URLも同一のCloudflareルートを指す。GitHub Pagesの無料運用予算に余裕があるときだけ同期用ファイルを追加する。
 
 同期用の圧縮ファイルには小さい資産をまとめる。大きい動画やJSONは同じ公開版のGitHub Pagesから直接取得してSHA-256で照合し、保管の重複を減らす。Cloudflare専用の収益化コードと台帳・手順だけが変更された場合は、既存の検証済みデータ版を使う。
 
@@ -63,7 +63,7 @@ Cloudflareの本番トップからプライバシー情報を確認できる。�
 
 ### その他の所有者設定
 
-集客計測を始める場合は、GoogleとBingのサイト所有確認を行う。HTMLタグの値はGCFIのActions Variablesに設定する。GA4を使う場合は商用サイトのウェブデータストリームを確認して計測を承認する。端末内の共有操作はブラウザーをまたいだ集計とは区別する。証券会社のプログラムは各社の提携条件を確認する。
+集客計測を始める場合は、GoogleとBingのサイト所有確認を行う。HTMLタグの値はGCFIのActions Variablesに設定する。GA4を使う場合は、所有者が商用サイトのウェブデータストリームで計測を承認し、Cloudflare本番の `GCFI_GA4_MEASUREMENT_ID` に設定する。同意した閲覧者の操作のみを集計する。端末内の共有操作はブラウザーをまたいだ集計とは区別する。証券会社のプログラムは各社の提携条件を確認する。
 
 ## iPhoneでの更新確認
 

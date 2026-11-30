@@ -1,4 +1,7 @@
 const root = new URL('./',import.meta.url);
+const japanese=document.documentElement.lang!=='en';
+const t=(ja,en)=>japanese?ja:en;
+const displayName=(row)=>japanese?row.name:(row.name_en||row.name);
 const localKey='gcfi-discovery-watch-v1';
 const existingKey='gcfi-starter-preferences-v1';
 const tokenKey='gcfi-discovery-observed-v1';
@@ -12,8 +15,8 @@ function store(key,value) {
   try { localStorage.setItem(key,JSON.stringify(value)); return true; }
   catch { return false; }
 }
-const format = new Intl.NumberFormat('ja-JP',{maximumFractionDigits:2});
-const money = (value) => Number.isFinite(value) ? `${value>0 ? '+' : ''}${format.format(value/1e6)}百万米ドル` : '欠測';
+const format = new Intl.NumberFormat(japanese?'ja-JP':'en-US',{maximumFractionDigits:2});
+const money = (value) => Number.isFinite(value) ? `${value>0 ? '+' : ''}${format.format(value/1e6)} ${t('百万米ドル','million USD')}` : t('欠測','Unavailable');
 const feedback = document.querySelector('[data-feedback]');
 const watch = document.querySelector('[data-watch]');
 const checkStatus = document.querySelector('[data-watch-status]');
@@ -37,7 +40,7 @@ function savedButton() {
   for (const button of buttonStates) {
     const saved=ids.has(button.dataset.save);
     button.setAttribute('aria-pressed',String(saved));
-    button.textContent=saved ? 'お気に入りを解除' : 'お気に入りに追加';
+    button.textContent=saved ? t('お気に入りを解除','Remove from watchlist') : t('お気に入りに追加','Add to watchlist');
   }
 }
 function settings() {
@@ -53,24 +56,24 @@ function render() {
   const chosen=[];
   for (const item of selections) {
     const row=element('li');
-    const link=element('a',item.name);
-    link.href=new URL(item.path,root);
+    const link=element('a',displayName(item));
+    link.href=new URL((japanese?'':'en/')+item.path,root);
     const latest=item.latest;
     const comparison=item.comparison;
-    const note=element('p',`${latest.observed_on} · ${money(latest.usd)}${comparison.sample ? ' · 前回差 '+money(comparison.change_usd) : ''}`);
+    const note=element('p',`${latest.observed_on} · ${money(latest.usd)}${comparison.sample ? t(' · 前回差 ',' · Change ')+money(comparison.change_usd) : ''}`);
     note.className='note';
     row.append(link,note);
-    if (['stale','unavailable','missing'].includes(item.source_state)) row.append(element('small','保存済みの観測'));
+    if (['stale','unavailable','missing'].includes(item.source_state)) row.append(element('small',t('保存済みの観測','Archived observation')));
     if (ids.has(item.id)) {
-      const remove=element('button','解除');
+      const remove=element('button',t('解除','Remove'));
       remove.type='button';
-      remove.setAttribute('aria-label',item.name+'を解除');
+      remove.setAttribute('aria-label',t(item.name+'を解除','Remove '+displayName(item)));
       remove.onclick=()=>{ids.delete(item.id); store(localKey,[...ids]); render();};
       row.append(remove);
     }
     chosen.push(row);
   }
-  watch.replaceChildren(...(chosen.length ? chosen : [element('li','お気に入りがありません。公開ページから追加できます。')]));
+  watch.replaceChildren(...(chosen.length ? chosen : [element('li',t('お気に入りがありません。公開ページから追加できます。','Your watchlist is empty. Add items from the published reports.'))]));
 }
 function signature(item) {
   const current=item.latest;
@@ -84,7 +87,7 @@ function changes() {
   const updated=[];
   for (const item of selections) {
     const mark=signature(item);
-    if (stored[item.id] && stored[item.id]!==mark) updated.push(item.name);
+    if (stored[item.id] && stored[item.id]!==mark) updated.push(displayName(item));
     histories[item.id]=mark;
   }
   if (selections.length) store(tokenKey,histories);
@@ -92,19 +95,19 @@ function changes() {
 }
 function reportChanges(updated,manual) {
   if (updated.length && !watch) {
-    const banner=element('p',`お気に入り ${updated.length}件に更新があります。 `);
+    const banner=element('p',t(`お気に入り ${updated.length}件に更新があります。 `,`${updated.length} watchlist items have updates. `));
     banner.className='distribution-alert';
     banner.setAttribute('role','status');
-    const link=element('a','更新を見る');
-    link.href=new URL('watch/',root);
+    const link=element('a',t('更新を見る','View updates'));
+    link.href=new URL(japanese?'watch/':'en/watch/',root);
     banner.append(link);
     const old=document.querySelector('.distribution-alert');
     if (old) old.replaceWith(banner);
     else document.querySelector('main')?.prepend(banner);
   }
   if (checkStatus && (updated.length || manual || !checkStatus.textContent)) {
-    checkStatus.textContent=updated.length ? '更新あり　'+updated.slice(0,5).join('、') :
-      `更新の照合済み · 米国ETFの観測日 ${catalog.observed_on}`;
+    checkStatus.textContent=updated.length ? t('更新あり　','Updates: ')+updated.slice(0,5).join(t('、',', ')) :
+      t(`更新の照合済み · 米国ETFの観測日 ${catalog.observed_on}`,`Updates checked · U.S. ETF observation ${catalog.observed_on}`);
   }
 }
 async function refresh(manual=false) {
@@ -122,7 +125,7 @@ async function refresh(manual=false) {
     render();
     reportChanges(changes(),manual);
   } catch {
-    if (checkStatus) checkStatus.textContent='データを照合できませんでした。通信が戻ったら再試行できます。';
+    if (checkStatus) checkStatus.textContent=t('データを照合できませんでした。通信が戻ったら再試行できます。','Updates could not be checked. Try again when you are online.');
   } finally { busy=false; }
 }
 async function copy(value,input) {
@@ -144,18 +147,18 @@ function activity(key) {
 }
 for (const button of buttonStates) button.onclick=()=>{
   const id=button.dataset.save;
-  if (!ids.has(id) && ids.size>=50) { announce('50件登録済みです。追加するには1件解除してください。'); return; }
+  if (!ids.has(id) && ids.size>=50) { announce(t('50件登録済みです。追加するには1件解除してください。','The watchlist holds 50 items. Remove one to add another.')); return; }
   if (ids.has(id)) ids.delete(id);
   else ids.add(id);
   const ok=store(localKey,[...ids]);
   savedButton();
-  announce(ok ? (ids.has(id) ? 'この端末のお気に入りに追加しました。' : 'お気に入りを解除しました。') :
-    '保存が使えないため、このページを開いている間だけ選択が有効です。');
+  announce(ok ? (ids.has(id) ? t('この端末のお気に入りに追加しました。','Added to the watchlist on this device.') : t('お気に入りを解除しました。','Removed from the watchlist.')) :
+    t('保存が使えないため、このページを開いている間だけ選択が有効です。','Storage is unavailable. Your choice lasts while this page is open.'));
   refresh(true);
 };
 for (const button of document.querySelectorAll('[data-copy]')) button.onclick=async()=>{
   const field=document.querySelector(button.dataset.copy);
-  announce(await copy(field.value,field) ? 'コピーしました。' : '選択した部分をコピーしてください。');
+  announce(await copy(field.value,field) ? t('コピーしました。','Copied.') : t('選択した部分をコピーしてください。','Copy the selected text.'));
 };
 for (const button of document.querySelectorAll('[data-share]')) button.onclick=async()=>{
   const url=button.dataset.share;
@@ -165,14 +168,14 @@ for (const button of document.querySelectorAll('[data-share]')) button.onclick=a
   }
   if (await copy(url)) {
     activity('copiedLinks');
-    announce('共有リンクをコピーしました。');
+    announce(t('共有リンクをコピーしました。','Share link copied.'));
   } else if (feedback) {
     const field=element('input');
     field.type='url';
     field.readOnly=true;
-    field.setAttribute('aria-label','共有リンク');
+    field.setAttribute('aria-label',t('共有リンク','Share link'));
     field.value=url;
-    feedback.replaceChildren(document.createTextNode('リンクをコピーしてください。 '),field);
+    feedback.replaceChildren(document.createTextNode(t('リンクをコピーしてください。 ','Copy the link. ')),field);
     field.focus();
     field.select();
   }

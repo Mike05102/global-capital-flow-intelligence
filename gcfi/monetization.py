@@ -291,6 +291,10 @@ def configure_preview(output):
     if publisher and not PUBLISHER.fullmatch(publisher):
         print('AdSense verification skipped: expected a publisher ID.')
         publisher = ''
+    analytics=os.getenv('GCFI_GA4_MEASUREMENT_ID','').strip()
+    if analytics and not re.fullmatch(r'G-[A-Z0-9]{6,14}',analytics):
+        print('Analytics setup skipped: expected a GA4 measurement ID.')
+        analytics=''
     link = os.getenv('GCFI_RAKUTEN_APPROVED_HTML', '')
     if link.strip():
         try:
@@ -302,19 +306,22 @@ def configure_preview(output):
         link = ''
 
     world_release=(output/'world-sitemap.xml').is_file()
-    if publisher:
-        add_commercial_features(output, [], publisher, None)
+    if publisher or analytics:
+        add_commercial_features(output, [], publisher, analytics)
     if world_release or publisher:
         publish_search_routes(output)
         if not world_release:
             publish_english(output)
         publish_growth_hub(output)
+    analytics_note=('<p class="spaced">同意した場合に限り、Google Analyticsで閲覧、流入元、再訪、共有操作を集計します。</p>'
+                    if analytics else '')
     write_page(output, 'privacy', 'プライバシー', '''
 <section class="panel spaced" aria-labelledby="device"><h2 id="device">端末に保存される情報</h2>
 <p>お気に入り、更新の確認履歴、共有操作の件数、手入力した集計値は、ご利用のブラウザー内に保存します。端末のサイトデータ設定から削除できます。</p></section>
 <section class="panel" aria-labelledby="delivery"><h2 id="delivery">サイト配信と外部リンク</h2>
 <p>GCFIはCloudflare Pagesでサイトを配信しています。配信に伴う情報の取り扱いは<a href="https://www.cloudflare.com/ja-jp/privacypolicy/">Cloudflareのプライバシーポリシー</a>をご確認ください。</p>
-<p class="spaced">リンク先では各サイトのプライバシーポリシーが適用されます。現在のGCFIはGoogle AdSenseの広告配信タグを使用していません。</p></section>''')
+<p class="spaced">リンク先では各サイトのプライバシーポリシーが適用されます。現在のGCFIはGoogle AdSenseの広告配信タグを使用していません。</p>'''
+               + analytics_note + '</section>')
     footer_links = '<a href="./privacy/">プライバシー</a>'
     if link:
         write_page(output, 'resources', '学習資料', '''
