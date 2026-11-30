@@ -52,14 +52,18 @@ python -m gcfi.commercial dist /tmp/gcfi-preview --base https://YOUR-APP.pages.d
 
 [GitHub Pagesの利用制限](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) [Cloudflare Pagesの制限](https://developers.cloudflare.com/pages/platform/limits/) [Netlify Freeの商用用途](https://www.netlify.com/blog/introducing-netlify-free-plan/) [Googleの移行手順](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes)
 
-### 所有者が行う操作
+### Cloudflare本番の収益化設定
 
-1. 集客計測を始める場合は、GoogleとBingのサイト所有確認を行う。HTMLタグを使う場合はその値だけをGCFIのActions Variablesに登録する。
-2. 収益化を始める場合は商用ホストの無料プロジェクトを所有者アカウントで承認する。楽天アフィリエイトの既存アカウントで正式な掲載URLを登録して、管理画面の承認済みリンクを用意する。楽天証券や他の証券会社のプログラムは各社の提携条件を確認する。
-3. AdSenseを使う場合は商用ホストで審査を申請し、承認後に広告タグと必要な同意設定を承認する。成果物はアカウント確認メタと `ads.txt` の生成に対応する。広告配信タグの公開と収益発生は別途確認する。
-4. GA4を使う場合は商用サイトのウェブデータストリームを確認して計測を承認する。端末内の共有操作はブラウザーをまたいだ集計とは区別する。
+設定先はGCFI専用Cloudflare Pagesの **Settings → Variables and Secrets → Production**。設定は次回の本番公開で反映する。広告リンクと所有権確認の設定はどちらも任意。入力が空のときは無広告のまま配信する。
 
-[楽天アフィリエイト掲載条件](https://affiliate.rakuten.co.jp/guideline/rule/) [AdSenseサイトの追加](https://support.google.com/adsense/answer/12169212)
+1. **楽天アフィリエイト**。既存アカウントのサイト情報に `https://global-capital-flow-intelligence.pages.dev/` を登録する。「テキストのみ」で生成されたHTTPSのHTMLを、掲載を承認したときに `GCFI_RAKUTEN_APPROVED_HTML` へ貼り付ける。次回公開時に元のHTMLのまま専用ページへ掲載し、「広告・PR」と報酬の可能性を表示する。[サイト情報の登録](https://affiliate.rakuten.co.jp/user/sites) [楽天アフィリエイトの掲載条件](https://affiliate.rakuten.co.jp/guideline/rule/)
+2. **Google AdSense**。AdSenseの「サイト」に `global-capital-flow-intelligence.pages.dev` を追加し、パブリッシャーID `pub-…` を `GCFI_ADSENSE_PUBLISHER` へ設定する。次回公開でトップの確認メタタグと `/ads.txt` が反映されたら、AdSenseで「メタタグ」を選んで確認し、「審査をリクエスト」を押す。広告配信タグと必要な同意設定は審査後に別途承認する。[サイト追加と所有権確認](https://support.google.com/adsense/answer/12169212?hl=ja) [パブリッシャーIDの確認](https://support.google.com/adsense/answer/105516?hl=ja)
+
+Cloudflareの本番トップからプライバシー情報を確認できる。広告の入力形式が無効な場合は該当設定だけを見送り、市場データの更新を続ける。GitHub Pagesにはこれらの設定を渡さない。
+
+### その他の所有者設定
+
+集客計測を始める場合は、GoogleとBingのサイト所有確認を行う。HTMLタグの値はGCFIのActions Variablesに設定する。GA4を使う場合は商用サイトのウェブデータストリームを確認して計測を承認する。端末内の共有操作はブラウザーをまたいだ集計とは区別する。証券会社のプログラムは各社の提携条件を確認する。
 
 ## iPhoneでの更新確認
 
