@@ -72,3 +72,24 @@ class MonetizationTests(TestCase):
                         AFFILIATE + '<!-- extra -->'):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 approved_link(invalid)
+
+
+    def test_search_routes_on_verified_commercial_host(self):
+        from gcfi.commercial import PUBLIC
+        base = 'https://global-capital-flow-intelligence.pages.dev/'
+        (self.site / '_headers').write_text('/*\n  X-Robots-Tag: noindex, follow\n')
+        (self.site / 'sitemap.xml').write_text(
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'
+            + PUBLIC + '</loc></url></urlset>')
+        self.home.write_text('<html><head><link rel="canonical" href="' + PUBLIC
+                             + '"><meta name="robots" content="noindex,follow"></head>'
+                             '<body><footer>GCFI</footer></body></html>')
+        private = self.site / 'embed'
+        private.mkdir()
+        (private / 'index.html').write_text('<html><head></head></html>')
+        home = self.prepare({'GCFI_ADSENSE_PUBLISHER': PUBLISHER})
+        self.assertIn('href="' + base + '"', home)
+        self.assertNotIn('noindex', home)
+        self.assertIn(base, (self.site / 'sitemap.xml').read_text())
+        self.assertNotIn('noindex', (self.site / '_headers').read_text())
+        self.assertIn('noindex', (private / 'index.html').read_text())
