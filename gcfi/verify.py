@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from gcfi.etf_holdings import usable_cusip, usable_isin
-from gcfi import priority_etf, prospective, taiwan
+from gcfi import distribution, priority_etf, prospective, taiwan
 from gcfi.open_etf import ARCHIVE, KEEP
 from gcfi.patterns import FORWARD_PROTOCOL, NEW_YORK
 from gcfi.reports import FILES
@@ -61,6 +61,7 @@ def verify(output):
     if kinds != expected:
         raise ValueError('Missing expected source types')
     etfs = json.loads((output / 'etf-open.json').read_text())
+    distribution.validate_release(etfs,lambda name:(output/name).read_bytes(),deep=True)
     priority_etf.verify(json.loads((output / priority_etf.FILE).read_text()), etfs,
                         json.loads((output / taiwan.FILE).read_text()))
     sessions = etfs['sessions']

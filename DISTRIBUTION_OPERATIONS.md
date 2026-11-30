@@ -1,0 +1,49 @@
+# GCFIの公開・集客・収益測定
+
+無料ダッシュボードとデータ配信は [GitHub Pages](https://mike05102.github.io/global-capital-flow-intelligence/) で更新する。既存の取得・集計・動画生成のたびに検索用ページ、画像、RSS、Atom、エージェント用カタログも更新される。SNSアカウントの接続や自動投稿には別途所有者の承認が必要。
+
+## 集客の確認
+
+| 項目 | 設定と測定 |
+| --- | --- |
+| Google検索 | [Search Console](https://search.google.com/search-console) に現在の公開URLをURLプレフィックス型で登録し、HTMLタグの値をリポジトリの Actions Variables の `GCFI_GOOGLE_VERIFICATION` に設定する。GCFIデータ更新と公開を手動実行し、確認後に `sitemap.xml` を送信する。表示回数・クリックは検索パフォーマンスで測る。 |
+| Bing検索 | [Bing Webmaster Tools](https://www.bing.com/webmasters/) で確認済みSearch Consoleのプロパティを取り込むか、HTMLタグの値を `GCFI_BING_VERIFICATION` に設定する。所有確認後にサイトマップを送信する。 |
+| AI検索・エージェント | [データガイド](https://mike05102.github.io/global-capital-flow-intelligence/data-guide/) と [カタログ](https://mike05102.github.io/global-capital-flow-intelligence/discovery.json) を公開する。静的ページには出典、観測日、推定方法とJSONを併記する。`llms.txt` は案内ファイルとして扱う。 |
+| 場所別の流入 | SNS投稿文のリンクには媒体ごとのUTMが付く。埋め込みにはGCFIのリンクとETFIQ原典が表示される。配信先のブログからの流入は公開サイトの計測で参照元を確認する。 |
+| 訪問・再訪・共有 | 承認後の商用アーティファクトでは、訪問者が許可したブラウザーだけでGA4を稼働できる。表示回数、セッション、参照元、再訪を区別する。共有は `gcfi_share_action` イベントで、ネイティブ共有操作、リンクコピー、Xの投稿画面を開いた操作を測る。 |
+| 収入 | AdSenseの実績、楽天・証券会社の承認済み成果、スポンサー入金をそれぞれの管理画面・入金記録で確認する。期間をそろえて [集客・収益の測定](https://mike05102.github.io/global-capital-flow-intelligence/measurement/) に実測値を登録し、端末内で保存・CSV出力できる。 |
+
+GitHub Pagesはプロジェクト単位で提供されるため、当リポジトリは `mike05102.github.io` のホスト直下の robots.txt を管理できない。検索サービスの所有確認にはURLプレフィックス型を使い、当プロジェクトにあるサイトマップを直接提出する。検索の表示回数と計測サービスの訪問回数は指標が異なる。検索登録や掲載順位の確定時期は各サービスに依存する。
+
+[Googleのサイトマップ案内](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview) [Bing Webmaster Tools](https://www.bing.com/webmasters/)
+
+## 商用公開の準備と切り替え
+
+GitHub Pagesの公式条件では、オンライン事業、電子商取引や商業取引を主目的とするサイトの無料ホスティングが制限される。現在のPagesは無広告の情報公開に使い、広告・スポンサー・成果報酬は承認後に商用公開環境で有効にする。
+
+候補はCloudflare Pagesの静的無料プラン。無料枠のファイル数2万件、1ファイル25MiBをローカルで検証する。R2・KV・Workers Functionsは不要。Netlify Freeは公式に商用プロジェクトを許容するが、利用クレジット超過時に当月は停止するため、頻繁な更新と動画配信に使う場合は帯域・デプロイ消費を確認する。拡張プランや追加データは購入しない。
+
+```bash
+python -m gcfi.commercial dist /tmp/gcfi-preview --base https://YOUR-APP.pages.dev
+```
+
+このコマンドはローカル準備のみ。プレビューのページは既存URLをcanonicalに保ち、全体に `noindex` が付く。旧サイトは公開したまま、静的ルート、JSON、RSS、動画、モバイル横幅と新旧の対応表を確認する。切り替えは同じパスを維持し、できる限り恒久リダイレクトを使う。GitHub Pages側でHTTPリダイレクトを設定できる範囲を確認し、対応できない場合は旧URLに新しい正規URLと移転先へのリンクを置く。検索プロパティとサイトマップの切り替えはその後に行う。新サイトの公開・更新確認までは旧版を残す。
+
+商用候補に所有者が同意し、リンク等の承認を確認したら、所有者承認と個別掲載承認の記録を含むローカル設定から `--activate --approved-config` 付きで成果物を作れる。設定には `owner_approved`、`placements` の各要素として `kind`（rakuten、broker、sponsor）、`label`、`url`、`approved`、`approval_ref`、任意の `expires` を指定する。実行はHTTPSの別ホストに限る。任意の `adsense_publisher` は承認済みの `pub-...`、`analytics` は承認済みのGA4測定ID。アカウントの資格情報や審査資料はリポジトリ外で扱う。広告は「広告・PR」に集約し、スポンサー・提携リンクを `rel=sponsored` として出力する。
+
+[GitHub Pagesの利用制限](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) [Cloudflare Pagesの制限](https://developers.cloudflare.com/pages/platform/limits/) [Netlify Freeの商用用途](https://www.netlify.com/blog/introducing-netlify-free-plan/) [Googleの移行手順](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes)
+
+### 所有者が行う操作
+
+1. 集客計測を始める場合は、GoogleとBingのサイト所有確認を行う。HTMLタグを使う場合はその値だけをGCFIのActions Variablesに登録する。
+2. 収益化を始める場合は商用ホストの無料プロジェクトを所有者アカウントで承認する。楽天アフィリエイトの既存アカウントで正式な掲載URLを登録して、管理画面の承認済みリンクを用意する。楽天証券や他の証券会社のプログラムは各社の提携条件を確認する。
+3. AdSenseを使う場合は商用ホストで審査を申請し、承認後に広告タグと必要な同意設定を承認する。成果物はアカウント確認メタと `ads.txt` の生成に対応する。広告配信タグの公開と収益発生は別途確認する。
+4. GA4を使う場合は商用サイトのウェブデータストリームを確認して計測を承認する。端末内の共有操作はブラウザーをまたいだ集計とは区別する。
+
+[楽天アフィリエイト掲載条件](https://affiliate.rakuten.co.jp/guideline/rule/) [AdSenseサイトの追加](https://support.google.com/adsense/answer/12169212)
+
+## iPhoneでの更新確認
+
+Safariの共有メニューから「ホーム画面に追加」。アプリを開き直したとき、お気に入りの観測日・金額・収録状況の変化を表示する。ブラウザーが閉じている間の通知はRSS／Atomリーダーで設定できる。iOSのブラウザー通知をアプリから送るには、ホーム画面への追加とユーザー操作による許可のほか、購読情報を管理する送信サービスが必要。
+
+[WebKitのWeb Push仕様](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)

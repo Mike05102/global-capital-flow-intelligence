@@ -13,6 +13,46 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+def check_distribution(context, base):
+    published = context.request.get(base+'discovery.json').json()
+    page = context.new_page()
+    page.goto(base+'flows/',wait_until='domcontentloaded')
+    expect(page.get_by_role('heading',name='投資先・ファンドから探す')).to_be_visible()
+    icon = context.request.get(base+'icons/app-192.png')
+    assert icon.ok and icon.body().startswith(b'\x89PNG')
+    page.get_by_role('link',name='日本',exact=True).tap()
+    expect(page.get_by_role('heading',name='日本のETF資金フロー')).to_be_visible()
+    expect(page.locator('link[rel="canonical"]')).to_have_attribute('href',published['base']+'flows/country/japan/')
+    save = page.get_by_role('button',name='お気に入りに追加')
+    save.tap()
+    expect(page.get_by_role('button',name='お気に入りを解除')).to_have_attribute('aria-pressed','true')
+    page.get_by_role('link',name='お気に入り',exact=True).tap()
+    expect(page.locator('[data-watch]')).to_contain_text('日本')
+    expect(page.locator('[data-watch-status]')).to_contain_text('更新の照合済み')
+    page.evaluate("""() => {
+      const key = 'gcfi-discovery-observed-v1';
+      const previous = JSON.parse(localStorage.getItem(key));
+      previous['country/japan'] += '|older edition';
+      localStorage.setItem(key, JSON.stringify(previous));
+    }""")
+    page.get_by_role('button',name='更新を確認').tap()
+    expect(page.locator('[data-watch-status]')).to_contain_text('更新あり')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    embed = context.new_page()
+    embed.set_content(f'<iframe title="外部埋め込み" src="{base}embed/country/japan/heatmap/" width="285"></iframe>')
+    expect(embed.frame_locator('iframe').get_by_text('Powered by GCFI')).to_be_visible()
+    expect(embed.frame_locator('iframe').get_by_role('link',name='ETFIQ')).to_be_visible()
+    embed.close()
+    page.goto(base+'share/',wait_until='domcontentloaded')
+    expect(page.get_by_role('link',name='共有用画像を保存')).to_be_visible()
+    expect(page.get_by_role('link',name='TikTok・YouTube Shorts向け縦型動画')).to_be_visible()
+    assert context.request.get(base+'app.webmanifest').json()['scope']=='./'
+    page.goto(base+'measurement/',wait_until='domcontentloaded')
+    expect(page.get_by_role('spinbutton',name='Google検索表示回数')).to_have_attribute('placeholder','未計測')
+    expect(page.locator('#measure-actions')).to_contain_text('記録はありません')
+    page.close()
+
+
 def check(base_url):
     with sync_playwright() as driver:
         browser = driver.webkit.launch()
@@ -218,6 +258,7 @@ def check(base_url):
                     selected = page.locator('#open-day').evaluate('(node) => node.value')
                     expect(page.locator('#open-lookthrough')).to_contain_text(selected)
             assert not errors, errors
+            check_distribution(context,base_url)
             context.close()
             print(f'iPhone 13 WebKit {orientation}: passed')
         browser.close()

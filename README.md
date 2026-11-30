@@ -66,3 +66,5 @@ NEXT FUNDS の公式商品ページでダウンロードできるヒストリカ
 ## 要件の追跡
 
 [要求仕様](REQUIREMENTS.md)、[実装・検証状況](DEVELOPMENT_STATUS.md)、[受入テスト](ACCEPTANCE_TESTS.md) を固定IDで照合します。実装や要件を変更する各コミットには該当項目の状況更新を含めます。`python -m gcfi.audit` で整合性を確認できます。ファンド詳細の取扱はマネックス証券の公開現物ETF一覧と楽天証券の公開買付手数料無料対象を独立に照合し、資料日、取得時刻、原典を表示します。
+
+[検索・配信・収益測定の運用手順](DISTRIBUTION_OPERATIONS.md)

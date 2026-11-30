@@ -6,7 +6,7 @@ from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from gcfi import priority_etf
+from gcfi import distribution, priority_etf
 
 
 def verify_live(base, revision):
@@ -26,6 +26,7 @@ def verify_live(base, revision):
                     or taiwan['trade_status'] != 'NO TRADE'):
                 raise ValueError('Published Taiwan market data disagrees')
             etfs = json.loads(fetch('etf-open.json'))
+            distribution.validate_release(etfs,fetch,base.rstrip('/')+'/',with_media=True)
             priority_etf.verify(json.loads(fetch(priority_etf.FILE)), etfs, taiwan)
             charts = json.loads(fetch('etf-chart.json'))['series']
             context = json.loads(fetch('flow-context.json'))

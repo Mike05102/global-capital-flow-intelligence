@@ -10,7 +10,7 @@ from urllib.error import URLError
 from gcfi.analysis import flow_statistics, position_statistics, research
 from gcfi.data import MOF_LICENSE, collect, utc_now
 from gcfi.credit import TERMS as CREDIT_TERMS, collect_credit
-from gcfi import pink_sheet, priority_etf, taiwan
+from gcfi import distribution, pink_sheet, priority_etf, taiwan
 from gcfi import source_health
 from gcfi.flow_reconciliation import collect_reconciliation
 from gcfi.reports import build_reports
@@ -164,6 +164,7 @@ def build(output):
                'mmf_status': mmf_status, 'mmf_rotation': rotation(catalog), 'mmf_rotation_history': history,
                'missing': MISSING, 'trade_status': 'NO TRADE'}
     (stage / 'snapshot.json').write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+    distribution.export(stage, etfs)
     if output.exists():
         shutil.rmtree(output)
     stage.replace(output)
