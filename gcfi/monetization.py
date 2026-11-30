@@ -212,6 +212,78 @@ def publish_english(output):
     home.write_text(markup,encoding='utf-8')
 
 
+
+def publish_growth_hub(output):
+    """Build a bilingual, shareable daily briefing from verified observations."""
+    import json
+    from html import escape as h
+    from urllib.parse import urlencode
+    from xml.etree import ElementTree as ET
+    source = output / 'discovery.json'
+    if not source.is_file():
+        return
+    data = json.loads(source.read_text(encoding='utf-8'))
+    base = 'https://global-capital-flow-intelligence.pages.dev/'
+    ns = 'http://www.sitemaps.org/schemas/sitemap/0.9'
+    sitemap = output / 'sitemap.xml'
+    tree = ET.parse(sitemap)
+    entries = data['pages']
+    day = data['observed_on']
+    world = next(e for e in entries if e['id']=='world')
+    report = json.loads((output/world['json']).read_text(encoding='utf-8'))
+    point = report['latest']
+    def money(n, en):
+        if n is None:
+            return 'Not available' if en else '欠測'
+        return f'${n:,.0f}' if en else f'{n/1e8:+,.2f}億米ドル'
+    for en, route in [(False,'daily/'),(True,'en/daily/')]:
+        title = 'Daily ETF inflows and outflows' if en else 'ETF資金流入・流出 今日のランキング'
+        description = (f"ETF flow report for {point['observed_on']}: {money(point['usd'],en)} across {point['sample']:,} funds."
+                       if en else f"{point['observed_on']}の米国上場ETF推定純設定額は{money(point['usd'],en)}、集計{point['sample']:,}本。")
+        url = base+route
+        alt = base+('daily/' if en else 'en/daily/')
+        sections = []
+        for key, en_title, ja_title in [('in','Largest inflows','流入上位'),('out','Largest outflows','流出上位')]:
+            rows = report.get('ranks',{}).get(key,[])
+            heading = en_title if en else ja_title
+            items = []
+            for row in rows:
+                ticker = str(row['ticker'])
+                target = next((e for e in entries if e.get('ticker')==ticker),None)
+                label = h(ticker if en else row.get('name',ticker))
+                if target:
+                    path = ('en/'+target['id']+'/') if en else target['path']
+                    label = f'<a href="{base}{path}">{label}</a>'
+                items.append(f'<li>{label} · {money(row["usd"],en)}</li>')
+            sections.append(f'<section><h2>{heading}</h2><ol>{"".join(items)}</ol></section>')
+        share = 'https://twitter.com/intent/tweet?'+urlencode({'text':description+' Source: ETFIQ','url':url+'?utm_source=x&utm_medium=social&utm_campaign=daily'})
+        dashboard = base+('english-dashboard.html' if en else '?lang=ja')
+        rss = base+('en/feed.xml' if en else 'feed.xml')
+        details = ('Figures are estimated net creations/redemptions, not observed transfers. The latest available observation can lag market close.' if en else '数値は純設定・解約の推定額です。実際の送金経路を示しません。市場終了日と観測日が異なる場合があります。')
+        markup = f"""<!doctype html><html lang="{'en' if en else 'ja'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} | GCFI</title><meta name="description" content="{h(description)}"><link rel="canonical" href="{url}"><link rel="alternate" hreflang="{'ja' if en else 'en'}" href="{alt}"><link rel="alternate" hreflang="{'en' if en else 'ja'}" href="{url}"><link rel="alternate" type="application/rss+xml" href="{rss}">
+<meta property="og:title" content="{h(title)}"><meta property="og:description" content="{h(description)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{base}{h(world['image'])}"><meta name="twitter:card" content="summary_large_image">
+<style>body{{background:#091526;color:#e7eef7;font:16px system-ui;max-width:900px;margin:auto;padding:20px}}a{{color:#70e5d3}}section{{background:#132238;padding:18px;margin:16px 0;border-radius:12px}}li{{padding:8px}}</style></head><body><header><a href="{dashboard}">GCFI Dashboard</a> · <a href="{alt}">{'日本語' if en else 'English'}</a> · <a href="{rss}">RSS</a></header><main><h1>{title}</h1><p>{h(description)}</p><p>{details}</p>{''.join(sections)}<p><a href="{h(share)}">{'Share on X' if en else 'Xで共有'}</a> · <a href="{dashboard}">{'Explore the interactive map' if en else '動的マップで詳しく見る'}</a></p><p>Source: <a href="{h(point['source_url'])}">ETFIQ</a> · <a href="{h(data['attribution']['license'])}">License</a> · <a href="{h(data['attribution']['method'])}">Methodology</a></p></main></body></html>"""
+        dest=output/route/'index.html'
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        dest.write_text(markup,encoding='utf-8')
+        node=ET.SubElement(tree.getroot(),'{'+ns+'}url')
+        ET.SubElement(node,'{'+ns+'}loc').text=url
+        ET.SubElement(node,'{'+ns+'}lastmod').text=point['retrieved_at']
+    ET.register_namespace('',ns)
+    tree.write(sitemap,encoding='utf-8',xml_declaration=True)
+    for name,route,label in [('index.html','daily/','ETF資金フロー最新ランキング'),('english-dashboard.html','en/daily/','Daily ETF inflow and outflow report'),('en/index.html','en/daily/','Daily ETF inflow and outflow report')]:
+        path=output/name
+        if path.is_file():
+            markup=path.read_text(encoding='utf-8')
+            markup=markup.replace('</main>',f'<p><a href="{base}{route}">{label}</a></p></main>',1)
+            path.write_text(markup,encoding='utf-8')
+    guide=output/'llms.txt'
+    if guide.is_file():
+        with guide.open('a',encoding='utf-8') as f:
+            f.write(f'\n## Daily briefings\n- [English dashboard]({base}english-dashboard.html)\n- [English daily report]({base}en/daily/)\n- [Japanese daily report]({base}daily/)\n')
+
+
 def configure_preview(output):
     """Only Cloudflare production calls this after mirroring the data release."""
     publisher = os.getenv('GCFI_ADSENSE_PUBLISHER', '').strip().removeprefix('ca-')
@@ -232,6 +304,7 @@ def configure_preview(output):
         add_commercial_features(output, [], publisher, None)
         publish_search_routes(output)
         publish_english(output)
+        publish_growth_hub(output)
     write_page(output, 'privacy', 'プライバシー', '''
 <section class="panel spaced" aria-labelledby="device"><h2 id="device">端末に保存される情報</h2>
 <p>お気に入り、更新の確認履歴、共有操作の件数、手入力した集計値は、ご利用のブラウザー内に保存します。端末のサイトデータ設定から削除できます。</p></section>
