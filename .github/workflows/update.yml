@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       publish: ${{ steps.storage.outputs.publish }}
+      cloudflare: ${{ steps.storage.outputs.cloudflare }}
     env:
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -147,6 +148,10 @@ jobs:
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps webkit
           python tests/browser_check.py
+      - name: Prepare the optional Cloudflare Pages export
+        if: steps.release.outputs.ready == 'true'
+        continue-on-error: true
+        run: python -m gcfi.cloudflare pack dist .cache/cloudflare-export
       - name: Check free storage limits
         if: steps.release.outputs.ready == 'true'
         id: storage
@@ -168,6 +173,17 @@ jobs:
               exit 1
             fi
             exit 0
+          fi
+          # Reserve capacity for the original site first, so the mirror never blocks it.
+          if [ -s .cache/cloudflare-export/index.json ]; then
+            extra=$(du -sb .cache/cloudflare-export | cut -f1)
+            if [ "$((artifact_total + extra + 1048576))" -le 450000000 ]; then
+              mv .cache/cloudflare-export dist/cloudflare-export
+              echo "cloudflare=true" >> "$GITHUB_OUTPUT"
+              echo "Cloudflare export included: $extra bytes"
+            else
+              echo "::warning::Cloudflare export skipped to preserve the GitHub Pages storage allowance"
+            fi
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
           cache_usage=$(gh api "repos/$GCFI_REPOSITORY/actions/cache/usage" --jq '.active_caches_size_in_bytes')
@@ -216,3 +232,9 @@ jobs:
         env:
           PAGE_URL: ${{ steps.publish.outputs.page_url }}
         run: python -m gcfi.live_check
+      - name: Refresh the configured Cloudflare Pages mirror
+        if: needs.build.outputs.cloudflare == 'true' && ((github.event_name == 'schedule' && github.event.schedule == '17 2 * * *') || github.event_name == 'workflow_dispatch')
+        continue-on-error: true
+        env:
+          GCFI_CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.GCFI_CLOUDFLARE_DEPLOY_HOOK }}
+        run: python -m gcfi.cloudflare hook

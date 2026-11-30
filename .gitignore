@@ -224,4 +224,5 @@ __marimo__/
 
 /.cache/
 /dist/
+/dist-cloudflare/
 /.dist-staging/

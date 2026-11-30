@@ -23,6 +23,23 @@ GitHub Pagesの公式条件では、オンライン事業、電子商取引や�
 
 候補はCloudflare Pagesの静的無料プラン。無料枠のファイル数2万件、1ファイル25MiBをローカルで検証する。R2・KV・Workers Functionsは不要。Netlify Freeは公式に商用プロジェクトを許容するが、利用クレジット超過時に当月は停止するため、頻繁な更新と動画配信に使う場合は帯域・デプロイ消費を確認する。拡張プランや追加データは購入しない。
 
+### Cloudflare Pages専用プロジェクト
+
+対象は [GCFIのCloudflare Pages](https://global-capital-flow-intelligence.pages.dev/) 。Git連携先は `Mike05102/global-capital-flow-intelligence`、Production branch は `main`、Framework preset は `None`、Root directory はリポジトリ直下。
+
+| 項目 | 入力値 |
+| --- | --- |
+| Build command | `python3 -m gcfi.cloudflare build` |
+| Build output directory | `dist-cloudflare` |
+
+Git連携ビルドは同一コミットのGitHub Pages公開まで待ち、その公開版の静的ファイルをSHA-256付きで取得する。展開・検証後に `gcfi.commercial.prepare` で無広告の並行公開用成果物を組み立てる。公開を確認できない場合、Cloudflareビルドは失敗として既存の公開を保つ。GitHub Pagesの正規URLを使い、Cloudflareの並行公開には `noindex` を設定する。GitHub Pagesの無料運用予算に余裕があるときだけ同期用ファイルを追加する。
+
+上の設定で `main` のpushによる公開が動く。Gitコミットを伴わないデータ更新もCloudflareに反映する場合は、当該Cloudflareプロジェクトの `main` 用Deploy Hookを発行し、このGCFIリポジトリのActionsシークレット `GCFI_CLOUDFLARE_DEPLOY_HOOK` にだけ登録する。GitHub Pagesの公開検証が通った日次保全実行と手動更新から再ビルドを要求する。日中の各ソース確認ではフックを呼ばず、GitHub Pages側は従来の更新頻度を使う。
+
+[Cloudflareのビルド設定](https://developers.cloudflare.com/pages/configuration/build-configuration/) [Deploy Hookの設定](https://developers.cloudflare.com/pages/configuration/deploy-hooks/)
+
+### ローカルでの商用候補確認
+
 ```bash
 python -m gcfi.commercial dist /tmp/gcfi-preview --base https://YOUR-APP.pages.dev
 ```
