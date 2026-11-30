@@ -106,6 +106,13 @@ jobs:
           fi
       - run: python -m pip install -r requirements.txt
         if: steps.release.outputs.ready == 'true'
+      - name: Prepare the report text reader, Japanese fonts and media tools
+        if: steps.release.outputs.ready == 'true'
+        run: |
+          if ! command -v pdftotext || ! command -v ffmpeg || [ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk ffmpeg
+          fi
       - run: python -m unittest discover -s tests -v
         if: steps.release.outputs.ready == 'true'
       - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs && node --check web/etf-overview.mjs && node --check web/navigation.mjs && node --check web/starter.mjs && node --check web/freshness.mjs && node --check web/priority-etf.mjs
@@ -114,13 +121,6 @@ jobs:
         if: steps.release.outputs.ready == 'true'
       - run: node --check web/distribution.mjs && node --check web/app-sw.js && node --check web/traffic.mjs && node --check web/measurement.mjs
         if: steps.release.outputs.ready == 'true'
-      - name: Prepare the report text reader, Japanese fonts and media tools
-        if: steps.release.outputs.ready == 'true'
-        run: |
-          if ! command -v pdftotext || ! command -v ffmpeg || [ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]; then
-            sudo apt-get update -q
-            sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk ffmpeg
-          fi
       - run: python -m gcfi.build
         if: steps.release.outputs.ready == 'true'
         env:
