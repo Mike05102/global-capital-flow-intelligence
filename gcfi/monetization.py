@@ -68,6 +68,51 @@ def write_page(output, path, title, content, *, follow=True):
     (directory / 'index.html').write_text(page, encoding='utf-8')
 
 
+
+def publish_search_routes(output):
+    """Expose only the existing sitemap routes on the commercial production host."""
+    from gcfi.commercial import PUBLIC
+    from urllib.parse import quote, urlsplit
+    from xml.etree import ElementTree as ET
+    base = 'https://global-capital-flow-intelligence.pages.dev/'
+    sitemap = output / 'sitemap.xml'
+    if not sitemap.is_file():
+        return
+    root = ET.fromstring(sitemap.read_bytes())
+    routes = []
+    for node in root.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc'):
+        url = node.text or ''
+        if not url.startswith(PUBLIC):
+            raise ValueError('Unexpected source sitemap URL')
+        route = url[len(PUBLIC):]
+        if route.startswith('/') or '..' in route.split('/') or not re.fullmatch(r'[A-Za-z0-9_/-]*', route):
+            raise ValueError('Unexpected source sitemap route')
+        page = output / route / 'index.html'
+        if not page.is_file():
+            raise ValueError('Missing source sitemap page')
+        routes.append(page)
+    if not routes or output / 'index.html' not in routes:
+        raise ValueError('Missing homepage in source sitemap')
+    # Keep non-sitemap pages excluded via a per-page meta tag; remove only the mirror-wide header.
+    for page in output.rglob('index.html'):
+        markup = page.read_text(encoding='utf-8')
+        if page in routes:
+            markup = markup.replace('<meta name="robots" content="noindex,follow">', '')
+            markup = markup.replace(PUBLIC, base).replace(quote(PUBLIC,safe=''),quote(base,safe=''))
+        elif 'name="robots"' not in markup:
+            markup = markup.replace('</head>', '<meta name="robots" content="noindex,follow"></head>', 1)
+        page.write_text(markup, encoding='utf-8')
+    for name in ('sitemap.xml', 'robots.txt', 'llms.txt', 'discovery.json', 'feed.xml', 'atom.xml', 'social.json'):
+        path = output / name
+        if path.is_file():
+            markup = path.read_text(encoding='utf-8')
+            path.write_text(markup.replace(PUBLIC, base).replace(quote(PUBLIC,safe=''),quote(base,safe='')), encoding='utf-8')
+    headers = output / '_headers'
+    if headers.is_file():
+        if headers.read_text(encoding='utf-8') != '/*\n  X-Robots-Tag: noindex, follow\n':
+            raise ValueError('Unexpected mirror headers')
+        headers.write_text('/*\n  X-Content-Type-Options: nosniff\n', encoding='utf-8')
+
 def configure_preview(output):
     """Only Cloudflare production calls this after mirroring the data release."""
     publisher = os.getenv('GCFI_ADSENSE_PUBLISHER', '').strip().removeprefix('ca-')
@@ -86,6 +131,7 @@ def configure_preview(output):
 
     if publisher:
         add_commercial_features(output, [], publisher, None)
+        publish_search_routes(output)
     write_page(output, 'privacy', 'プライバシー', '''
 <section class="panel spaced" aria-labelledby="device"><h2 id="device">端末に保存される情報</h2>
 <p>お気に入り、更新の確認履歴、共有操作の件数、手入力した集計値は、ご利用のブラウザー内に保存します。端末のサイトデータ設定から削除できます。</p></section>
