@@ -166,7 +166,7 @@ def publish_english(output):
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
 <meta property="og:url" content="{base}{path}"><meta property="og:locale" content="en_US">
 <style>body{{background:#091526;color:#e7eef7;font:16px system-ui;margin:0}}main,header,footer{{max-width:960px;margin:auto;padding:20px}}a{{color:#70e5d3}}table{{width:100%;border-collapse:collapse}}td,th{{padding:10px;text-align:left;border-bottom:1px solid #34465a}}section{{background:#132238;padding:20px;margin:16px 0;border-radius:12px}}strong{{font-size:1.6em}}</style></head>
-<body><header><a href="{base}en/">GCFI / English</a> · <a href="{ja}">日本語</a> · <a href="{base}">Interactive dashboard (Japanese)</a></header>
+<body><header><a href="{base}en/">GCFI / English</a> · <a href="{ja}">日本語</a> · <a href="{base}english-dashboard.html">Interactive English dashboard</a> · <a href="{base}?lang=ja">Japanese dashboard</a></header>
 <main><h1>{escape(title.split(' | ')[0])}</h1><section><p>Latest qualifying observation: {escape(point['observed_on'])}</p><strong>{usd(point['usd'])}</strong><p>Estimated net subscriptions · {point['sample']:,} funds</p>{stale}
 <p>Positive values represent estimated net creations; negative values represent estimated net redemptions. These are not direct cross-border transfers or secondary-market trades.</p>
 <p>Source: <a href="{escape(point['source_url'])}">ETFIQ</a> · <a href="{escape(data['attribution']['license'])}">License</a> · <a href="{escape(data['attribution']['method'])}">Methodology</a></p></section>
@@ -184,6 +184,13 @@ def publish_english(output):
         markup = markup.replace('</head>', f'<link rel="alternate" hreflang="ja" href="{ja}"><link rel="alternate" hreflang="en" href="{base}{path}"></head>',1)
         markup = markup.replace('</main>', f'<p><a lang="en" href="{base}{path}">English version</a></p></main>',1)
         japanese.write_text(markup, encoding='utf-8')
+    dashboard = output / 'english-dashboard.html'
+    if dashboard.is_file():
+        markup = dashboard.read_text(encoding='utf-8')
+        markup = markup.replace('</head>', f'<link rel="canonical" href="{base}english-dashboard.html"><link rel="alternate" hreflang="ja" href="{base}"><link rel="alternate" hreflang="en" href="{base}english-dashboard.html"></head>', 1)
+        dashboard.write_text(markup, encoding='utf-8')
+        node = ET.SubElement(tree.getroot(), '{'+ns+'}url')
+        ET.SubElement(node, '{'+ns+'}loc').text = base+'english-dashboard.html'
     ET.register_namespace('',ns)
     tree.write(sitemap, encoding='utf-8', xml_declaration=True)
     rss = ET.Element('rss',version='2.0')
@@ -198,10 +205,10 @@ def publish_english(output):
     ET.ElementTree(rss).write(output/'en'/'feed.xml',encoding='utf-8',xml_declaration=True)
     home=output/'index.html'
     markup=home.read_text(encoding='utf-8')
-    markup=markup.replace('</head>', '<link rel="alternate" hreflang="en" href="'+base+'en/"></head>',1)
-    markup=markup.replace('</footer>', '<a href="'+base+'en/" lang="en">English ETF flows</a></footer>',1)
-    # Use an explicit language choice, not IP or a forced search-crawler redirect.
-    markup=markup.replace('</body>', '<script>if(/^en(?:-|$)/i.test(navigator.language||"")){const a=document.createElement("a");a.href="/en/";a.textContent="View ETF flows in English";a.style.cssText="display:block;padding:12px;text-align:center;background:#132238;color:#70e5d3";document.body.prepend(a)}</script></body>',1)
+    markup=markup.replace('</head>', '<link rel="alternate" hreflang="en" href="'+base+'english-dashboard.html"></head>',1)
+    markup=markup.replace('</footer>', '<a href="'+base+'english-dashboard.html" lang="en">English dashboard</a> · <a href="'+base+'en/" lang="en">English ETF research</a></footer>',1)
+    # English browsers default to the English dashboard; explicit language choices override.
+    markup=markup.replace('</body>', '<script>if(!new URLSearchParams(location.search).has("lang")&&!location.hash&&/^en(?:-|$)/i.test(navigator.language||"")&&location.pathname==="/"){location.replace("/english-dashboard.html"+location.search)}</script></body>',1)
     home.write_text(markup,encoding='utf-8')
 
 
