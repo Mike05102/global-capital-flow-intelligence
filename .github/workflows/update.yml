@@ -13,6 +13,7 @@ on:
     # Local Asia market close and bounded daily maintenance of long histories.
     - cron: '17 2 * * *'
     - cron: '17 6 * * 1-5'
+    - cron: '17 9 * * 1-5'
     # MOF publication window and CFTC Friday/Monday releases (including holiday delays).
     - cron: '57 23 * * 3,4'
     - cron: '37 19,20 * * 1,5'

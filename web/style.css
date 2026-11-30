@@ -197,7 +197,7 @@ body:not(.flow-detailed) #open-results td:nth-child(n+12), body:not(.flow-detail
 #priority-all .filters { margin-top:.6rem; }
 #priority-table td { vertical-align:top; }
 #priority-table td:first-child { white-space:normal; min-width:10.5rem; max-width:14rem; }
-#priority-table small,#priority-exchange-data span { display:block; }
+#priority-table small,#priority-exchange-data span,#priority-tpex-estimate span { display:block; }
 #priority-table button { min-height:28px; }
 @media(max-width:400px) {
   .priority-leaders article { padding:.45rem; }

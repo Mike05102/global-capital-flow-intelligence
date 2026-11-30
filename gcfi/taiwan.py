@@ -10,7 +10,6 @@ from urllib.error import HTTPError
 from zoneinfo import ZoneInfo
 
 from gcfi.data import download, number, utc_now
-from gcfi.market_reference import research_reference
 
 FILE = 'taiwan-market.json'
 LIVE = 'https://mike05102.github.io/global-capital-flow-intelligence/' + FILE
@@ -63,6 +62,10 @@ def quote_rows(payload, venue, today):
         if any(x is not None and x < 0 for x in (op, cp, units, value)):
             raise ValueError('Negative Taiwan quote or volume')
         results[code] = {'name': name, 'open': op or None, 'close': cp or None, 'volume': units, 'turnover': value}
+        if venue == 'tpex' and code.startswith('00'):
+            capital = number(raw.get('Capitals'))
+            if capital and capital > 0 and capital.is_integer():
+                results[code]['units_observed'] = int(capital)
     if len(results) < 100 or len(dates) != 1:
         raise ValueError('Invalid market-wide Taiwan price snapshot')
     return {'date': dates.pop(), 'rows': results}
@@ -172,6 +175,8 @@ def collect_brokers(previous, today):
 
 
 def collect(today, jpy_reference, output):
+    from gcfi.market_reference import research_reference
+
     try:
         body, _ = download(LIVE, 0, timeout=12, max_attempts=2)
         old = json.loads(body)

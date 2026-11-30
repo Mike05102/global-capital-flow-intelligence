@@ -68,7 +68,11 @@ function render(doc) {
     $('priority-filter-count').textContent = `${selected.length} / ${rows.length}本`;
     const result = node('table');
     const head = result.createTHead().insertRow();
-    for (const title of ['ファンド・収録状況','純設定・解約推定','保有変化の参考値','同日の2手法比較']) head.append(node('th',title));
+    for (const title of ['ファンド・収録状況','純設定・解約推定','保有変化の参考値','同日の2手法比較']) {
+      const heading = node('th',title);
+      heading.scope = 'col';
+      head.append(heading);
+    }
     const body = result.createTBody();
     for (const row of selected) {
       const tr = body.insertRow();
@@ -101,6 +105,18 @@ function render(doc) {
   for (const row of market.rows) exchange.append(node('span',`${fullname(row)}  ${row.units>0 ? '+' : ''}${integers.format(row.units)}口`));
   exchange.append(node('span','台湾店頭市場の投資主体別買い越し・売り越し（口数）です。ETFの設定・解約額とは集計対象と単位が異なります。'),
     link(market.source,'TPEx公式データ'),' · ',link(market.terms,'利用条件'));
+  const estimate = $('priority-tpex-estimate');
+  const tpex = doc.tpex_estimate;
+  estimate.replaceChildren(tpex.rows.length ?
+    `対象日 ${tpex.date} · 比較日 ${tpex.prior_date} · ${tpex.rows.length}本` :
+    '同じ日付の基準価額と、連続した営業日の発行口数がそろった銘柄はありません。');
+  if (tpex.status==='stale') estimate.append(' · 取得障害・保存版');
+  const twd = (value) => `${value>0 ? '+' : ''}${integers.format(value/10000)}万台湾ドル`;
+  for (const row of tpex.rows) estimate.append(node('span',
+    `${fullname(row)}  ${twd(row.twd)}（発行口数差 ${integers.format(row.net_units)}口）`,tone(row.twd)));
+  estimate.append(node('span','発行口数の前回差に当日の基準価額を掛けた概算です。分割や権利調整の可能性がある日、日付のそろわない日を除外します。'),
+    link(tpex.quote_terms,'TPEx発行口数・利用条件'),' · ',link(tpex.nav_terms,'SITCA基準価額・利用条件'));
+  if (tpex.archive) estimate.append(' · ',link(tpex.archive,'前営業日の公式データ'));
 }
 
 fetch('./priority-etf.json',{cache:'no-cache'}).then(response=>{

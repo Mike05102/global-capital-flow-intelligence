@@ -10,6 +10,7 @@ import re
 from gcfi.data import download, utc_now
 from gcfi.etf_source import LIVE, finite
 from gcfi.market_calendar import expected
+from gcfi import tpex_flows
 
 FILE = 'priority-etf.json'
 PUBLIC = LIVE.rsplit('/', 1)[0] + '/' + FILE
@@ -39,8 +40,7 @@ WATCH = {
     'GBTC': 'ビットコイン現物ETF', 'BTC': 'ビットコイン現物ETF',
     'ETH': 'イーサリアム現物ETF', 'ETHE': 'イーサリアム現物ETF',
 }
-TPEX_WATCH = {'00679B': '元大・米国20年超国債ETF', '00687B': '国泰・米国20年超国債ETF',
-              '00720B': '元大・米国投資適格社債ETF', '00751B': '元大・米国高格付け社債ETF'}
+TPEX_SECONDARY = ('00679B', '00687B', '00720B', '00751B')
 # The source uses English month abbreviations independent of the runner locale.
 MONTHS = {month: index for index, month in enumerate(
     'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(), start=1)}
@@ -226,22 +226,24 @@ def exchange(regional):
     status = regional.get('source_status', {}).get('institution', {})
     credit = regional['credit']['institution']
     rows = []
-    for code, name in TPEX_WATCH.items():
+    for code in TPEX_SECONDARY:
         quantities = market.get('rows', {}).get(code, {}).get('net')
         if quantities is not None:
-            rows.append({'ticker': code, 'name': name, 'units': quantities[3]})
+            rows.append({'ticker': code, 'name': tpex_flows.WATCH[code], 'units': quantities[3]})
     return {'date': market.get('date') if rows else None, 'rows': rows,
             'received_at': status.get('received_at'), 'source': credit[3], 'terms': credit[2],
             'archived': status.get('status') == 'stale' or bool(market.get('stale'))}
 
 
 def export(output, today, funds, regional, feeds=None):
+    old = previous()
     if feeds is None:
-        feeds = collect(today, previous().get('feeds', {}))
+        feeds = collect(today, old.get('feeds', {}))
+    tpex_estimate = tpex_flows.collect(regional, old.get('tpex_estimate', {}))
     now = datetime.now(timezone.utc)
     doc = {'schema': 1, 'checked_at': now.isoformat(), 'terms': TERMS, 'license': LICENSE,
            'publisher': 'CryptoKeyhole', 'feeds': feeds, **summarize(feeds, funds, now),
-           'exchange': exchange(regional)}
+           'exchange': exchange(regional), 'tpex_estimate': tpex_estimate}
     (output / FILE).write_text(json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
     return doc
 
@@ -256,6 +258,7 @@ def verify(doc, funds, regional):
     summary = summarize(doc['feeds'], funds, checked)
     if any(doc[key] != value for key, value in summary.items()) or doc['exchange'] != exchange(regional):
         raise ValueError('Published priority ETF sources or classifications disagree')
+    tpex_flows.verify(doc['tpex_estimate'], regional)
     for key, feed in doc['feeds'].items():
         if (feed['source'] != page_url(key) or feed['status'] not in SUCCESS | {'stale', 'unavailable'}
                 or len(feed['days']) > WINDOW or len(feed['tickers']) != len(set(feed['tickers']))):

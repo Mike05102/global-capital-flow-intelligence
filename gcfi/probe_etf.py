@@ -4,7 +4,7 @@ import json
 import os
 
 from gcfi.data import download, utc_now
-from gcfi import priority_etf
+from gcfi import priority_etf, tpex_flows
 from gcfi.etf_source import LIVE, published_editions
 from gcfi.fresh_sources import independent
 from gcfi.source_health import CACHE, polling, previous, local
@@ -75,6 +75,9 @@ def collect_probes(today):
     windows={'17 6 * * 1-5':'taiwan','57 23 * * 3,4':'mof','37 19,20 * * 1,5':'cftc'}
     window=windows.get(os.environ.get('RELEASE_WINDOW'))
     regional=official_change(window,old,today) if window else False
+    if os.environ.get('RELEASE_WINDOW')=='17 9 * * 1-5':
+        regional=tpex_flows.nav_changed(today,prior_priority.get('tpex_estimate',{}).get('nav_marks',{}))
+        print(f'TPEx fund NAV release comparison: changed={regional}')
     if window:
         print(f'{window} official release comparison: changed={regional}')
     return changed or etf_changed or state_changed or reference_change or regional
