@@ -113,6 +113,98 @@ def publish_search_routes(output):
             raise ValueError('Unexpected mirror headers')
         headers.write_text('/*\n  X-Content-Type-Options: nosniff\n', encoding='utf-8')
 
+
+def publish_english(output):
+    """Static English ETF research, refreshed from the same verified data edition."""
+    import json
+    from html import escape
+    from urllib.parse import urlencode
+    from xml.etree import ElementTree as ET
+    catalog = output / 'discovery.json'
+    if not catalog.is_file():
+        return
+    data = json.loads(catalog.read_text(encoding='utf-8'))
+    base = 'https://global-capital-flow-intelligence.pages.dev/'
+    ns = 'http://www.sitemaps.org/schemas/sitemap/0.9'
+    sitemap = output / 'sitemap.xml'
+    tree = ET.parse(sitemap)
+    entries = data['pages']
+    names = {'world':'Global ETF Flows','country/us':'United States','country/japan':'Japan',
+             'country/china':'China','country/india':'India','industry/health':'Health Care',
+             'subsector/long-treasury':'Long-Term Treasury Bonds','theme/ai':'Artificial Intelligence',
+             'theme/ai-infra':'AI Infrastructure'}
+    def label(item):
+        ident = item['id']
+        return item.get('ticker') or names.get(ident, ident.split('/')[-1].replace('-', ' ').title())
+    def route(item):
+        return 'en/' if item['id'] == 'world' else 'en/' + item['id'] + '/'
+    def usd(value):
+        return 'Not available' if value is None else f'${value:,.0f}'
+    directory = '<ul>' + ''.join(
+        f'<li><a href="{base}{route(item)}">{escape(label(item))}</a></li>' for item in entries) + '</ul>'
+    for item in entries:
+        path = route(item)
+        row = json.loads((output / item['json']).read_text(encoding='utf-8'))
+        point = row['latest']
+        title = label(item) + (' | GCFI' if item['id']=='world' else ' ETF Fund Flows | GCFI')
+        description = f"Estimated net ETF flows on {point['observed_on']}: {usd(point['usd'])}; {point['sample']:,} U.S.-listed funds observed."
+        history = ''.join(f"<tr><td>{escape(p['observed_on'])}</td><td>{p['sample']:,}</td><td>{usd(p['usd'])}</td></tr>" for p in reversed(row['history'][-20:]))
+        rankings = ''
+        for key, heading in [('in','Largest net inflows'), ('out','Largest net outflows')]:
+            if key in row['ranks']:
+                rankings += f'<h2>{heading}</h2><ul>' + ''.join(
+                    f"<li>{escape(p['ticker'])}: {usd(p['usd'])}</li>" for p in row['ranks'][key]) + '</ul>'
+        share = 'https://twitter.com/intent/tweet?' + urlencode({'text':description+' Source: ETFIQ', 'url':base+path+'?utm_source=x&utm_medium=social'})
+        stale = '<p>Source update unavailable; showing saved observations.</p>' if row.get('source_state') in {'stale','unavailable','missing'} else ''
+        if row.get('site_observed_on') != point['observed_on']:
+            stale += '<p>This category has an earlier qualifying observation than the latest site edition.</p>'
+        ja = base + item['path']
+        html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{escape(title)}</title><meta name="description" content="{escape(description)}"><link rel="canonical" href="{base}{path}">
+<link rel="alternate" hreflang="en" href="{base}{path}"><link rel="alternate" hreflang="ja" href="{ja}">
+<link rel="alternate" type="application/rss+xml" title="GCFI English ETF flows" href="{base}en/feed.xml">
+<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
+<meta property="og:url" content="{base}{path}"><meta property="og:locale" content="en_US">
+<style>body{{background:#091526;color:#e7eef7;font:16px system-ui;margin:0}}main,header,footer{{max-width:960px;margin:auto;padding:20px}}a{{color:#70e5d3}}table{{width:100%;border-collapse:collapse}}td,th{{padding:10px;text-align:left;border-bottom:1px solid #34465a}}section{{background:#132238;padding:20px;margin:16px 0;border-radius:12px}}strong{{font-size:1.6em}}</style></head>
+<body><header><a href="{base}en/">GCFI / English</a> · <a href="{ja}">日本語</a> · <a href="{base}">Interactive dashboard (Japanese)</a></header>
+<main><h1>{escape(title.split(' | ')[0])}</h1><section><p>Latest qualifying observation: {escape(point['observed_on'])}</p><strong>{usd(point['usd'])}</strong><p>Estimated net subscriptions · {point['sample']:,} funds</p>{stale}
+<p>Positive values represent estimated net creations; negative values represent estimated net redemptions. These are not direct cross-border transfers or secondary-market trades.</p>
+<p>Source: <a href="{escape(point['source_url'])}">ETFIQ</a> · <a href="{escape(data['attribution']['license'])}">License</a> · <a href="{escape(data['attribution']['method'])}">Methodology</a></p></section>
+<section><h2>Recent observations</h2><table><thead><tr><th>Date</th><th>Funds</th><th>Net flow (USD)</th></tr></thead><tbody>{history}</tbody></table>{rankings}</section>
+<p><a href="{base}{escape(item['json'])}">Download source data (JSON)</a> · <a href="{escape(share)}">Share on X</a> · <a href="{base}en/feed.xml">RSS</a></p>
+<section><h2>Explore ETF flows by country, sector, theme and fund</h2>{directory}</section></main>
+<footer>GCFI · Information only, not investment advice. <a href="{base}privacy/">Privacy (Japanese)</a></footer></body></html>"""
+        dest = output / path / 'index.html'
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(html, encoding='utf-8')
+        node = ET.SubElement(tree.getroot(), '{'+ns+'}url')
+        ET.SubElement(node, '{'+ns+'}loc').text = base + path
+        japanese = output / item['path'] / 'index.html'
+        markup = japanese.read_text(encoding='utf-8')
+        markup = markup.replace('</head>', f'<link rel="alternate" hreflang="ja" href="{ja}"><link rel="alternate" hreflang="en" href="{base}{path}"></head>',1)
+        markup = markup.replace('</main>', f'<p><a lang="en" href="{base}{path}">English version</a></p></main>',1)
+        japanese.write_text(markup, encoding='utf-8')
+    ET.register_namespace('',ns)
+    tree.write(sitemap, encoding='utf-8', xml_declaration=True)
+    rss = ET.Element('rss',version='2.0')
+    channel = ET.SubElement(rss,'channel')
+    for key,value in [('title','GCFI English ETF Flows'),('link',base+'en/'),('description','Estimated ETF flows from ETFIQ')]:
+        ET.SubElement(channel,key).text=value
+    for item in entries:
+        node = ET.SubElement(channel,'item')
+        url = base+route(item)
+        for key,value in [('title',label(item)+' ETF flows - '+item['latest']['observed_on']),('link',url),('guid',url+'?date='+item['latest']['observed_on']),('description',usd(item['latest']['usd'])+' estimated net flows; source ETFIQ')]:
+            ET.SubElement(node,key).text=value
+    ET.ElementTree(rss).write(output/'en'/'feed.xml',encoding='utf-8',xml_declaration=True)
+    home=output/'index.html'
+    markup=home.read_text(encoding='utf-8')
+    markup=markup.replace('</head>', '<link rel="alternate" hreflang="en" href="'+base+'en/"></head>',1)
+    markup=markup.replace('</footer>', '<a href="'+base+'en/" lang="en">English ETF flows</a></footer>',1)
+    # Use an explicit language choice, not IP or a forced search-crawler redirect.
+    markup=markup.replace('</body>', '<script>if(/^en(?:-|$)/i.test(navigator.language||"")){const a=document.createElement("a");a.href="/en/";a.textContent="View ETF flows in English";a.style.cssText="display:block;padding:12px;text-align:center;background:#132238;color:#70e5d3";document.body.prepend(a)}</script></body>',1)
+    home.write_text(markup,encoding='utf-8')
+
+
 def configure_preview(output):
     """Only Cloudflare production calls this after mirroring the data release."""
     publisher = os.getenv('GCFI_ADSENSE_PUBLISHER', '').strip().removeprefix('ca-')
@@ -132,6 +224,7 @@ def configure_preview(output):
     if publisher:
         add_commercial_features(output, [], publisher, None)
         publish_search_routes(output)
+        publish_english(output)
     write_page(output, 'privacy', 'プライバシー', '''
 <section class="panel spaced" aria-labelledby="device"><h2 id="device">端末に保存される情報</h2>
 <p>お気に入り、更新の確認履歴、共有操作の件数、手入力した集計値は、ご利用のブラウザー内に保存します。端末のサイトデータ設定から削除できます。</p></section>
