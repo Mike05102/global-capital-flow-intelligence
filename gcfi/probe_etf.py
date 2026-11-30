@@ -8,6 +8,7 @@ from gcfi.etf_source import LIVE, published_editions
 from gcfi.fresh_sources import independent
 from gcfi.source_health import CACHE, polling, previous, local
 from gcfi.starter import FILENAME, fingerprint
+from gcfi.release_windows import official_change
 
 
 def needs_release(today, selected=None):
@@ -54,7 +55,12 @@ def collect_probes(today):
                          for key,ref in refs.items())
     for key,ref in refs.items():
         print(f'{key} probe {ref["status"]}: {ref["date"]} ({len(ref["rows"])} observations)')
-    return etf_changed or state_changed or reference_change
+    windows={'17 6 * * 1-5':'taiwan','57 23 * * 3,4':'mof','37 19,20 * * 1,5':'cftc'}
+    window=windows.get(os.environ.get('RELEASE_WINDOW'))
+    regional=official_change(window,old,today) if window else False
+    if window:
+        print(f'{window} official release comparison: changed={regional}')
+    return etf_changed or state_changed or reference_change or regional
 
 
 if __name__=='__main__':

@@ -6,6 +6,7 @@ from unittest.mock import patch
 from gcfi.etf_source import ARCHIVE, LICENSE, published_editions
 from gcfi.fresh_sources import currency_reference, parse_treasury
 from gcfi.market_calendar import closed_at, expected
+from gcfi.release_windows import official_change
 
 
 class FreshnessTests(unittest.TestCase):
@@ -29,6 +30,13 @@ class FreshnessTests(unittest.TestCase):
         self.assertNotIn('2 Yr',parse_treasury(data,date(2026,11,30))['2026-11-27'])
         with self.assertRaises(ValueError):
             parse_treasury(data,date(2026,11,26))
+
+    @patch('gcfi.release_windows.download',return_value=(b'[{"latest":"2026-11-17T00:00:00"}]',''))
+    def test_weekly_release_probe_compares_observation_not_check_time(self,_fetch):
+        prior={'series':[{'key':'position','date':'2026-11-17'}]}
+        self.assertFalse(official_change('cftc',prior,date(2026,11,30)))
+        prior['series'][0]['date']='2026-11-10'
+        self.assertTrue(official_change('cftc',prior,date(2026,11,30)))
 
     @patch('gcfi.etf_source.daily_snapshot')
     @patch('gcfi.etf_source.download')

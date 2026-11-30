@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
-from gcfi.data import download, utc_now, MOF_LICENSE
+from gcfi.data import download, utc_now, MOF_COLUMNS, MOF_LICENSE
 from gcfi.etf_source import ARCHIVE, LICENSE, LIVE, ORIGIN, computed, finite
 from gcfi.fresh_sources import FILENAME, currency_reference, independent
 from gcfi.market_calendar import expected
@@ -95,6 +95,7 @@ def source_table(now,etfs,market,regions,references):
         series.append(item)
     for key,name,published,normal in (
         ('twse','台湾証券取引所 終値・出来高','営業日','取引終了後の集計。発表時刻は未確認。'),
+        ('tpex','台湾店頭市場 終値・出来高','営業日','取引終了後の集計。発表時刻は未確認。'),
         ('institution','台湾店頭市場 投資主体別売買','営業日','取引終了後の投資主体別の売買差。'),
         ('nav','台湾投信・日次の基準価額','営業日','ファンドによって掲載日が分かれる。'),
         ('units','台湾ETF 発行単位のファンド台帳','月次目安','台帳の出表日。口数の観測日は未確認。'),
@@ -174,7 +175,10 @@ def export(output,today,market,regions,old,used,reconciliation):
                            'name':etfs['labels'][ticker]['ja'],'source':row['source']}
                    for ticker,row in charts.items() if row['points']}
     fx=currency_reference(today.isoformat(),used['ecb']['rows'],context['fx'])
+    mof_latest={key:[record['period_end'],record['net_flow']] for key,_,_ in MOF_COLUMNS
+                if (record:=last_observation(key,market))}
     doc={'schema':1,'built_at':utc_now(),'series':rows,'polls':log,'references':used,'indices':latest_charts,
-         'reconciliation':reconciliation,'issuer_assets':issuer_assets(today,old),'preferred_fx':fx}
+         'reconciliation':reconciliation,'issuer_assets':issuer_assets(today,old),'preferred_fx':fx,
+         'mof_latest':mof_latest}
     (output/FILENAME).write_text(json.dumps(doc,ensure_ascii=False,allow_nan=False,separators=(',',':')))
     return doc

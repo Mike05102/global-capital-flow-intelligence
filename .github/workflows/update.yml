@@ -11,7 +11,8 @@ on:
         default: false
   schedule:
     # Local Asia market close and bounded daily maintenance of long histories.
-    - cron: '17 2,6 * * *'
+    - cron: '17 2 * * *'
+    - cron: '17 6 * * 1-5'
     # MOF publication window and CFTC Friday/Monday releases (including holiday delays).
     - cron: '57 23 * * 3,4'
     - cron: '37 19,20 * * 1,5'
@@ -67,7 +68,8 @@ jobs:
       - id: release
         name: Check for new market data
         env:
-          CHECK_CHANGES: ${{ github.event_name == 'schedule' && (github.event.schedule == '47 1-9 * * 2-6' || github.event.schedule == '27 14-17,20-23 * * 1-5') }}
+          CHECK_CHANGES: ${{ github.event_name == 'schedule' && github.event.schedule != '17 2 * * *' }}
+          RELEASE_WINDOW: ${{ github.event.schedule }}
           PROBE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.probe_only }}
         run: python -m gcfi.probe_etf
       - id: probe-budget
