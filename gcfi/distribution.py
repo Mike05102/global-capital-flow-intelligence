@@ -192,10 +192,11 @@ def page(base, path, title, description, body, *, image=None, structured=None, i
 
 def attribution(row, base, embedded=False):
     point = row['latest']
+    embed_campaign = '?utm_source=embed&amp;utm_medium=referral&amp;utm_campaign=etf_flows'
     return (f'<p class="note">観測日 <time datetime="{point["observed_on"]}">{point["observed_on"]}</time>'
             f' · 算出 <a href="{h(point["source_url"])}">ETFIQ</a>'
             f' · <a href="{CREDIT["license"]}">利用条件</a>'
-            + (f' · <a href="{base}{landing(row["id"])}" target="_blank" rel="noopener">Powered by GCFI</a>'
+            + (f' · <a href="{base}{landing(row["id"])}{embed_campaign}" target="_blank" rel="noopener">Powered by GCFI</a>'
                 if embedded else f' · <a href="{base}data-guide/">データ定義</a>') + '</p>')
 
 
@@ -367,8 +368,10 @@ def feeds(output, base, etfs):
         xml.SubElement(entry,'id').text=guid
         xml.SubElement(item,'pubDate').text=format_datetime(datetime.fromisoformat(row['stamp']))
         xml.SubElement(entry,'updated').text=row['stamp']
-        xml.SubElement(entry,'link',href=row['url'])
-        xml.SubElement(item,'link').text=row['url']
+        page_url,anchor=row['url'].split('#',1)
+        campaign='?utm_source={feed}&utm_medium=feed&utm_campaign=etf_flows#'
+        xml.SubElement(entry,'link',href=page_url+campaign.format(feed='atom')+anchor)
+        xml.SubElement(item,'link').text=page_url+campaign.format(feed='rss')+anchor
         xml.SubElement(item,'title').text=row['title']
         xml.SubElement(entry,'title').text=row['title']
         description=f'{row["description"]} 出典 ETFIQ {row["source"]}'

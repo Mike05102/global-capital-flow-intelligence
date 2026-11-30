@@ -18,7 +18,8 @@ const feedback = document.querySelector('[data-feedback]');
 const watch = document.querySelector('[data-watch]');
 const checkStatus = document.querySelector('[data-watch-status]');
 const buttonStates = [...document.querySelectorAll('[data-save]')];
-let ids = new Set(load(localKey,[]));
+const savedIds = load(localKey,[]);
+const ids = new Set(Array.isArray(savedIds) ? savedIds : []);
 let catalog;
 let busy = false;
 let lastCheck = 0;
@@ -73,7 +74,8 @@ function render() {
 }
 function signature(item) {
   const current=item.latest;
-  return [current.observed_on,current.usd,current.sample,item.comparison.change_usd,item.source_state].join('|');
+  const archived=['stale','unavailable','missing'].includes(item.source_state);
+  return [current.observed_on,current.usd,current.sample,item.comparison.change_usd,archived].join('|');
 }
 function changes() {
   const stored=load(tokenKey,{});
