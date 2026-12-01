@@ -14,7 +14,7 @@ export function windowFor(venue, period, from, to) {
   } else if (period!=='1d') {
     const start=period==='custom'?from:period==='ytd'?end.slice(0,4)+'-01-01':rangeStart(end,period);
     left=dates.findIndex((day)=>day>=start);
-    covered=left>=0&&right>=left&&dates[0]<=start&&(venue.calendar||start===end&&dates[right]===end);
+    covered=left>=0&&right>=left&&dates[0]<=start&&end<=venue.latest&&(venue.calendar||start===end&&dates[right]===end);
   }
   return {left:Math.max(0,left),right,covered};
 }
@@ -79,7 +79,7 @@ export function measure(row, venue, window, index) {
   const prices=row.quotes||index?.values;
   const leftPrice=at(prices,left-1),rightPrice=at(prices,right);
   const quotePair=venue.calendar||right===left&&right>=1&&priorWeekday(timeline[right])===timeline[right-1];
-  const change=(quotePair&&(covered||left===right)&&leftPrice>0&&rightPrice>0) ? 100*(rightPrice/leftPrice-1) : null;
+  const change=(quotePair&&covered&&leftPrice>0&&rightPrice>0) ? 100*(rightPrice/leftPrice-1) : null;
   const quote=lastPoint(row.quotes,right);
   const nav=row.nav&&row.nav[0]<=timeline[right]?row.nav:null;
   return {total,rate,count,streak,lowerBound,anomaly:finite(current)&&typical?Math.abs(current)/typical:null,

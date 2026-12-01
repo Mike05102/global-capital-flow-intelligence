@@ -189,7 +189,7 @@ async function mount() {
   search.value=url.searchParams.get('q')||'';
   if(search.value&&!url.searchParams.has('venue')) venue.value='';
   const dates=marketKeys.flatMap((key)=>data.venues[key].dates).sort();
-  from.min=to.min=dates[0];from.max=to.max=dates.at(-1);from.value=data.as_of;to.value=dates.at(-1);
+  from.min=to.min=dates[0];from.max=to.max=dates.at(-1);from.value=to.value=data.as_of;
   const entries=data.rows.map((row)=>({row,currency:data.venues[row.venue].currency,
     query:folded([row.ticker,row.name,row.ja,...row.facets.flatMap((item)=>item?.slice(1)||[])].filter(Boolean).join(' '))}));
   parts.forEach((select,i)=>{
@@ -224,8 +224,8 @@ async function mount() {
   function paint() {
     const range=period.value;
     $('dates').hidden=range!=='custom';
-    if(range==='custom'&&(!from.value||!to.value||from.value>to.value)) {
-      $('status').textContent=t('開始日と終了日を順に選んでください。','Choose a start date before or equal to the end date.');
+    if(range==='custom'&&(!from.value||!to.value||!from.checkValidity()||!to.checkValidity()||from.value>to.value)) {
+      $('status').textContent=t('収録期間内で開始日と終了日を順に選んでください。','Choose start and end dates in order within the available history.');
       result.replaceChildren();$('pagination').hidden=true;return;
     }
     const key=[range,from.value,to.value,loading].join('|');

@@ -17,6 +17,8 @@ test('period totals reject missing sessions while preserving an observed zero',(
   const week=measure(fund,venue,windowFor(venue,'5d'),prices);
   assert.equal(week.total,null);assert.equal(week.count,4);
   assert.equal(week.streak,1);assert.equal(week.lowerBound,false);
+  const futureEnd=measure(fund,venue,windowFor(venue,'custom',days[5],'2026-12-01'),prices);
+  assert.equal(futureEnd.total,null);assert.equal(futureEnd.change,null);
 });
 
 test('partial Taiwan calendars do not imply five trading sessions or a stale close return',()=>{
