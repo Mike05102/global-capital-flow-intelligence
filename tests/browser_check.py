@@ -194,6 +194,8 @@ def check_world(browser, options, base):
             rule.select_option('large_in_down')
             expect(page.locator('#flow-price-panel h3')).to_contain_text('SOXX')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), locale
+        page.set_viewport_size({'width':320,'height':670})
+        page.wait_for_function('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, (locale,errors)
         context.close()
 

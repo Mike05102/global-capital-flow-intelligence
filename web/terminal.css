@@ -82,6 +82,8 @@ body { background: radial-gradient(ellipse at 64% -12%,#132639,transparent 36rem
 .terminal-more > div a { border-radius: 6px; }
 
 .terminal-home, .terminal-directory { padding-top: clamp(.85rem,2.4vw,1.9rem); }
+.world-controls > label { min-width: 0; max-width: 100%; }
+.world-controls select { min-width: 0; text-overflow: ellipsis; }
 .terminal-home .hero-top { padding-bottom: .6rem; }
 .terminal-home .hero-top h1 { font-size: clamp(1.78rem,5.2vw,3.7rem); line-height: 1.16; letter-spacing: -.04em; }
 .terminal-intro { margin-top: .25rem; color: #afc3d4; font-size: .84rem; }
