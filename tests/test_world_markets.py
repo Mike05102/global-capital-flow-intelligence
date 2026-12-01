@@ -146,8 +146,8 @@ class WorldMarketTests(TestCase):
         self.assertEqual((rows[0]['points'][0]['observed_on'],rows[0]['points'][0]['value']),('2026-10-31',-21_900_000))
 
     def test_exposure_and_matched_change_do_not_imply_local_investment(self):
-        labels={'AAA':{'name':'First ETF','ja':'ファンドA','country_ja':'日本','theme':'semis','segment_ja':'半導体'},
-                'BBB':{'name':'Second ETF','ja':'ファンドB','country_ja':'日本','theme':'semis','segment_ja':'半導体'}}
+        labels={'AAA':{'name':'First ETF','ja':'ファンドA','country_ja':'日本','theme':'semis','segment_ja':'半導体','region_ja':'アジア太平洋'},
+                'BBB':{'name':'Second ETF','ja':'ファンドB','country_ja':'日本','theme':'semis','segment_ja':'半導体','region_ja':'アジア太平洋'}}
         def value(amount,quality='ok'):
             return [amount,0.1,quality]
         def session(day,funds):
@@ -157,7 +157,14 @@ class WorldMarketTests(TestCase):
         overview, funds=frames(payload)
         country=overview[-1]['groups']['country'][0]
         self.assertEqual(country,['日本','JP',4,8,-4,6,1])
+        self.assertEqual(overview[-1]['groups']['region'][0],['アジア太平洋','Asia Pacific',4,8,-4,6,1])
         self.assertEqual([r[3] for r in funds],[6,None])
         self.assertEqual(overview[-1]['sample'],2)
-        self.assertIn('U.S.-listed ETFs',home('en','en/',overview,None,''))
+        prices={'dates':['2026-11-26','2026-11-27'],'rows':{'US:ETF:AAA':{'values':[0,[100,102]]}}}
+        markup=home('en','en/',overview,None,'',prices=prices)
+        self.assertIn('U.S.-listed ETFs',markup)
+        self.assertIn('U.S. ETFs by exposure',markup)
+        self.assertIn('+2.00%',markup)
+        self.assertIn('Total return index, up to five sessions',markup)
+        self.assertIn('class="neutral">—</strong>',markup)
         self.assertIn('hreflang="x-default"',alternates())

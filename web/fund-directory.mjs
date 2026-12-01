@@ -36,18 +36,18 @@ function stored(key,fallback) {
   catch {return fallback;}
 }
 function tone(value) {return value>0?'positive':value<0?'negative':'neutral';}
-function cash(value,unit,compact=true,signed=true) {
+function cash(value,unit,compact=true,signed=true,withUnit=true) {
   if(!Number.isFinite(value)) return '—';
   const prefix=value<0?'−':value>0&&signed?'+':'';
   const amount=Math.abs(value);
   if (ja&&compact) {
-    const currency=unit==='USD'?'米ドル':'台湾ドル';
+    const currency=withUnit?(unit==='USD'?'米ドル':'台湾ドル'):'';
     if(amount>=1e8) return `${prefix}${text.format(amount/1e8)}億${currency}`;
     if(amount>=1e4) return `${prefix}${text.format(amount/1e4)}万${currency}`;
     return `${prefix}${text.format(amount)}${currency}`;
   }
   const scale=compact?[ [1e9,'B'],[1e6,'M'],[1e3,'K'] ].find(([v])=>amount>=v):null;
-  return `${prefix}${text.format(scale?amount/scale[0]:amount)}${scale?.[1]||''} ${unit}`;
+  return `${prefix}${text.format(scale?amount/scale[0]:amount)}${scale?.[1]||''}${withUnit?` ${unit}`:''}`;
 }
 const percent=(value)=>Number.isFinite(value)?`${value>0?'+':''}${text.format(value)}%`:'—';
 const folded=(value)=>value.normalize('NFKC').toLocaleLowerCase(locale);
@@ -91,12 +91,13 @@ function miniChart(values,mode,title,dates) {
   return chart;
 }
 
-function metric(label,formatted,value,cls='') {
+function metric(label,formatted,value,cls='',currency=null) {
   const box=make('span',undefined,`directory-metric ${cls}`);
   const display=make('b',formatted,tone(value));
   if(Number.isFinite(value)) display.dataset.value=value;
   else display.setAttribute('aria-label',absent);
   box.append(make('small',label),display);
+  if(currency&&Number.isFinite(value)) box.append(make('span',currency,'directory-unit'));
   return box;
 }
 
@@ -106,16 +107,19 @@ function line(row, market, info, chartMode, saved, toggle) {
   const name=make('span',undefined,'directory-ident');
   const seen=info.flowDay ? `${t('フロー','Flow')} ${info.flowDay}` : info.quote ? `${t('終値','Close')} ${info.quote.day}` :
     info.nav ? `NAV ${info.nav[0]}` : t('観測日未収録','Observation unavailable');
-  name.append(make('b',row.ticker),make('strong',ja?(row.ja||row.name):row.name),
-              make('small',`${venues[row.venue]} · ${seen}`));
+  const code=make('span',undefined,'directory-code');
+  code.append(make('b',row.ticker),make('span',row.venue,'directory-venue-code'));
+  name.append(code,make('strong',ja?(row.ja||row.name):row.name),
+              make('small',`${venues[row.venue]} · ${seen}`,'directory-observed'));
   if(ja&&row.ja&&row.ja!==row.name) name.append(make('small',row.name,'directory-official'));
   const caption=chartMode==='flow'?t('推定純フロー','Estimated net flow'):row.quotes?t('終値','Close'):t('総収益指数','Total return index');
-  const chart=make('span',undefined,'directory-spark');chart.append(make('small',caption));
+  const chart=make('span',undefined,`directory-spark ${chartMode==='price'?tone(info.change):''}`);
+  chart.append(make('small',caption));
   const start=info.window.left,end=info.window.right;
   const chartStart=start===end?Math.max(0,end-19):start;
   chart.append(miniChart(seriesWindow(chartMode==='flow'?row.flow:info.prices,chartStart,end),chartMode,caption,market.dates.slice(chartStart,end+1)));
   const amount=info.quote?.value??info.nav?.[1];
-  summary.append(name,metric(t('純フロー','Net flow'),cash(info.total,market.currency),info.total,'directory-flow'),
+  summary.append(name,metric(t('純フロー','Net flow'),cash(info.total,market.currency,true,true,false),info.total,'directory-flow',market.currency),
     metric(t('純資産','Net assets'),cash(info.assets?.value,market.currency,true,false),info.assets?.value,'directory-assets'),
     metric(t('流入率','Flow rate'),percent(info.rate),info.rate,'directory-rate'),
     metric(t('騰落率','Return'),percent(info.change),info.change,'directory-return'),
@@ -129,6 +133,7 @@ function line(row, market, info, chartMode, saved, toggle) {
     const list=make('dl');
     const set=(label,value)=>{list.append(make('dt',label),make('dd',value??absent));};
     set(t('正式名称','Reported name'),row.name);
+    set(t('上場市場・最終観測','Venue and latest observation'),`${venues[row.venue]} · ${seen}`);
     set(t('投資対象の日本語説明','Japanese exposure description'),row.ja??t('投資対象未確認','Exposure description unverified'));
     row.facets.forEach((facet,i)=>set(Object.values(labels)[i],facet?.[ja?1:2]));
     set(t('期間の観測日','Period observations'),`${info.count}/${Math.max(0,end-start+1)}`);

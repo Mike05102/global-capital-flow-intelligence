@@ -7,13 +7,11 @@ from gcfi.etf_source import CREDIT, LICENSE
 from gcfi.names import THEMES
 from gcfi.taiwan import CREDIT as TAIWAN_SOURCES
 from gcfi.tpex_flows import ASSETS as TPEX_ASSETS, WATCH as TPEX_NAMES
-from gcfi.world_markets import ASSETS, INDUSTRIES, REGION_CODES
+from gcfi.world_markets import ASSETS, ETF_REGIONS, INDUSTRIES, REGION_CODES
 
 FILE = 'fund-directory.json'
 PRICES = 'fund-directory-prices.json'
 HISTORY = 400
-REGIONS = {'北米':'North America','中南米':'Latin America','アジア太平洋':'Asia Pacific','欧州':'Europe',
-           '新興国横断':'Emerging markets','世界横断':'Global'}
 COUNTRIES = {'米国':'United States','カナダ':'Canada','メキシコ':'Mexico','ブラジル':'Brazil','日本':'Japan',
              '台湾':'Taiwan','韓国':'South Korea','中国':'China','インド':'India','豪州':'Australia'}
 FIELDS = ('country','region','industry','subsector','asset','theme','manager')
@@ -53,7 +51,7 @@ def facets(meta):
     country, region, industry, sub, asset = (meta.get(key) for key in ('country_ja','region_ja','sector_ja','segment_ja','asset_ja'))
     theme, manager = meta.get('theme'),meta.get('issuer')
     segment = (theme if meta.get('segment_basis')=='提供元テーマ' else meta.get('segment')) or theme
-    entries = ((country,COUNTRIES.get(country,country),REGION_CODES.get(country)),(region,REGIONS.get(region,region),None),
+    entries = ((country,COUNTRIES.get(country,country),REGION_CODES.get(country)),(region,ETF_REGIONS.get(region,region),None),
                (industry,INDUSTRIES.get(industry,industry),None),(sub,segment.replace('-',' ').title() if segment else sub,None),
                (asset,ASSETS.get(asset,asset),None),(THEMES.get(theme,sub or theme),theme.replace('-',' ').title() if theme else None,None),
                (manager,manager,None))

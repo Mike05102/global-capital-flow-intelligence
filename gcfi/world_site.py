@@ -48,7 +48,8 @@ def html(lang, path, title, desc, body, *, alternate=None, image=None, meta='', 
 def header(root, lang, alternate, page):
     ja=lang=='ja'
     home=root if ja else root+'en/'
-    return (f'<header class="terminal-shell"><div class="world-header"><a class="world-brand" href="{home}"><span aria-hidden="true">↗</span> GCFI</a>'
+    return (f'<header class="terminal-shell"><div class="world-header"><div class="terminal-brand"><a class="world-brand" href="{home}"><span aria-hidden="true">↗</span> GCFI</a>'
+            '<span class="terminal-brand-caption">Global Capital Flow Intelligence</span></div>'
             f'<a class="lang" href="{alternate}" hreflang="{"en" if ja else "ja"}" '
             f'data-language="{"en" if ja else "ja"}">{"EN" if ja else "日本語"}</a></div>'
             +terminal_site.nav(root,lang,page)+'</header>')
@@ -62,7 +63,7 @@ def footer(root, lang):
     return '<footer class="world-footer"><b>GCFI</b>' + ''.join(f'<a href="{root+path}">{label}</a>' for path,label in links) + '</footer>'
 
 
-def home(lang,path,overview,image,meta,board=None):
+def home(lang,path,overview,image,meta,board=None,*,prices=None,status=None):
     ja=lang=='ja'
     root='./' if ja else '../'
     t=lambda j,e: j if ja else e
@@ -86,8 +87,12 @@ def home(lang,path,overview,image,meta,board=None):
     locale='' if ja else 'en/'
     atlas=atlas_site.atlas(ja)
     trends=atlas_site.trends(ja)
-    body=header(root,lang,('./en/' if ja else '../'),path)+f'''<main class="world-main" id="overview">
-<section class="hero" aria-labelledby="home-title"><div class="hero-top"><div><h1 id="home-title">{title}</h1></div></div>{motion}{terminal_site.pulse(overview,ja)}</section>
+    dashboard=terminal_site.dashboard(overview,root+locale,prices or {},ja,status)
+    body=header(root,lang,('./en/' if ja else '../'),path)+f'''<main class="world-main terminal-home" id="overview">
+<section class="hero" aria-labelledby="home-title"><div class="hero-top"><div>
+<h1 id="home-title">{t('世界の資金フロー','Global capital flows')}</h1>
+<p class="terminal-intro">{t('米国上場ETFの直近データから、お金の集まる先を把握。','See where money is moving in the latest U.S.-listed ETF data.')}</p></div></div>
+{dashboard}{motion}</section>
 {atlas}
 <div class="motion-panel-grid">{panels}</div>
 <section class="world-section" id="top-five"><div class="section-title"><h2>{t('資金ランキング','Flow rankings')}</h2><span id="rank-date"></span></div><div id="top-rank" class="rank-pair"></div></section>
@@ -326,7 +331,7 @@ def directory_page(output,lang):
     title='ファンド一覧' if ja else 'Fund directory'
     desc='収録済みETFのフロー、純資産、価格を検索・比較。' if ja else 'Search and compare fund flows, net assets and ETF price data.'
     page=header(root,lang,root+routes[1 if ja else 0],target)
-    page+=f'<main class="world-main">{terminal_site.directory(ja)}</main>'+footer(root,lang)
+    page+=f'<main class="world-main terminal-directory">{terminal_site.directory(ja)}</main>'+footer(root,lang)
     dist.document(output,Path(target),html(lang,target,title+' | GCFI',desc,page,alternate=routes,
                                            interactive=True,modules=('fund-directory.mjs',)))
     return target
@@ -400,6 +405,7 @@ def export(output, etfs, markets):
     dist.write_json(output/'world-briefing.json',{'schema':1,'status':etfs['source_state'],'sessions':overview})
     dist.write_json(output/'world-funds.json',{'as_of':overview[-1]['date'],'rows':funds})
     fund_directory.export(output,etfs,markets)
+    prices=json.loads((output/fund_directory.PRICES).read_bytes())
     original=(output/'index.html').read_text(encoding='utf-8')
     meta=''.join(re.findall(r'<meta name="(?:google-site-verification|msvalidate\.01)" content="[^"<>]+">',original))
     original=re.sub(r'<link rel="canonical" href="[^"<>]+">','<meta name="robots" content="noindex,follow">',original,count=1)
@@ -412,7 +418,8 @@ def export(output, etfs, markets):
     dist.write_json(output/rotation.FILE,board)
     new_routes={}
     for lang,path in [('ja',''),('en','en/')]:
-        dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else '',board))
+        dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else '',board,
+                                           prices=prices,status=etfs['source_state']))
         new_routes[directory_page(output,lang)]=overview[-1]['retrieved_at']
         for kind,(route,ja,en) in rotation_site.ROUTES.items():
             target=path+route

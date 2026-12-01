@@ -55,14 +55,21 @@ def check_distribution(context, base):
 
 
 def check_world(browser, options, base):
-    for locale, title in [('ja-JP','世界のお金は、いまどこへ？'),('en-US','Where is money moving?')]:
+    for locale, title in [('ja-JP','世界の資金フロー'),('en-US','Global capital flows')]:
         context=browser.new_context(**options, locale=locale, reduced_motion='reduce')
         page=context.new_page()
         errors=[]
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto(base)
         expect(page.get_by_role('heading',name=title)).to_be_visible()
-        expect(page.locator('.motion-headline')).to_be_in_viewport()
+        expect(page.locator('#terminal-pulse')).to_be_in_viewport()
+        expect(page.locator('.quick-rank.in li').first).to_be_in_viewport()
+        expect(page.locator('.quick-rank.out li').first).to_be_in_viewport()
+        left, right = [page.locator(f'.quick-rank.{side}').bounding_box() for side in ('in','out')]
+        assert left['y']==right['y'] and left['x']+left['width']<=right['x']
+        expect(page.locator('.quick-funds li')).to_have_count(6)
+        expect(page.locator('.quick-allocations li').first).to_be_visible()
+        expect(page.locator('.motion-headline')).to_be_visible()
         expect(page.locator('.motion-signals > div')).to_have_count(2)
         expect(page.locator('#motion-play')).to_have_attribute('aria-pressed','false')
         page.locator('#motion-play').tap()
@@ -170,7 +177,7 @@ def check_world(browser, options, base):
         expect(page.locator('#fund-list button')).to_have_count(0)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), locale
         page.locator('a[data-language]').first.tap()
-        expect(page.get_by_role('heading',name='Where is money moving?' if locale=='ja-JP' else '世界のお金は、いまどこへ？')).to_be_visible()
+        expect(page.get_by_role('heading',name='Global capital flows' if locale=='ja-JP' else '世界の資金フロー')).to_be_visible()
         if locale=='en-US' and context.request.get(base+'en/watch/').ok:
             page.goto(base+'en/flows/country/japan/')
             page.get_by_role('button',name='Add to watchlist').tap()

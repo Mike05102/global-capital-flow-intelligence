@@ -875,13 +875,18 @@ INDUSTRIES = {'情報技術':'Technology','医療':'Health care','金融':'Finan
 ASSETS = {'株式':'Equity','債券':'Fixed income','商品':'Commodities','暗号資産':'Crypto assets','複合資産':'Allocation'}
 
 
+ETF_REGIONS = {'北米':'North America','中南米':'Latin America','アジア太平洋':'Asia Pacific','欧州':'Europe',
+               '新興国横断':'Emerging markets','世界横断':'Global'}
+
+
 def frames(etfs):
     """Precompute the top groups and matched-cohort changes for each ETF session."""
     catalog=etfs['labels']
     last={}
-    scopes={'country':('country_ja','country_ja'),'sector':('sector_ja','sector'),
+    scopes={'country':('country_ja','country_ja'),'region':('region_ja','region_ja'),'sector':('sector_ja','sector'),
             'subsector':('segment_ja','segment'),'theme':('theme','theme'),'asset':('asset_ja','asset'),
             'manager':('issuer','issuer')}
+    translations={'country':REGION_CODES,'region':ETF_REGIONS,'sector':INDUSTRIES,'asset':ASSETS}
     result=[]
     latest_funds=[]
     history={}
@@ -906,7 +911,8 @@ def frames(etfs):
                     en=label.get('theme')
                 if not ja and not en:
                     continue
-                en = REGION_CODES.get(ja,en) if dim=='country' else INDUSTRIES.get(ja,en) if dim=='sector' else ASSETS.get(ja,en) if dim=='asset' else en
+                if dim in translations:
+                    en=translations[dim].get(ja,en)
                 if en:
                     en=en.replace('-',' ').capitalize() if dim in ('theme','subsector') else en
                 row=amounts[dim,ja or en,en or ja]
