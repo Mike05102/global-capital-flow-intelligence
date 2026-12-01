@@ -361,7 +361,7 @@ ActionsのPython 110件、JavaScript 10件、iPhone 13 WebKit縦横、GitHub Pag
 
 | ID | 実装状況 | 実装ファイル | データソース | 実データ取得 | 検証結果 | 本番稼働 | 未解決課題 | 判定根拠 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| G15-01 | 一部 | `gcfi/atlas_site.py`、`web/atlas.mjs`、`web/etf-overview.mjs` | ETFIQ・既存保有明細 | 実データで円・日付を描画 | 日英の操作を検査 | 両本番で動作（7e87aee） | 320px限定の修正版公開 | 従来版9824c62の描画と操作を継承 |
+| G15-01 | 完了 | `gcfi/atlas_site.py`、`web/atlas.mjs`、`web/etf-overview.mjs` | ETFIQ・既存保有明細 | 実データで円・日付を描画 | 日英・iPhone縦横と320pxの操作を確認 | 両Pagesで動作（d0fd354） | なし | 円・分類・日付・再生・ランキングと時系列の連動。[GitHub Actionsの本番試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46667147788) |
 | G15-02 | 完了 | `gcfi/world_site.py`、`web/world.mjs` | ETFIQ・各公的統計 | 同一公開データを利用 | 日英の順序、既存分析と動画への導線を照合 | 両本番で動作（7e87aee） | なし | [本番検査](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46617717574) |
 | G15-03 | 一部 | `gcfi/data.py`、`gcfi/world_markets.py`、`gcfi/rotation.py`、`web/rotation-ui.mjs` | 米財務省TIC、ECB、財務省、カナダ統計局 | ECB固定構成21か国・相手先19、TIC取引・残高・公表評価変動 | 観測定義と方向を別検査 | 両本番で動作（7e87aee） | 未収録市場・相手先の継続調査 | 残高の接続は無方向。評価額は棒グラフ |
 | G15-04 | 一部 | `gcfi/rotation.py`、`gcfi/world_markets.py`、`web/rotation-ui.mjs` | ETFIQ・SEC・ECB・財務省・OECD | OECD共通基準の四半期46市場・月次韓国、日次週次ETF、月次MMF・欧州投信・日本証券投資、台湾中銀四半期・台湾店頭ETF | AUMがある部分標本の率を区別。台湾中銀Q3の対内−56.62億米ドルと対外＋135.20億米ドルを原表で照合 | 両本番で動作（7e87aee） | 同一定義の月次50・四半期100、現地日次 | IMF PIPは商用再配布に書面許諾が必要。相手先付き取引と横断比較を分離 |
@@ -388,15 +388,17 @@ G15の四半期表示は収録拡充により初期36件を超える。受入試
 
 | ID | 実装状況 | 実装ファイル | データソース | 実データ取得 | 検証結果 | 本番稼働 | 未解決課題 | 判定根拠 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| G16-01 | 一部 | `web/terminal.css`、`gcfi/terminal_site.py` | 公開成果物 | 実データで描画 | 日英・六幅のブラウザー検査 | リリース検査対象 | 承認画像の添付が確認できず、配色と構成の記述を採用 | 変更前後の画面を保存 |
-| G16-02 | 一部 | `gcfi/fund_directory.py`、`web/fund-directory.mjs` | ETFIQ、SEC、TWSE、TPEx、SITCA | 実データで米国3,164、台湾328銘柄を結合 | 対象銘柄と日次フローを原データに照合 | リリース検査対象 | 米国の配布許諾済み終値・NAVが未収録の銘柄は欠測 | 指数、価格、純資産の根拠を表示 |
-| G16-03 | 一部 | `web/fund-directory-model.mjs`、`tests/fund-directory.test.mjs` | 各市場の観測履歴 | 完全な営業日を満たす期間を算出 | 欠測、ゼロ、通貨別順位、検索・タップを検査 | リリース検査対象 | 長期履歴の不足銘柄 | 欠測日を積算に使用しない |
-| G16-04 | 一部 | `gcfi/world_site.py`、`gcfi/terminal_site.py` | 日次ETF推定 | 符号別の観測額を集計 | ブリーフィングと各導線を検査 | リリース検査対象 | 両公開先での最終照合 | 日次・対象市場・推定の表示 |
-| G16-05 | 一部 | `tests/browser_check.py`、`tests/browser_directory.py` | 実データ公開版 | 既存の分析と分離して追加 | 六幅・日英、既存マップの回帰検査 | リリース検査対象 | 両公開先での最終照合 | 既存のセクション順序と旧分析を保持 |
-| G16-06 | 一部 | `gcfi/live_check.py`、`gcfi/audit.py` | GitHub Actions、両Pages | 既存の無料パイプラインを利用 | ZIP容量上限、自動更新と公開検査を使用 | リリース検査対象 | 両公開先での最終照合 | 固定された全要件と公開アセットを検査 |
+| G16-01 | 一部 | `web/terminal.css`、`gcfi/terminal_site.py` | 公開成果物 | 実データで描画 | 日英・六幅のブラウザー検査 | 両Pagesで動作（d0fd354） | 承認画像の添付が確認できず、配色と構成の記述を採用 | 日英・六幅で変更前後の画面72枚を保存 |
+| G16-02 | 一部 | `gcfi/fund_directory.py`、`web/fund-directory.mjs` | ETFIQ、SEC、TWSE、TPEx、SITCA | 米国3,164、台湾証券取引所218、台湾店頭市場110。総収益指数517、終値履歴323、NAV196 | 全収録銘柄のIDと、日次フロー、台湾終値とNAVを公開原データに照合 | 両Pagesで動作（d0fd354） | 米国の配布許諾済み終値・NAVと一部の日本語説明が未収録 | 指数、価格、純資産の根拠を表示 |
+| G16-03 | 一部 | `web/fund-directory-model.mjs`、`tests/fund-directory.test.mjs` | 各市場の観測履歴 | 完全な営業日を満たす期間を算出 | 欠測、ゼロ、任意期間、通貨別順位、検索・絞り込み・お気に入りを検査 | 両Pagesで動作（d0fd354） | 長期履歴の不足銘柄 | 欠測日を積算に使用しない |
+| G16-04 | 完了 | `gcfi/world_site.py`、`gcfi/terminal_site.py` | 日次ETF推定 | 符号別の観測額を集計 | ホームの三指標を日次集計に照合。320pxとPCで日英の全9導線を操作 | 両Pagesで動作（d0fd354） | なし | 集計対象、観測日、推定の表示と、三指標の一致。[GitHub Actionsの本番試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46667147788) |
+| G16-05 | 完了 | `tests/browser_check.py`、`tests/browser_directory.py` | 実データ公開版 | 既存の分析と分離して追加 | 日英の六幅、検索・タップと、iPhone相当縦横の既存機能を回帰検査 | 両Pagesで動作（d0fd354） | なし | 旧マップ、地域・資産、世界統計、分析517本、日英動画、72枚の比較画像。[GitHub Actionsの本番試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46667147788) |
+| G16-06 | 完了 | `gcfi/live_check.py`、`gcfi/audit.py` | GitHub Actions、両Pages | 既存の無料パイプラインを利用 | 変更前後72枚、主要データ・表示アセット13点、GA4・AdSense・検索確認を照合 | 両Pagesで動作（d0fd354） | なし | 両Pagesの同一リビジョンと生成日時、127件の自動テスト、既存無料枠停止条件。[GitHub Actionsの本番試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46667147788) |
 
 前回の幅320px英語フィルター修正 `79ca612` は無料枠が空いた後の手動再実行で公開した。両Pagesで同じ生成時刻 2026-12-01 14:03:07 UTC を確認済み。G16の一覧とナビゲーションは既存の動的マップとは独立した追加である。 [前回修正版の実行記録](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46662195347)
 
 市場別に観測の最終日が異なるため、任意期間の終了日が対象市場の収録最終日を超える場合、期間累計と騰落率は欠測として表示する。実データの日次照合に加え、期間の末尾が未収録の場合を単体試験に追加した。
 
-ファンド一覧の公開検査は標準ライブラリーのみで実行できるようにした。GitHub Pagesに配信済みの `373a9bb` を対象に、公開検査とCloudflare同期だけを再実行する。データ生成時のライブラリー依存は生成処理内にまとめた。
+ファンド一覧の公開検査は標準ライブラリーのみで実行する。初回の `373a9bb` は検査時に生成専用ライブラリーを読み込み、GitHub Pages公開後の検査で止まった。依存を生成処理へ移した `d0fd354` で新規ビルドから公開まで再実行し、両Pagesで同じ生成日時 2026-12-01 14:28:54 UTC と主要13ファイルの一致を確認した。 [GitHub Actionsの本番試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46667147788)
+
+ホームの米国上場ETF日次フローは11月27日観測の2,845本。流入160.51億米ドル、流出89.13億米ドル、差引純流入71.38億米ドルの推定を両サイトの表示と照合した。台湾証券取引所は11月30日、台湾店頭市場は12月1日が最新観測日。従来のフローと価格の分析は517本、20,414組。日英六幅のCloudflare公開版で検索と絞り込みによる一覧の再描画は検査環境で最大25 ms。 日英の一覧は計測を拒否しても操作でき、計測タグへの外部通信が発生しないことを確認した。 [Cloudflare版ファンド一覧](https://global-capital-flow-intelligence.pages.dev/funds/)・[GitHub Pages版ファンド一覧](https://mike05102.github.io/global-capital-flow-intelligence/funds/)
