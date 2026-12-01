@@ -35,6 +35,15 @@ function element(tag, content, klass) {
   return node;
 }
 
+function redrawOnResize(canvas, redraw) {
+  let frame=0;
+  const observer=new ResizeObserver(()=>{
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(redraw);
+  });
+  observer.observe(canvas);
+}
+
 function labelRegion(code) {
   return code === 'U2' ? t('ユーロ圏','Euro area') : region.of(code);
 }
@@ -180,8 +189,8 @@ function film(data, onChange) {
   function resize() {
     const {width,height}=canvas.getBoundingClientRect();
     const density=Math.min(1.6,devicePixelRatio || 1);
-    canvas.width=Math.max(1,Math.round(width*density));
-    canvas.height=Math.max(1,Math.round(height*density));
+    const w=Math.max(1,Math.round(width*density)), h=Math.max(1,Math.round(height*density));
+    if (canvas.width!==w||canvas.height!==h) {canvas.width=w;canvas.height=h;}
     if (context) context.setTransform(density,0,0,density,0,0);
     sizes={width,height};
     draw(0);
@@ -280,7 +289,7 @@ function film(data, onChange) {
     record=data.sessions.find((row)=>row.date===dates.value);
     elapsed=0;phase=0;scene();onChange(record);
   });
-  new ResizeObserver(resize).observe(canvas);
+  redrawOnResize(canvas,resize);
   new IntersectionObserver((entries)=>{
     drawing=entries[0].isIntersecting;
     if (drawing && playing && !raf) raf=requestAnimationFrame(tick);
@@ -419,7 +428,7 @@ function geography(canvas) {
     const marker=hit.filter((point)=>point.choose&&distance(point)<=point.r+6).sort((a,b)=>distance(a)-distance(b))[0];
     marker?.choose();
   });
-  new ResizeObserver(draw).observe(canvas);
+  redrawOnResize(canvas,draw);
   read('world-geography.json').then((outline)=>{base=outline;draw();}).catch(()=>{canvas.hidden=true;});
   return (next)=>{marked=next;draw();};
 }
@@ -842,7 +851,10 @@ function renderFlowPrice(data,focus) {
     const {width,height}=plot.getBoundingClientRect();
     if (!width||!height) return;
     const pixelRatio=Math.min(2,devicePixelRatio||1);
-    plot.width=width*pixelRatio;plot.height=height*pixelRatio;ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+    const w=Math.round(width*pixelRatio), h=Math.round(height*pixelRatio);
+    if (plot.width!==w||plot.height!==h) {plot.width=w;plot.height=h;}
+    ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+    ctx.clearRect(0,0,width,height);
     const xs=Math.max(1,...marks.map(({flow})=>Math.abs(flow))), ys=Math.max(.0001,...marks.map((row)=>Math.abs(row.return)));
     const midX=width/2,midY=height/2;
     ctx.strokeStyle='#4c6a88';ctx.beginPath();ctx.moveTo(midX,19);ctx.lineTo(midX,height-19);ctx.moveTo(16,midY);ctx.lineTo(width-16,midY);ctx.stroke();
@@ -906,7 +918,7 @@ function renderFlowPrice(data,focus) {
       'Typical is the median absolute flow over the prior 20 sessions. The screens above are descriptive research. Money fund vs. equity flows and overseas investor flows vs. local returns require matched histories.'),'caption'));
     draw();
   }
-  new ResizeObserver(draw).observe(plot);
+  redrawOnResize(plot,draw);
   paint();
 }
 
