@@ -207,7 +207,16 @@ def check_world(browser, options, base):
             expect(page.locator('#flow-price-panel h3')).to_contain_text('SOXX')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), locale
         page.set_viewport_size({'width':320,'height':670})
-        page.wait_for_function('document.documentElement.scrollWidth <= innerWidth')
+        try:
+            page.wait_for_function('document.documentElement.scrollWidth <= innerWidth',timeout=8000)
+        except Exception:
+            print(locale,page.evaluate("""() => ({
+              width: innerWidth, scroll: document.documentElement.scrollWidth,
+              offenders: [...document.querySelectorAll('main *')].filter(element =>
+                !element.closest('.world-scroll') && element.getBoundingClientRect().right > innerWidth + 1
+              ).slice(0,16).map(element => [element.tagName, element.id, element.className.baseVal || element.className])
+            })"""),flush=True)
+            raise
         assert not errors, (locale,errors)
         context.close()
 

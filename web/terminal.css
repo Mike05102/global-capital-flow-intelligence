@@ -84,6 +84,25 @@ body { background: radial-gradient(ellipse at 64% -12%,#132639,transparent 36rem
 .terminal-home, .terminal-directory { padding-top: clamp(.85rem,2.4vw,1.9rem); }
 .world-controls > label { min-width: 0; max-width: 100%; }
 .world-controls select { min-width: 0; text-overflow: ellipsis; }
+#flow-price-panel .world-controls {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: end;
+}
+#flow-price-panel .world-controls > label {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .2rem;
+  overflow: hidden;
+}
+#flow-price-panel .world-controls select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  #flow-price-panel .world-controls { grid-template-columns: minmax(0,1fr); }
+}
 .terminal-home .hero-top { padding-bottom: .6rem; }
 .terminal-home .hero-top h1 { font-size: clamp(1.78rem,5.2vw,3.7rem); line-height: 1.16; letter-spacing: -.04em; }
 .terminal-intro { margin-top: .25rem; color: #afc3d4; font-size: .84rem; }
