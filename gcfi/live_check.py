@@ -8,7 +8,7 @@ from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from gcfi import distribution, priority_etf, rotation, world_site
+from gcfi import distribution, fund_directory, priority_etf, rotation, world_site
 
 
 def verify_world_home(home, fetch, etfs):
@@ -53,6 +53,11 @@ def verify_world_home(home, fetch, etfs):
             data=fetch(record['path'])
             if b'ftyp' not in data[:64] or sha256(data).hexdigest()!=record['sha256']:
                 raise ValueError('Bilingual flow overview media hash mismatch')
+    if b'id="terminal-pulse"' in home:
+        if b'id="terminal-pulse"' not in english or any(b'id="fund-directory"' not in fetch(path) for path in ('funds/','en/funds/')):
+            raise ValueError('Bilingual fund directory route is missing')
+        fund_directory.verify(json.loads(fetch(fund_directory.FILE)),json.loads(fetch(fund_directory.PRICES)),
+                              etfs,json.loads(fetch('taiwan-market.json')))
 
 
 def verify_live(base, revision):

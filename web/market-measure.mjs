@@ -3,6 +3,12 @@ export const LATEST = 'latest';
 const observed = (point) => Number.isFinite(point?.value);
 export const reportingArea = (row) => row.counterparty || row.market;
 
+export function flowAssetRange(value,rate,minimum=.02) {
+  if (!value || !Number.isFinite(rate) || Math.abs(rate)<minimum || Math.sign(value)!==Math.sign(rate)) return null;
+  const numerator=100*Math.abs(value), rounded=Math.abs(rate);
+  return [numerator/rounded,numerator/(rounded+.005),numerator/(rounded-.005)];
+}
+
 export function marketObservations(series, day = LATEST) {
   return series.map((row) => ({row, point: day === LATEST ? row.points.findLast(observed)
     : row.points.find((point) => point.observed_on === day && observed(point))}));

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as xml
 
-from gcfi import atlas_site, distribution as dist, rotation, rotation_site, world_markets
+from gcfi import atlas_site, distribution as dist, fund_directory, rotation, rotation_site, terminal_site, world_markets
 
 PRIMARY = world_markets.PRIMARY
 HOME_ORDER = ('motion-screen','flow-atlas','regional-flows','asset-rotation','top-five','shift','atlas-history',
@@ -21,7 +21,8 @@ def alternates(ja='', en='en/'):
                    for lang, path in [('ja',ja),('en',en),('x-default',ja)])
 
 
-def html(lang, path, title, desc, body, *, alternate=None, image=None, meta='', interactive=False, structured=None, distribution=False):
+def html(lang, path, title, desc, body, *, alternate=None, image=None, meta='', interactive=False, structured=None,
+         distribution=False, modules=()):
     root='../' * path.count('/') or './'
     ja=lang=='ja'
     headline=h(title)
@@ -36,19 +37,21 @@ def html(lang, path, title, desc, body, *, alternate=None, image=None, meta='', 
         script+=f'<script type="module" src="{root}rotation-ui.mjs"></script>'
     if distribution:
         script+=f'<script type="module" src="{root}distribution.mjs"></script>'
+    script+=''.join(f'<script type="module" src="{root}{module}"></script>' for module in modules)
     return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">'
-            f'<title>{headline}</title>{head}{meta}<link rel="stylesheet" href="{root}world.css">{script}'
+            f'<title>{headline}</title>{head}{meta}<link rel="stylesheet" href="{root}world.css">'
+            f'<link rel="stylesheet" href="{root}terminal.css">{script}'
             f'</head><body data-root="{root}" data-public="{canonical}">{body}</body></html>')
 
 
-def header(root, lang, alternate):
+def header(root, lang, alternate, page):
     ja=lang=='ja'
     home=root if ja else root+'en/'
-    return (f'<header class="world-header"><a class="world-brand" href="{home}"><span aria-hidden="true">↗</span> GCFI</a>'
-            f'<nav aria-label="{"サイト案内" if ja else "Site navigation"}"><a href="{home}#markets">{"世界市場" if ja else "Markets"}</a>'
-            f'<a href="{home}#funds">{"ファンド" if ja else "Funds"}</a><a class="lang" href="{alternate}" '
-            f'hreflang="{"en" if ja else "ja"}" data-language="{"en" if ja else "ja"}">{"EN" if ja else "日本語"}</a></nav></header>')
+    return (f'<header class="terminal-shell"><div class="world-header"><a class="world-brand" href="{home}"><span aria-hidden="true">↗</span> GCFI</a>'
+            f'<a class="lang" href="{alternate}" hreflang="{"en" if ja else "ja"}" '
+            f'data-language="{"en" if ja else "ja"}">{"EN" if ja else "日本語"}</a></div>'
+            +terminal_site.nav(root,lang,page)+'</header>')
 
 
 def footer(root, lang):
@@ -83,8 +86,8 @@ def home(lang,path,overview,image,meta,board=None):
     locale='' if ja else 'en/'
     atlas=atlas_site.atlas(ja)
     trends=atlas_site.trends(ja)
-    body=header(root,lang,('./en/' if ja else '../'))+f'''<main class="world-main" id="overview">
-<section class="hero" aria-labelledby="home-title"><div class="hero-top"><div><h1 id="home-title">{title}</h1></div></div>{motion}</section>
+    body=header(root,lang,('./en/' if ja else '../'),path)+f'''<main class="world-main" id="overview">
+<section class="hero" aria-labelledby="home-title"><div class="hero-top"><div><h1 id="home-title">{title}</h1></div></div>{motion}{terminal_site.pulse(overview,ja)}</section>
 {atlas}
 <div class="motion-panel-grid">{panels}</div>
 <section class="world-section" id="top-five"><div class="section-title"><h2>{t('資金ランキング','Flow rankings')}</h2><span id="rank-date"></span></div><div id="top-rank" class="rank-pair"></div></section>
@@ -101,6 +104,7 @@ def home(lang,path,overview,image,meta,board=None):
 <div class="world-tabs" id="market-tabs" role="group" aria-label="{t('データの種類','Data type')}"></div>
 <p class="caption" id="market-scope">{shortcut}</p><div class="world-controls"><label>{t('国・地域・銘柄','Market or fund')} <input id="market-search" type="search"></label><label>{t('期間','Period')} <select id="market-period"></select></label><label id="market-direction-label">{t('方向','Direction')} <select id="market-direction"></select></label><label id="market-instrument-label">{t('ファンドの種類','Fund type')} <select id="market-instrument"></select></label></div><p id="market-counts" class="caption" role="status"></p><div class="global-map"><canvas id="geo-market" aria-hidden="true"></canvas><p class="caption">{t('円は統計の対象市場と金額の大きさを表します。','Circles mark the reporting market and the size of its figure.')} · <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a></p></div><div id="market-grid" class="market-grid"></div><div id="market-detail" class="market-detail" aria-live="polite"></div><section id="market-compare" class="market-compare" hidden></section></section>
 <section class="world-section" id="home-videos"><h2>{t('動画・履歴再生','Videos and replays')}</h2>
+<div class="detail-links"><a href="{root}{locale}share/">{t('配信動画・共有素材','Videos and share assets')}</a><a href="{root}{locale}flows/">{t('資金フローレポート','Flow reports')}</a></div>
 {rotation_site.media(ja,root) if board else ""}</section>
 <details class="world-section world-glossary" id="archive-film"><summary>{t('ETFの過去データをアニメーションで見る','Replay historical ETF flows')}</summary>{preview}
 <div class="film" id="world-film"><canvas id="flow-film" aria-hidden="true"></canvas>
@@ -109,7 +113,7 @@ def home(lang,path,overview,image,meta,board=None):
 <div class="film-player"><div id="film-stages" role="group" aria-label="{t('場面', 'Scenes')}">{buttons}</div>
 <div class="film-controls"><button type="button" id="film-play" aria-pressed="false">{t('再生', 'Play')}</button><label>{t('観測日', 'Observation')} <select id="film-date" disabled></select></label></div></div>
 <div class="film-progress" aria-hidden="true"><span id="film-progress"></span></div><p class="caption">{cap}</p></details>
-<section class="world-section" id="funds"><div class="section-title"><h2>{t('ファンド別の資金フロー','Capital flows by fund')}</h2><span id="fund-count"></span></div><div class="world-controls"><label>{t('銘柄コード・名称','Ticker or fund name')} <input id="fund-search" type="search" placeholder="SOXX"></label><label>{t('並べ替え','Sort')} <select id="fund-order"><option value="absolute">{t('金額の大きさ','Flow magnitude')}</option><option value="in">{t('流入順','Inflows')}</option><option value="out">{t('流出順','Outflows')}</option><option value="rate">{t('流入率順','Flow rate')}</option></select></label></div><div id="fund-list" class="world-rank"></div><button id="fund-more" type="button" hidden>{t('さらに表示','Show more')}</button><div id="fund-detail" class="market-detail" aria-live="polite"></div></section>
+<section class="world-section" id="funds"><div class="section-title"><h2>{t('ファンド別の資金フロー','Capital flows by fund')}</h2><span id="fund-count"></span><a href="{root}{locale}funds/">{t('ファンド一覧で比較','Compare in the fund directory')}</a></div><div class="world-controls"><label>{t('銘柄コード・名称','Ticker or fund name')} <input id="fund-search" type="search" placeholder="SOXX"></label><label>{t('並べ替え','Sort')} <select id="fund-order"><option value="absolute">{t('金額の大きさ','Flow magnitude')}</option><option value="in">{t('流入順','Inflows')}</option><option value="out">{t('流出順','Outflows')}</option><option value="rate">{t('流入率順','Flow rate')}</option></select></label></div><div id="fund-list" class="world-rank"></div><button id="fund-more" type="button" hidden>{t('さらに表示','Show more')}</button><div id="fund-detail" class="market-detail" aria-live="polite"></div></section>
 <section class="world-section" id="details"><div class="section-title"><h2>{t('詳細分析','Detailed analysis')}</h2></div><div class="detail-links">
 <a href="{root}{'analysis/' if ja else 'en/analysis/'}"><b>{t('分析ターミナル','Analysis terminal')}</b><span>{t('時系列、価格、資金波及、統計を確認','Fund history, returns, equity exposure and validation')}</span></a>
 <a href="{root}{'flows/' if ja else 'en/flows/'}"><b>{t('国・産業・ファンド別のレポート','Country, industry and fund reports')}</b><span>{t('観測履歴、比較、出典、埋め込み','History, comparisons, sources and charts')}</span></a>
@@ -127,7 +131,7 @@ def home(lang,path,overview,image,meta,board=None):
 def write_page(output, lang, path, title, desc, body, alternate, *, image=None, structured=None, distribution=False):
     root='../'*path.count('/')
     opposite=alternate[1 if lang=='ja' else 0]
-    dist.document(output,Path(path),html(lang,path,title,desc,header(root,lang,root+opposite)+
+    dist.document(output,Path(path),html(lang,path,title,desc,header(root,lang,root+opposite,path)+
                   f'<main class="world-main world-article">{body}</main>'+footer(root,lang),
                   alternate=alternate,image=image,structured=structured,distribution=distribution))
 
@@ -307,11 +311,25 @@ def analytical_pages(output):
 <section id="flow-price-panel"><h2>{'Fund flows and returns' if en else '資金フローと価格の4象限'}</h2><div id="flow-price-result" aria-live="polite"></div></section>
 <section><h2>{'Fund history and returns' if en else 'ファンドのフロー履歴と価格指数'}</h2>
 <div class="world-controls"><label>{'Ticker' if en else '銘柄コード'} <input id="analysis-ticker" type="search" value="SOXX"></label><button type="button" id="analysis-go">{'Show fund' if en else '表示'}</button></div><div id="analysis-result" class="market-detail" aria-live="polite"></div></section>
-<section><h2>{'Estimated stock exposure' if en else '個別株への推定配分'}</h2><div id="analysis-equity" class="world-rank"></div></section>
+<section id="stocks"><h2>{'Estimated stock exposure' if en else '個別株への推定配分'}</h2><div id="analysis-equity" class="world-rank"></div></section>
 <section><h2>{'Pattern research and independent validation' if en else 'パターン研究・独立検証'}</h2><div id="analysis-research" class="research"></div></section>
 <p><a href="{root}analysis.html#detail-analysis">{legacy}</a></p><p id="world-state" role="status"></p>'''
-        dist.document(output,Path(path),html(lang,path,title+' | GCFI',desc,header(root,lang,root+('analysis/' if en else 'en/analysis/'))+
+        dist.document(output,Path(path),html(lang,path,title+' | GCFI',desc,header(root,lang,root+('analysis/' if en else 'en/analysis/'),path)+
             f'<main class="world-main world-article">{body}</main>'+footer(root,lang),alternate=('analysis/','en/analysis/'),interactive=True))
+
+
+def directory_page(output,lang):
+    ja=lang=='ja'
+    routes=(terminal_site.ROUTE,'en/'+terminal_site.ROUTE)
+    target=routes[0 if ja else 1]
+    root='../'*target.count('/')
+    title='ファンド一覧' if ja else 'Fund directory'
+    desc='収録済みETFのフロー、純資産、価格を検索・比較。' if ja else 'Search and compare fund flows, net assets and ETF price data.'
+    page=header(root,lang,root+routes[1 if ja else 0],target)
+    page+=f'<main class="world-main">{terminal_site.directory(ja)}</main>'+footer(root,lang)
+    dist.document(output,Path(target),html(lang,target,title+' | GCFI',desc,page,alternate=routes,
+                                           interactive=True,modules=('fund-directory.mjs',)))
+    return target
 
 
 def english_share(output):
@@ -381,6 +399,7 @@ def export(output, etfs, markets):
         raise ValueError('No observed ETF session for the home page')
     dist.write_json(output/'world-briefing.json',{'schema':1,'status':etfs['source_state'],'sessions':overview})
     dist.write_json(output/'world-funds.json',{'as_of':overview[-1]['date'],'rows':funds})
+    fund_directory.export(output,etfs,markets)
     original=(output/'index.html').read_text(encoding='utf-8')
     meta=''.join(re.findall(r'<meta name="(?:google-site-verification|msvalidate\.01)" content="[^"<>]+">',original))
     original=re.sub(r'<link rel="canonical" href="[^"<>]+">','<meta name="robots" content="noindex,follow">',original,count=1)
@@ -394,6 +413,7 @@ def export(output, etfs, markets):
     new_routes={}
     for lang,path in [('ja',''),('en','en/')]:
         dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else '',board))
+        new_routes[directory_page(output,lang)]=overview[-1]['retrieved_at']
         for kind,(route,ja,en) in rotation_site.ROUTES.items():
             target=path+route
             title=ja if lang=='ja' else en
@@ -438,6 +458,9 @@ def verify(output):
     markets=json.loads((output/world_markets.FILE).read_bytes())
     briefing=json.loads((output/'world-briefing.json').read_bytes())
     funds=json.loads((output/'world-funds.json').read_bytes())
+    fund_directory.verify(json.loads((output/fund_directory.FILE).read_bytes()),
+                          json.loads((output/fund_directory.PRICES).read_bytes()),
+                          json.loads((output/'etf-open.json').read_bytes()),json.loads((output/'taiwan-market.json').read_bytes()))
     index=json.loads((output/'discovery.json').read_bytes())
     if markets['schema']!='gcfi-world-markets-v1' or len(markets['markets'])!=len(set(markets['markets'])):
         raise ValueError('Invalid world market catalogue')
@@ -464,6 +487,8 @@ def verify(output):
         if (f'<html lang="{lang}">' not in page or f'href="{PRIMARY+route}"' not in page or 'flow-film' not in page
                 or sections[0]<0 or sections!=sorted(set(sections))):
             raise ValueError('Bilingual world market home is incomplete')
+        if 'id="terminal-pulse"' not in page or 'id="fund-directory"' not in (output/route/'funds/index.html').read_text():
+            raise ValueError('Bilingual fund dashboard is incomplete')
     relation=json.loads((output/'flow-price.json').read_bytes())
     rotation_board=json.loads((output/rotation.FILE).read_bytes())
     rotation.verify(rotation_board,funds['as_of'],json.loads((output/rotation.REPLAY).read_bytes()))

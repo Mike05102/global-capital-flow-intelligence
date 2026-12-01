@@ -7,6 +7,8 @@ from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_directory import check_directory
+
 
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, _format, *_args):
@@ -192,6 +194,7 @@ def check_world(browser, options, base):
 def check(base_url):
     with sync_playwright() as driver:
         browser = driver.webkit.launch()
+        check_directory(browser,base_url)
         phone = driver.devices['iPhone 13']
         narrow=dict(phone,viewport={'width':320,'height':670},screen={'width':320,'height':670})
         with browser.new_context(**narrow,locale='en-US',reduced_motion='reduce') as context:

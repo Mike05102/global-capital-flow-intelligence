@@ -943,6 +943,8 @@ def frames(etfs):
                 outliers.append({'fund':row[:6],'multiple':multiple,'baseline':typical,'sample':len(sample_flow)})
         result.append({'date':session['date'],'source':session['source'],'published_at':session.get('published_at'),
                        'retrieved_at':session['retrieved_at'],'sample':len(funds),'net':fsum(value for value,_ in current.values()),
+                       'gross_in':fsum(value for value,_ in current.values() if value>0),
+                       'gross_out':fsum(value for value,_ in current.values() if value<0),
                        'groups':groups,'leaders':sample,'change':sorted((row for row in funds if row[3] is not None),
                                                                        key=lambda row:-abs(row[3]))[:5],
                        'anomalies':sorted(outliers,key=lambda item:-abs(item['fund'][2]))[:5],

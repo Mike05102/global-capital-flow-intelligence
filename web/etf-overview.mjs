@@ -1,3 +1,5 @@
+import {flowAssetRange} from './market-measure.mjs';
+
 const $ = (id) => document.getElementById(id);
 const num = new Intl.NumberFormat('ja-JP', {maximumFractionDigits: 2});
 const scaled = new Intl.NumberFormat('ja-JP', {maximumFractionDigits: 1});
@@ -30,13 +32,7 @@ const usable = (row) => row?.[2] === 'ok' && Number.isFinite(row[0]);
 export const amount = (row) => usable(row) ? row[0] : null;
 export const flowAt = (edition, profile) => edition == null ? profile ?? null : amount(edition);
 export const description = (ticker, labels) => `${ticker}（${labels[ticker]?.ja ?? '投資対象未確認'}）`;
-export const aumRange = (row,minimum=.02) => {
-  const value = amount(row), rate = row?.[1];
-  if (!value || !Number.isFinite(rate) || Math.abs(rate) < minimum || Math.sign(value) !== Math.sign(rate)) return null;
-  const numerator = 100*Math.abs(value);
-  const rounded = Math.abs(rate);
-  return [numerator/rounded,numerator/(rounded+.005),numerator/(rounded-.005)];
-};
+export const aumRange = (row,minimum=.02) => flowAssetRange(amount(row),row?.[1],minimum);
 export const aum = (row) => aumRange(row)?.[0] ?? null;
 export const WINDOW_DAYS=[7,28,91,182,364];
 
