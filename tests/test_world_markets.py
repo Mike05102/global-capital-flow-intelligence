@@ -4,7 +4,7 @@ from io import StringIO
 import json
 from unittest import TestCase
 
-from gcfi.world_markets import brazil, ecb, ecb_funds, frames, hong_kong, wdi, with_gdp, GDP_SERIES, WDI_SERIES
+from gcfi.world_markets import brazil, ecb, ecb_funds, frames, hong_kong, japan_portfolio, wdi, with_gdp, GDP_SERIES, WDI_SERIES
 from gcfi.world_site import alternates, home
 
 TODAY=date(2026,11,30)
@@ -45,6 +45,29 @@ class WorldMarketTests(TestCase):
                          [('2026-06-30',154_368_635_000,True)])
         self.assertEqual((e['kind'],e['direction'],e['points'][0]['value']),('portfolio_equity','outbound',-2_000_000))
         self.assertEqual((y['frequency'],y['points'][0]['value']),('annual',0))
+
+    def test_japan_quarter_requires_three_reported_months(self):
+        table=StringIO()
+        writer=csv.writer(table)
+        writer.writerows([['6pi-1  Summary'], ['(100 million Yen)']])
+        columns=(6,9,12,13,21,24,27,28)
+        header=['']*29
+        for i in columns:
+            header[i]='Net'
+        writer.writerow(header)
+        for year,month,outbound,inbound in [('2025C.Y.','',10,10),('2026','1月',4,1),('', '2月',-3,''),('', '3月(P)',3,8)]:
+            row=['']*29
+            row[1:3]=[month,year]
+            for i in columns:
+                row[i]='1'
+            row[13],row[28]=outbound,inbound
+            writer.writerow(row)
+        result=japan_portfolio(table.getvalue().encode(),RETRIEVED,TODAY)
+        totals={r['direction']:r for r in result if r['frequency']=='quarterly' and r['kind']=='portfolio'}
+        self.assertEqual(totals['outbound']['points'][0]['value'],400_000_000)
+        self.assertEqual(totals['outbound']['method'],'three_official_months')
+        self.assertTrue(totals['outbound']['points'][0]['provisional'])
+        self.assertIsNone(totals['inbound']['points'][0]['value'])
 
     def test_world_bank_excludes_aggregates_without_filling_missing(self):
         def economy(iso3,iso2,region):

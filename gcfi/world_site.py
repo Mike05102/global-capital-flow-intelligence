@@ -135,6 +135,7 @@ NAMES={'monthly':('月次','Monthly'),'annual':('年次','Annual'),'weekly':('�
        'etf_issuance':('ETFの純発行','ETF net issuance'),'fund_issuance':('投資ファンドの純発行','Investment fund net issuance'),
        'fund_asset_transactions':('ファンドの金融資産取引','Fund asset transactions'),
        'portfolio_partner':('米国長期証券の報告地域別取引','U.S. long-term transactions by reported geography'),
+       'portfolio_investor':('投資主体別の対外証券投資','Outbound portfolio investment by investor type'),
        'mmf_flow':('MMF純設定','MMF net subscriptions'),'mmf_assets':('MMF純資産','MMF net assets'),
        'inbound':('対内','Inbound'),'outbound':('対外','Outbound'),'net':('純取引','Net'),'balance':('残高','Balance')}
 MARKET_NAMES={'US':('米国','United States'),'JP':('日本','Japan'),'CN':('中国','China'),'HK':('香港','Hong Kong'),
@@ -175,6 +176,8 @@ def official_pages(output, market_doc):
                 provenance='出典 · 利用条件' if ja else 'Source · licence'
                 archived='（保存済み）' if ja else ' (archived release)'
                 flag=archived if state=='stale' or row.get('status')=='archived' else ''
+                if row.get('method')=='three_official_months':
+                    flag+='（公式月次3件の合計）' if ja else ' (sum of three official months)'
                 prev=next((item for item in reversed(row['points']) if item['observed_on']<newest['observed_on']),None)
                 delta=money(newest['value']-prev['value'],row['currency']) if prev and prev['value'] is not None else '—'
                 body.append(f'<section><h2>{labels}{flag}</h2><p><strong>{money(newest["value"],row["currency"])}</strong> · {newest["observed_on"]} · '
@@ -380,7 +383,8 @@ def export(output, etfs, markets):
     dist.write(output/'robots.txt',f'User-agent: *\nAllow: /\nSitemap: {PRIMARY}world-sitemap.xml\n')
     guide=(output/'llms.txt').read_text(encoding='utf-8').replace(dist.PUBLIC,PRIMARY)
     dist.write(output/'llms.txt',guide+f'\n- [Official international flows]({PRIMARY+world_markets.FILE}): compare observations within the same measure, direction and frequency.\n'
-               f'- [Bilingual market sources and definitions]({PRIMARY}en/market-data/).\n')
+               f'- [Bilingual market sources and definitions]({PRIMARY}en/market-data/).\n'
+               f'- [ETF flow and return relationships]({PRIMARY}flow-price.json): matched daily observations and descriptive historical cases.\n')
     canonicalize(output)
 
 

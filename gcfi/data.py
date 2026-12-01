@@ -9,6 +9,7 @@ import re
 import time
 import unicodedata
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -28,6 +29,7 @@ TIC_TYPES = {
                                   'corp_bond': '外国社債', 'eqty': '外国株式'}),
 }
 FRED = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id='
+PUBLIC_FRED_ARCHIVE = 'https://global-capital-flow-intelligence.pages.dev/series/'
 RATES = {
     'DEXJPUS': ('米ドル／円', 'JPY/USD', 'fx'),
     'DEXUSEU': ('ユーロ／米ドル', 'USD/EUR', 'fx'),
@@ -36,7 +38,6 @@ RATES = {
     'DEXCAUS': ('米ドル／カナダドル', 'CAD/USD', 'fx'),
     'DEXSZUS': ('米ドル／スイスフラン', 'CHF/USD', 'fx'),
     'DEXCHUS': ('米ドル／人民元', 'CNY/USD', 'fx'),
-    'DEXHKUS': ('米ドル／香港ドル', 'HKD/USD', 'fx'),
     'DGS2': ('米国債 2年', '%', 'rate'),
     'DGS10': ('米国債 10年', '%', 'rate'),
     'DGS30': ('米国債 30年', '%', 'rate'),
@@ -290,6 +291,30 @@ def dedupe(rows):
     return [by_period[key] for key in sorted(by_period)]
 
 
+def archived_fred(cutoff, today):
+    def restore(key):
+        payload, _=download(f'{PUBLIC_FRED_ARCHIVE}{key}.json',43200,timeout=10,max_attempts=1)
+        data=json.loads(payload)
+        source=f'https://fred.stlouisfed.org/series/{key}'
+        if data['item']['id']!=key or data['item']['source_page']!=source:
+            raise ValueError(f'Invalid published FRED archive for {key}')
+        rows=[]
+        for row in data['rows']:
+            day=row['period_end']
+            if not cutoff<=day<=today.isoformat():
+                continue
+            reference,stamp=data['imports'][row['source']]
+            if reference!=source or datetime.fromisoformat(stamp).date()>today:
+                raise ValueError(f'Invalid archived FRED observation for {key}')
+            rows.append(observation(day,stamp,reference,currency=row.get('currency'),price=row.get('price'),value=row.get('value')))
+        if sum(row['status']=='observed' for row in rows)<250:
+            raise ValueError(f'Incomplete archived FRED observations for {key}')
+        return key,rows
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(pool.map(restore,RATES))
+
+
 def collect(today, years=10):
     cutoff = (today - timedelta(days=years * 365 + 3)).isoformat()
     series = {}
@@ -316,8 +341,9 @@ def collect(today, years=10):
             raise ValueError(f'Incomplete TIC table {table}')
         series.update(tic)
     url = FRED + ','.join(RATES) + '&cosd=' + cutoff
+    fred_archived=False
     try:
-        body, retrieved = download(url, 3600, stale_on_error=7 * 86400)
+        body, retrieved = download(url, 3600, stale_on_error=7 * 86400,timeout=16,max_attempts=2)
         fred = parse_fred(body, retrieved, cutoff)
     except (TimeoutError, URLError):
         # A rolling cutoff changes the request URL each day. Reuse an actual
@@ -335,11 +361,14 @@ def collect(today, years=10):
                     print(f'Reusing FRED CSV retrieved at {retrieved}')
                     break
         else:
-            raise
+            fred=archived_fred(cutoff,today)
+            fred_archived=True
+            print('Reusing the last validated public FRED release',flush=True)
     for key, (name, unit, kind) in RATES.items():
         series[key] = {'id': key, 'name': name, 'group': '為替' if kind == 'fx' else '金利',
                        'kind': kind, 'unit': unit, 'source': 'FRB / FRED',
-                       'source_page': f'https://fred.stlouisfed.org/series/{key}', 'rows': fred[key]}
+                       'source_page': f'https://fred.stlouisfed.org/series/{key}', 'rows': fred[key],
+                       'archived':fred_archived}
     for item in series.values():
         item['rows'] = dedupe(item['rows'])
         if not item['rows'] or date.fromisoformat(item['rows'][-1]['period_end']) > today:

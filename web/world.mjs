@@ -23,6 +23,7 @@ const text = {
   etf_issuance:t('ETFの純発行','ETF net issuance'),fund_issuance:t('投資ファンドの純発行','Investment fund net issuance'),
   fund_asset_transactions:t('ファンドの資産取引','Fund asset transactions'),in:t('流入','Inflow'),out:t('流出','Outflow'),
   portfolio_partner:t('長期証券の報告地域別取引','Long-term transactions by reported geography'),
+  portfolio_investor:t('投資主体別の対外証券投資','Outbound portfolio investment by investor type'),
   mmf_flow:t('MMF純設定','MMF net subscriptions'),mmf_assets:t('MMF純資産','MMF net assets'),
   no:t('この条件に該当する観測はありません。','No observation matches these filters.'),error:t('最新データを読み込めませんでした。静的ページで出典を確認できます。','Data could not load. Sources remain available on the static pages.'),
 };
@@ -301,6 +302,7 @@ const marketKinds = {
   'official-annual':['annual','portfolio'],'debt-annual':['annual','portfolio_debt'],
   'japan-debt':['weekly','portfolio_debt'],'tic-partner':['monthly','portfolio_partner'],
   'mmf-flow':['monthly','mmf_flow'],'mmf-assets':['monthly','mmf_assets'],
+  'japan-investor':['monthly','portfolio_investor'],
 };
 Object.assign(text, {'etf-month':t('欧州籍ETF · 月次','European ETF · monthly'),
   'etf-quarter':t('欧州籍ETF · 四半期','European ETF · quarterly'),'fund-month':t('欧州投資ファンド · 月次','European funds · monthly'), 'official-month':t('証券投資 · 月次','Portfolio · monthly'), 'official-quarter':t('証券投資 · 四半期','Portfolio · quarterly'), 'official-equity':t('株式投資 · 年次','Equity · annual'),
@@ -310,6 +312,7 @@ Object.assign(text, {'etf-month':t('欧州籍ETF · 月次','European ETF · mon
   'debt-month':t('債券 · 月次','Debt · monthly'),'debt-quarter':t('債券 · 四半期','Debt · quarterly'),
   'debt-annual':t('債券 · 年次','Debt · annual'),'japan-debt':t('日本の債券 · 週次','Japan debt · weekly'),
   'tic-partner':t('米国の長期証券 · 相手地域','U.S. long-term · counterpart areas'),
+  'japan-investor':t('日本の投資主体 · 月次','Japanese investors · monthly'),
   'mmf-flow':t('米国MMF · 純設定','U.S. MMF · net subscriptions'),'mmf-assets':t('米国MMF · 純資産','U.S. MMF · net assets')});
 
 function percent(value) {
@@ -337,6 +340,8 @@ function marketDetail(box,row,point,status) {
   if (row.counterparty) box.append(element('p',t('米国財務省の報告上の相手地域。最終投資家や資金の移動経路は確認できません。',
     'U.S. Treasury reporting geography. The ultimate investor and the route of the money are unknown.'),'caption'));
   if (last.provisional) box.append(element('p',t('暫定値','Provisional'),'caption'));
+  if (row.method==='three_official_months') box.append(element('p',t('公式の月次純取引額が3か月揃った四半期のみ合計。','Quarterly total calculated from three published monthly net values.'),'caption'));
+  if (row.estimated_scope==='debt_maturities_sum') box.append(element('p',t('公表された中長期債と短期債の純取引額を合計。','Sum of the published net amounts for long- and short-term debt.'),'caption'));
   if (row.method==='abs_assets_sign_reversed') box.append(element('p',t('対外は買い越しがプラスになるよう、ABS原表の符号を反転しました。','The ABS asset sign is reversed so that net purchases abroad are positive.'),'caption'));
   if (row.status==='estimated') box.append(element('p',t('発行済み口数の変化 × 当日の基準価額で推定。','Estimate: change in shares outstanding × same-day NAV.'),'caption'));
   const date=document.createElement('dl');
@@ -347,6 +352,7 @@ function marketDetail(box,row,point,status) {
     [t('取得日時','Retrieved'),last.retrieved_at||'—'],[t('観測からの経過日数','Days since observation'),number.format(age)],
     [t('出典','Source'),row.source]]) date.append(element('dt',key),element('dd',value));
   box.append(date);
+  if (last.dataset_release_on) box.append(element('p',`${t('資料の公表日','Dataset release')} · ${localDate(last.dataset_release_on)}`,'caption'));
   balanceChart(box,rows.slice(-24).map((p)=>[p.observed_on,p.value]),row.currency,t('純取引額の履歴','Net transaction history'));
   const prev=rows.at(-2);
   const window=rows.slice(-4);
@@ -464,8 +470,8 @@ function marketComparison(box) {
     }
     note.textContent=since>until?t('開始日が終了日より後です。','The start date is after the end date.'):
       modes.value==='gdp'?t('対内株式投資 ÷ 同年の名目GDP。世界銀行の両系列が揃う年のみ。','Net inbound equity flow divided by same-year nominal GDP. Both World Bank series must be available.'):
-      t('同一通貨のグラフは共通目盛り。換算は観測日以前7日以内のFRB公表レートを使用し、欠測は空欄にします。',
-        'Charts in the same currency share a scale. Conversion uses a Federal Reserve rate from the observation date or the previous seven days. Missing values stay blank.');
+      t('同一通貨のグラフは共通目盛り。換算は観測日以前7日以内のFRB・ECB公表レートを使用し、欠測は空欄にします。',
+        'Charts in the same currency share a scale. Conversion uses Federal Reserve or ECB rates from the observation date or the previous seven days. Missing values stay blank.');
     chips.replaceChildren(...[...selection].map(([key,row])=>button(`${labelRegion(reportingArea(row))} ×`,()=>{selection.delete(key);paint();})));
     chart.replaceChildren(...graphs.map(({row,currency,points})=>{
       const panel=element('div',undefined,'market-detail');
@@ -502,7 +508,7 @@ function marketBoard(publicData,session) {
   const instrument=$('market-instrument');
   const search=$('market-search');
   const scopes=['official-month','official-quarter','official-annual','equity-month','equity-quarter','official-equity',
-    'debt-month','debt-quarter','debt-annual','japan-week','japan-debt','us-month','tic-partner','listing',
+    'debt-month','debt-quarter','debt-annual','japan-week','japan-debt','japan-investor','us-month','tic-partner','listing',
     'etf-month','etf-quarter','fund-month','mmf-flow','mmf-assets','trades','quarter','coverage'];
   const series=Object.values(publicData.feeds).flatMap((feed)=>feed.series.map((row)=>({...row,feedStatus:feed.status})));
   let previousScope='official-month';
@@ -518,6 +524,8 @@ function marketBoard(publicData,session) {
     'official-quarter':t('四半期の国際証券投資。対内と対外の方向を切り替えられます。','Quarterly portfolio investment, with separate inbound and outbound directions.'),
     'official-equity':t('外国投資家による株式・ファンド持分の純流入。世界銀行の年次系列では同年のGDP比も比較できます。','Net foreign investment in equity and fund shares. World Bank annual series also support same-year GDP ratios.'),
     'japan-week':t('財務省の指定報告機関ベース。対内・対外の純取引を別々に表示。','Japanese Ministry of Finance designated-reporters measure. Inbound and outbound transactions appear separately.'),
+    'japan-investor':t('日本の国際収支統計で居住者による外国証券の純買いを投資主体別に表示します。',
+      'Net purchases of foreign securities by Japanese residents, shown by investor type in Japan’s balance of payments.'),
     'us-month':t('米財務省TICの長期証券取引。対米・対外の純取引を別々に表示。','U.S. Treasury TIC long-term securities transactions, with separate inbound and outbound series.'),
     'tic-partner':t('対米は米国証券の保有・取引報告地域、対外は外国証券の発行地域です。直接の移動経路は示しません。',
       'Inbound uses the reported geography for holdings or transactions in U.S. securities. Outbound uses the foreign issuer’s geography. No direct transfer routes are shown.'),

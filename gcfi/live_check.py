@@ -33,7 +33,7 @@ def verify_world_home(home, fetch, etfs):
                    if row['kind']=='portfolio' and row['frequency']=='quarterly' and row['direction']=='inbound'
                    and not row.get('aggregate') and any(p['value'] is not None for p in row['points'])}
         if (len(quarterly)<20 or relationship['as_of']!=edition or 'SOXX' not in relationship['series']
-                or not {'EUR','JPY','HKD'}.issubset(rates)
+                or not {'EUR','JPY'}.issubset(rates)
                 or any(b'id="flow-price-panel"' not in fetch(path) for path in ('analysis/','en/analysis/'))):
             raise ValueError('Comparable markets, exchange rates, or ETF relationship study missing from the release')
 

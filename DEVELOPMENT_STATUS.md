@@ -310,3 +310,9 @@ ECB BPSの四半期は月次を積み上げず公式Q系列を取得した。香
 - 国際収支・ファンド・投資主体を含む世界市場カタログはローカル実データで572系列。米国TICの相手地域は米国の報告系列に保持し、相手地域自身の市場全体データとは数えない。日本の中長期債・短期債を週次の別系列で追加し、米国MMFは純設定と月末純資産を別タブにした。
 - ETFIQの2026-11-27版では24本・7,337ファンド営業日を総収益指数と照合した。SOXXの一致は401日。流入かつ下落の後の5営業日標本は40件、流出かつ上昇の後は45件。翌取引日の終値相当を比較起点とする記述統計で、約定成績・売買推奨には使用しない。
 - ECB・香港・ブラジルは平日11:17 UTCに直近4観測の公開版との差を確認する。更新の有無は取得日時を除いた値・観測日・暫定フラグで判定する。既存の市場・ETF・定期公開の動作を引き継ぐ。
+
+### 英国・日本の公式統計と公開ビルドの復旧
+
+- 英ONSの時系列JSONはHTTP 403だった。公式統計公報のダウンロード可能なExcel表Jを確認し、金融勘定の対内・対外、総額・株式・債務証券を1997年からの四半期・年次12系列として取得した。2026年4–6月の対内総額386億9,400万ポンドは表J.2と一致。資料の公表日と観測ごとの初回公表日時は別に保持する。 [ONS統計公報の表](https://www.ons.gov.uk/economy/nationalaccounts/balanceofpayments/datasets/balanceofpaymentsstatisticalbulletintables) [英国Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+- 日本の国際収支表6pi-1から対内・対外と総額・株式・債務を取得。1996年からの月次・年次を保持する。四半期は公式月次が3件揃うときだけ合計し、2026年7–9月は対外8151億円と対内−7兆4047億円の差が財務省の四半期金融収支表の証券投資と一致した。6pi-2では預金取扱機関、一般政府、保険、運用会社など7投資主体の月次系列を統合した。従来の指定報告機関の週次統計とは別系列。 [財務省6pi](https://www.mof.go.jp/english/policy/international_policy/reference/balance_of_payments/ebppi.htm) [財務省四半期表](https://www.mof.go.jp/policy/international_policy/reference/balance_of_payments/bpnet.htm)
+- 先行ビルドで複数通貨のFRED CSVが接続タイムアウトして公開を停止した。従来の取得キーを維持し、香港ドルを独立取得にした。香港ドルはFRB H.10を優先し、障害時は同日のECB USD/EURとHKD/EURから算出する。FRED共通系列は検証済み公開履歴までフォールバックし、観測日と元の取得日時を保持する。 [先行ビルド](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46571747743)

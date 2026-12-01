@@ -41,6 +41,18 @@ ABS_ORIGIN = 'https://www.abs.gov.au'
 ABS_TOPIC = '/statistics/economy/international-trade/balance-payments-and-international-investment-position-australia/'
 ABS_DATA = ABS_ORIGIN + ABS_TOPIC + 'latest-release'
 ABS_TERMS = ABS_ORIGIN + '/about/copyright-and-intellectual-property'
+ONS_ORIGIN = 'https://www.ons.gov.uk'
+ONS_TOPIC = '/economy/nationalaccounts/balanceofpayments/datasets/balanceofpaymentsstatisticalbulletintables'
+ONS_TERMS = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'
+JP_BOP = 'https://www.mof.go.jp/policy/international_policy/reference/balance_of_payments/bp_trend/bppi/pi/6pi-{}.csv'
+JP_BOP_PAGE = 'https://www.mof.go.jp/english/policy/international_policy/reference/balance_of_payments/ebppi.htm'
+JP_INVESTORS = {12:('deposits','預金取扱機関','Deposit-taking corporations'),
+                21:('government','一般政府','General government'),
+                36:('securities','金融商品取引業者','Financial instruments firms'),
+                39:('life','生命保険会社','Life insurance companies'),
+                42:('nonlife','損害保険会社','Non-life insurance companies'),
+                45:('asset-management','投資信託委託会社・運用会社','Investment trust and asset managers'),
+                48:('other','非金融法人・家計等','Nonfinancial corporations, households and others')}
 WDI_SERIES = 'BX.PEF.TOTL.CD.WD'
 WDI_PAGE = 'https://data.worldbank.org/indicator/' + WDI_SERIES
 WDI_API = 'https://api.worldbank.org/v2/'
@@ -49,6 +61,8 @@ GDP_SERIES = 'NY.GDP.MKTP.CD'
 HK_DATA = 'https://www.censtatd.gov.hk/api/get.php?id=315-37004&lang=en&full_series=1'
 HK_PAGE = 'https://www.censtatd.gov.hk/en/web_table.html?id=315-37004'
 HK_TERMS = 'https://www.censtatd.gov.hk/en/page_31.html'
+HKD_FX = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXHKUS&cosd=2016-01-01'
+ECB_HKD_FX = 'https://data-api.ecb.europa.eu/service/data/EXR/D.HKD+USD.EUR.SP00.A?format=csvdata&startPeriod=2016-01-01'
 HK_MEASURES = {'PIA':('portfolio','outbound'),'PIL':('portfolio','inbound'),
                'PIAE':('portfolio_equity','outbound'),'PILE':('portfolio_equity','inbound'),
                'PIAD':('portfolio_debt','outbound'),'PILD':('portfolio_debt','inbound')}
@@ -252,6 +266,158 @@ def brazil(body, retrieved, today, code):
                    [result[end] for end in sorted(result)])]
 
 
+def workbook_xml(bundle, path):
+    if bundle.getinfo(path).file_size > 16 * 1024 * 1024:
+        raise ValueError('Statistics workbook section exceeds size limit')
+    return xml.fromstring(bundle.read(path))
+
+
+def workbook_cells(bundle, sheet):
+    names=[''.join(node.itertext()) for node in workbook_xml(bundle,'xl/sharedStrings.xml')]
+    cells={}
+    for cell in workbook_xml(bundle,sheet).findall('.//{*}c'):
+        value=cell.findtext('{*}v')
+        if value is not None:
+            cells[cell.get('r')]=names[int(value)] if cell.get('t')=='s' else value
+    return cells
+
+
+def ons_workbook(body, source, checked, release, today):
+    with ZipFile(BytesIO(body)) as bundle:
+        workbook=workbook_xml(bundle,'xl/workbook.xml')
+        namespaces='{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
+        relationship=next(row.get(namespaces+'id') for row in workbook.findall('.//{*}sheet') if row.get('name')=='Table_J')
+        links=workbook_xml(bundle,'xl/_rels/workbook.xml.rels')
+        target=next(row.get('Target') for row in links if row.get('Id')==relationship)
+        if not re.fullmatch(r'/?(?:xl/)?worksheets/sheet\d+\.xml',target):
+            raise ValueError('ONS Table J workbook target changed')
+        cells=workbook_cells(bundle,'xl/'+target.removeprefix('/').removeprefix('xl/'))
+    headings={'outbound':('Table J.1, UK Investment Abroad (net acquisition of financial assets) (£ million)',
+                          'Portfolio investment abroad,',('-HBVI','-XBMW','-HHZC')),
+              'inbound':('Table J.2, Investment in the UK (net incurrence of liabilities) (£ million)',
+                         'Portfolio investment in the UK,',('XBLW','XBLX','HHZF'))}
+    rows=[]
+    for direction,(title,label,ids) in headings.items():
+        start=int(next(address[1:] for address,value in cells.items() if address.startswith('A') and value==title))
+        for column,dimension,kind,identity in zip('FGH',('Equity and investment fund shares','Debt securities','Total'),
+                                                 ('portfolio_equity','portfolio_debt','portfolio'),ids):
+            if (cells.get(f'{column}{start+1}')!=f'{label}\n{dimension}'
+                    or cells.get(f'{column}{start+2}','').strip()!=identity):
+                raise ValueError('ONS Table J column does not match portfolio series metadata')
+            observations=defaultdict(dict)
+            index=start+3
+            while re.fullmatch(r'\d{4}(?: Q[1-4])?',term:=cells.get(f'A{index}','')):
+                frequency='quarterly' if ' Q' in term else 'annual'
+                end=quarter_end(term.replace(' ','-')) if frequency=='quarterly' else term+'-12-31'
+                if end in observations[frequency]:
+                    raise ValueError('Duplicate ONS financial-account observation')
+                amount=number(cells.get(f'{column}{index}'))
+                if end<=today.isoformat():
+                    observations[frequency][end]=point(end,round(amount*1e6) if amount is not None else None,
+                                                       checked,source)
+                index+=1
+            for frequency,items in observations.items():
+                points=[items[day] for day in sorted(items)]
+                latest=next((row for row in reversed(points) if row['value'] is not None),None)
+                if latest and release and latest['observed_on']<=release<=today.isoformat():
+                    latest.update(dataset_release_on=release)
+                if latest:
+                    rows.append(series('GB',kind,frequency,'GBP',direction,'Office for National Statistics',ONS_TERMS,
+                                       points,method='ons_table_j',source_table='J.1' if direction=='outbound' else 'J.2'))
+    if len(rows)!=12:
+        raise ValueError('Incomplete ONS Table J portfolio series')
+    return rows
+
+
+def united_kingdom(body, retrieved, today):
+    catalogue=body.decode('utf-8')
+    match=re.search(r'href="(/file\?uri='+re.escape(ONS_TOPIC)+r'/current/balanceofpayments\d{4}q[1-4]\.xlsx)"',catalogue,re.I)
+    if not match:
+        raise ValueError('ONS statistical bulletin workbook not found')
+    release=re.search(r'"datePublished":\s*"(\d{4}-\d{2}-\d{2})T',catalogue)
+    source=ONS_ORIGIN+match[1]
+    workbook,checked=download(source,86400*75,timeout=15,max_attempts=1)
+    return ons_workbook(workbook,source,checked,release[1] if release else None,today)
+
+
+def jp_bop_dates(body, table, net_columns):
+    try:
+        decoded=body.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        decoded=body.decode('cp932')
+    rows=list(csv.reader(StringIO(decoded)))
+    if not any(row and row[0].strip()=='(100 million Yen)' for row in rows[:15]) or not any(
+        row and row[0].startswith(f'6pi-{table}  ') for row in rows[:15]
+    ) or not any(len(row)>max(net_columns) and all(row[i].strip()=='Net' for i in net_columns) for row in rows[:28]):
+        raise ValueError('Japanese balance-of-payments CSV header changed')
+    year=None
+    for row in rows:
+        if len(row)<=max(net_columns):
+            continue
+        raw_year=row[2].strip()
+        if annual:=re.fullmatch(r'(\d{4})C\.Y\.(\(P\))?',raw_year):
+            yield 'annual',annual[1]+'-12-31',bool(annual[2]),row
+            continue
+        if re.fullmatch(r'\d{4}',raw_year):
+            year=int(raw_year)
+        month=re.fullmatch(r'(\d{1,2})月(\(P\))?',row[1].strip())
+        if year and month:
+            yield 'monthly',period(f'{year}-{int(month[1]):02}'),bool(month[2]),row
+
+
+def japan_portfolio(body, retrieved, today):
+    columns={'outbound':(6,9,12,13),'inbound':(21,24,27,28)}
+    amounts=defaultdict(dict)
+    source=JP_BOP.format(1)
+    for freq,end,provisional,row in jp_bop_dates(body,1,(*columns['outbound'],*columns['inbound'])):
+        if end>today.isoformat():
+            continue
+        for direction,fields in columns.items():
+            equity,long,short,total=(number(row[col]) for col in fields)
+            debt=long+short if long is not None and short is not None else None
+            for kind,amount in [('portfolio_equity',equity),('portfolio_debt',debt),('portfolio',total)]:
+                bucket=amounts[direction,kind,freq]
+                if end in bucket:
+                    raise ValueError('Duplicate Japanese balance-of-payments period')
+                bucket[end]={**point(end,round(amount*1e8) if amount is not None else None,retrieved,source),
+                             'provisional':provisional}
+    rows=[]
+    for (direction,kind,freq),points in amounts.items():
+        metadata={'estimated_scope':'debt_maturities_sum'} if kind=='portfolio_debt' else {}
+        rows.append(series('JP',kind,freq,'JPY',direction,'Japan Ministry of Finance / Bank of Japan',MOF_LICENSE,
+                           [points[day] for day in sorted(points)],page=JP_BOP_PAGE,**metadata))
+        if freq!='monthly':
+            continue
+        quarters=[]
+        for day in sorted(points):
+            year,month,_=map(int,day.split('-'))
+            if month%3!=0:
+                continue
+            previous=[points.get(period(f'{year}-{m:02}')) for m in (month-2,month-1,month)]
+            cumulative=sum(p['value'] for p in previous) if all(p and p['value'] is not None for p in previous) else None
+            quarters.append({**point(day,cumulative,retrieved,source),
+                             'provisional':any(p and p['provisional'] for p in previous)})
+        rows.append(series('JP',kind,'quarterly','JPY',direction,'Japan Ministry of Finance / Bank of Japan',MOF_LICENSE,
+                           quarters,page=JP_BOP_PAGE,method='three_official_months',**metadata))
+    if len(rows)!=18:
+        raise ValueError('Incomplete Japanese portfolio summary')
+    return rows
+
+
+def japan_investors(body,retrieved,today):
+    source=JP_BOP.format(2)
+    points=defaultdict(list)
+    for freq,end,provisional,row in jp_bop_dates(body,2,JP_INVESTORS):
+        if freq=='monthly' and end<=today.isoformat():
+            for column in JP_INVESTORS:
+                value=number(row[column])
+                points[column].append({**point(end,round(value*1e8) if value is not None else None,retrieved,source),
+                                       'provisional':provisional})
+    return [series('JP','portfolio_investor','monthly','JPY','outbound','Japan Ministry of Finance / Bank of Japan',MOF_LICENSE,
+                   points[column],instrument=code,name_ja=ja,name_en=en,page=JP_BOP_PAGE)
+            for column,(code,ja,en) in JP_INVESTORS.items() if points[column]]
+
+
 def australia(body, retrieved, today):
     listing = body.decode('utf-8')
     match = re.search(r'href="('+re.escape(ABS_TOPIC)+r'[a-z]{3}-[0-9]{4}/5302013\.xlsx)"',listing)
@@ -260,20 +426,8 @@ def australia(body, retrieved, today):
     source = ABS_ORIGIN + match[1]
     workbook, checked = download(source,86400*45,timeout=15,max_attempts=1)
     release = re.search(r'<time datetime="(\d{4}-\d{2}-\d{2}T[0-9:]+Z)"',listing)
-    namespace = '{*}'
-    def read_sheet(bundle, path):
-        if bundle.getinfo(path).file_size > 16 * 1024 * 1024:
-            raise ValueError('ABS workbook section exceeds the size limit')
-        return xml.fromstring(bundle.read(path))
-
     with ZipFile(BytesIO(workbook)) as bundle:
-        names=[''.join(node.itertext()) for node in read_sheet(bundle,'xl/sharedStrings.xml')]
-        sheet=read_sheet(bundle,'xl/worksheets/sheet2.xml')
-    cells={}
-    for cell in sheet.findall('.//'+namespace+'c'):
-        value=cell.findtext(namespace+'v')
-        if value is not None:
-            cells[cell.get('r')]=names[int(value)] if cell.get('t')=='s' else value
+        cells=workbook_cells(bundle,'xl/worksheets/sheet2.xml')
     rows=[]
     for kind,direction,series_id,sign in [('Assets','outbound','A3534590V',-1),('Liabilities','inbound','A3534576X',1)]:
         address=next((cell for cell,value in cells.items() if value==f'PORTFOLIO INVESTMENT, {kind} ;'),None)
@@ -330,11 +484,12 @@ def release_changed(today):
             changed=bool(current) and current!=prior
             print(f'Official release {key}: {len(current)} series, new or revised={changed}',flush=True)
             return changed
-        except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+        except (OSError, BadZipFile, ValueError, TypeError, KeyError, IndexError, xml.ParseError, StopIteration) as error:
             print(f'Official release {key}: {error}',flush=True)
             return False
 
-    feeds=[('ecb',ECB_DATA,ecb),('ecb_debt',ECB_DEBT_DATA,ecb),('hk',HK_DATA,hong_kong)]
+    feeds=[('ecb',ECB_DATA,ecb),('ecb_debt',ECB_DEBT_DATA,ecb),('hk',HK_DATA,hong_kong),
+           ('ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom),('jp_bop',JP_BOP.format(1),japan_portfolio)]
     feeds.extend((f'bcb_{code}',BR_API.format(code,today.year-5),
                   lambda body,stamp,day,code=code:brazil(body,stamp,day,code)) for code in BR_SERIES)
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -361,7 +516,7 @@ def collect_official(today, prior=None):
             if not rows:
                 raise ValueError('No eligible official series')
             return key, {'status':outcome,'series':rows}
-        except (OSError, BadZipFile, ValueError, KeyError, TypeError, xml.ParseError, IndexError) as error:
+        except (OSError, BadZipFile, ValueError, KeyError, TypeError, xml.ParseError, IndexError, StopIteration) as error:
             print(f'World markets {key}: {error}', flush=True)
             rows = prior.get(key,{}).get('series',[])
             return key, {'status':'stale' if rows else 'unavailable','series':rows}
@@ -369,6 +524,9 @@ def collect_official(today, prior=None):
     with ThreadPoolExecutor(max_workers=5) as pool:
         tasks = [pool.submit(collect,'ecb',ECB_DATA,ecb,43200), pool.submit(collect,'ca',CA_DATA,canada,43200),
                  pool.submit(collect,'abs',ABS_DATA,australia,43200),
+                 pool.submit(collect,'ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom,43200),
+                 pool.submit(collect,'jp_bop',JP_BOP.format(1),japan_portfolio,43200),
+                 pool.submit(collect,'jp_investors',JP_BOP.format(2),japan_investors,43200),
                  pool.submit(collect,'hk',HK_DATA,hong_kong,43200),
                  pool.submit(collect,'ecb_debt',ECB_DEBT_DATA,ecb,43200),
                  pool.submit(collect,'ivf',IVF_DATA,ecb_funds,43200),
@@ -438,6 +596,36 @@ def existing(items, stage, priority):
     return rows
 
 
+def hkd_fx(today):
+    def series_points(rows):
+        return [[day,value] for day,value in sorted(rows.items()) if date.fromisoformat(day)<=today and value>0]
+
+    try:
+        payload,_=download(HKD_FX,86400,timeout=10,max_attempts=1,stale_on_error=86400*8)
+        rows={row['observation_date']:1/amount for row in csv.DictReader(StringIO(payload.decode('utf-8-sig')))
+              if (amount:=number(row.get('DEXHKUS'))) and amount>0}
+        if len(rows)<1000:
+            raise ValueError('Incomplete Federal Reserve HKD history')
+        return {'source':'https://fred.stlouisfed.org/series/DEXHKUS','usd_per_unit':series_points(rows)}
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f'FRED HKD unavailable; checking ECB cross-rate: {error}',flush=True)
+    try:
+        payload,_=download(ECB_HKD_FX,86400,timeout=12,max_attempts=1,stale_on_error=86400*8)
+        series={key:{} for key in ('HKD','USD')}
+        for row in csv.DictReader(StringIO(payload.decode('utf-8-sig'))):
+            currency=row['CURRENCY']
+            amount=number(row['OBS_VALUE'])
+            if currency in series and row['CURRENCY_DENOM']=='EUR' and amount and amount>0:
+                series[currency][row['TIME_PERIOD']]=amount
+        rows={day:series['USD'][day]/hkd for day,hkd in series['HKD'].items() if day in series['USD']}
+        if len(rows)<1000:
+            raise ValueError('Incomplete ECB HKD cross-rate history')
+        return {'source':'https://data.ecb.europa.eu/data/datasets/EXR','usd_per_unit':series_points(rows)}
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f'ECB HKD cross-rate unavailable: {error}',flush=True)
+        return None
+
+
 def export(stage, today, items, priority):
     prior=previous_feeds()
     feeds = collect_official(today,prior)
@@ -449,13 +637,15 @@ def export(stage, today, items, priority):
     exchange_rates={}
     for currency,(key,invert) in {'EUR':('DEXUSEU',False),'GBP':('DEXUSUK',False),'AUD':('DEXUSAL',False),
                                   'JPY':('DEXJPUS',True),'CAD':('DEXCAUS',True),'CHF':('DEXSZUS',True),
-                                  'CNY':('DEXCHUS',True),'HKD':('DEXHKUS',True)}.items():
+                                  'CNY':('DEXCHUS',True)}.items():
         item=items.get(key)
         if item:
             rows=[[row['period_end'],1/row['price'] if invert else row['price']] for row in item['rows']
                   if row.get('price') and row['price']>0]
             if rows:
                 exchange_rates[currency]={'source':item['source_page'],'usd_per_unit':rows}
+    if rate:=hkd_fx(today):
+        exchange_rates['HKD']=rate
     (stage/'world-fx.json').write_text(json.dumps({'rates':exchange_rates},allow_nan=False,separators=(',',':')))
     print(f'World market statistics: {len(markets)} economies tracked, '
           f'{sum(len(feed["series"]) for feed in feeds.values())} series',flush=True)
