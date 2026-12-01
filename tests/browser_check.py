@@ -153,7 +153,10 @@ def check_world(browser, options, base):
         page.locator('#market-period').select_option(day)
         assert set(page.locator('#market-grid [data-observed]').evaluate_all('(rows) => rows.map((row) => row.dataset.observed)'))=={day}
         for code in ('DE','HK'):
-            page.locator(f'#market-grid [data-market="{code}"]').tap()
+            market=page.locator(f'#market-grid [data-market="{code}"]')
+            if not market.count():
+                page.locator('#market-grid').get_by_role('button',name='さらに表示' if locale=='ja-JP' else 'Show more',exact=True).tap()
+            market.tap()
             page.get_by_role('button',name='比較に追加' if locale=='ja-JP' else 'Add to comparison').tap()
         expect(page.locator('#market-compare h4')).to_have_count(2)
         page.locator('#market-compare select').nth(2).select_option('USD')
