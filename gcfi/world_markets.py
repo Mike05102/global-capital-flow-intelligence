@@ -33,6 +33,15 @@ IVF_NAMES = {'T0':('投資ファンド全体','All investment funds'), 'TE':('ET
 CA_DATA = 'https://www150.statcan.gc.ca/n1/tbl/csv/36100028-eng.zip'
 CA_PAGE = 'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610002801'
 CA_TERMS = 'https://www.statcan.gc.ca/en/terms-conditions/open-licence'
+CA_QUARTER = 'https://www150.statcan.gc.ca/n1/tbl/csv/36100472-eng.zip'
+CA_QUARTER_PAGE = 'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610047201'
+CA_PORTFOLIO = {'Canadian portfolio investment':('outbound','portfolio'),
+                'Canadian portfolio investment, foreign debt securities':('outbound','portfolio_debt'),
+                'Canadian portfolio investment, foreign equity and investment fund shares':('outbound','portfolio_equity'),
+                'Foreign portfolio investment':('inbound','portfolio'),
+                'Foreign portfolio investment, Canadian debt securities':('inbound','portfolio_debt'),
+                'Foreign portfolio investment, Canadian equity and investment fund shares':('inbound','portfolio_equity')}
+CA_PARTNERS = {'United States':'US','United Kingdom':'GB','Japan':'JP'}
 BR_API = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{}/dados?formato=json&dataInicial=01%2F01%2F{}'
 BR_TERMS = 'https://opendatacommons.org/licenses/odbl/1-0/'
 BR_SERIES = {22924:('inbound','https://opendata.bcb.gov.br/dataset/22924-portfolio-investment---net-incurrence-of-liabilities---monthly---net'),
@@ -148,6 +157,44 @@ def canada(body, retrieved, today):
                 batches[direction].append(point(end, round(value*1e6) if value is not None else None, retrieved, CA_PAGE))
     return [series('CA','portfolio','monthly','CAD',direction,'Statistics Canada',CA_TERMS,
                    sorted(rows,key=lambda row:row['observed_on'])) for direction,rows in batches.items()]
+
+
+def canada_quarter(body,retrieved,today):
+    batches=defaultdict(dict)
+    with ZipFile(BytesIO(body)) as bundle:
+        table=bundle.getinfo('36100472.csv')
+        if table.file_size>16*1024*1024:
+            raise ValueError('Canadian quarterly table exceeded size limit')
+        with TextIOWrapper(bundle.open(table),encoding='utf-8-sig') as stream:
+            for row in csv.DictReader(stream):
+                measure=CA_PORTFOLIO.get(row['Financial account'])
+                geography=row['Countries or regions']
+                if not measure or row['GEO']!='Canada' or row['SCALAR_FACTOR']!='millions' or row['UOM']!='Dollars':
+                    continue
+                direction,kind=measure
+                counterparty=CA_PARTNERS.get(geography)
+                if geography!='All countries' and (not counterparty or kind!='portfolio'):
+                    continue
+                year,first=map(int,row['REF_DATE'].split('-'))
+                if first not in (1,4,7,10):
+                    raise ValueError('Unexpected quarter start in Statistics Canada financial account')
+                end=period(f'{year}-{first+2:02}')
+                if end>today.isoformat():
+                    continue
+                key=direction,'portfolio_partner' if counterparty else kind,counterparty
+                if end in batches[key]:
+                    raise ValueError('Duplicate Statistics Canada quarterly observation')
+                value=number(row['VALUE']) if not row['SYMBOL'] else None
+                batches[key][end]=point(end,round(value*1e6) if value is not None else None,retrieved,CA_QUARTER_PAGE)
+    rows=[]
+    for (direction,kind,counterparty),points in batches.items():
+        if any(p['value'] is not None for p in points.values()):
+            meta={'counterparty':counterparty,'population':'statcan_quarterly'} if counterparty else {}
+            rows.append(series('CA',kind,'quarterly','CAD',direction,'Statistics Canada',CA_TERMS,
+                               [points[day] for day in sorted(points)],**meta))
+    if sum(row['kind']!='portfolio_partner' for row in rows)!=6:
+        raise ValueError('Statistics Canada quarterly coverage incomplete')
+    return rows
 
 
 def ecb_funds(body, retrieved, today):
@@ -336,7 +383,7 @@ def united_kingdom(body, retrieved, today):
         raise ValueError('ONS statistical bulletin workbook not found')
     release=re.search(r'"datePublished":\s*"(\d{4}-\d{2}-\d{2})T',catalogue)
     source=ONS_ORIGIN+match[1]
-    workbook,checked=download(source,86400*75,timeout=15,max_attempts=1)
+    workbook,checked=download(source,86400*2,timeout=15,max_attempts=1)
     return ons_workbook(workbook,source,checked,release[1] if release else None,today)
 
 
@@ -424,7 +471,7 @@ def australia(body, retrieved, today):
     if not match:
         raise ValueError('ABS financial-account workbook not found')
     source = ABS_ORIGIN + match[1]
-    workbook, checked = download(source,86400*45,timeout=15,max_attempts=1)
+    workbook, checked = download(source,86400*2,timeout=15,max_attempts=1)
     release = re.search(r'<time datetime="(\d{4}-\d{2}-\d{2}T[0-9:]+Z)"',listing)
     with ZipFile(BytesIO(workbook)) as bundle:
         cells=workbook_cells(bundle,'xl/worksheets/sheet2.xml')
@@ -465,12 +512,12 @@ def previous_feeds():
 
 
 def recent_marks(rows):
-    return {tuple(row.get(k) for k in ('market','kind','frequency','direction')):
+    return {tuple(row.get(k) for k in ('market','kind','frequency','direction','counterparty')):
             [(p['observed_on'],p['value'],p.get('provisional')) for p in row['points'] if p['value'] is not None][-4:]
             for row in rows}
 
 
-def release_changed(today):
+def release_changed(today, only_australia=False):
     previous=previous_feeds()
     if not previous:
         return False
@@ -489,9 +536,12 @@ def release_changed(today):
             return False
 
     feeds=[('ecb',ECB_DATA,ecb),('ecb_debt',ECB_DEBT_DATA,ecb),('hk',HK_DATA,hong_kong),
-           ('ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom),('jp_bop',JP_BOP.format(1),japan_portfolio)]
+           ('ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom),('jp_bop',JP_BOP.format(1),japan_portfolio),
+           ('abs',ABS_DATA,australia),('ca_q',CA_QUARTER,canada_quarter)]
     feeds.extend((f'bcb_{code}',BR_API.format(code,today.year-5),
                   lambda body,stamp,day,code=code:brazil(body,stamp,day,code)) for code in BR_SERIES)
+    if only_australia:
+        return check(('abs',ABS_DATA,australia))
     with ThreadPoolExecutor(max_workers=3) as pool:
         return any(list(pool.map(check,feeds)))
 
@@ -523,7 +573,8 @@ def collect_official(today, prior=None):
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         tasks = [pool.submit(collect,'ecb',ECB_DATA,ecb,43200), pool.submit(collect,'ca',CA_DATA,canada,43200),
-                 pool.submit(collect,'abs',ABS_DATA,australia,43200),
+                 pool.submit(collect,'abs',ABS_DATA,australia,14400),
+                 pool.submit(collect,'ca_q',CA_QUARTER,canada_quarter,43200),
                  pool.submit(collect,'ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom,43200),
                  pool.submit(collect,'jp_bop',JP_BOP.format(1),japan_portfolio,43200),
                  pool.submit(collect,'jp_investors',JP_BOP.format(2),japan_investors,43200),

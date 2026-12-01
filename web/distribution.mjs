@@ -189,4 +189,10 @@ window.addEventListener('online',()=>refresh(true));
 document.addEventListener('gcfi:bookmarks-changed',()=>refresh(true));
 if (watch) setInterval(()=>{if (!document.hidden) refresh();},5*60_000);
 if (document.body.dataset.distribution==='measurement') import('./measurement.mjs');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('app-sw.js',root)).catch(()=>{});
+if (location.protocol==='https:' && 'serviceWorker' in navigator) {
+  const registerOffline=()=>navigator.serviceWorker.getRegistration(root.href).then((registration)=>
+    registration || navigator.serviceWorker.register(new URL('app-sw.js',root).href)
+  ).catch(()=>{});
+  if (document.readyState==='complete') registerOffline();
+  else window.addEventListener('load',registerOffline,{once:true});
+}

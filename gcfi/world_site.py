@@ -134,7 +134,7 @@ NAMES={'monthly':('月次','Monthly'),'annual':('年次','Annual'),'weekly':('�
        'institutional_trades':('投資主体の純売買','Institutional net trades'), 'etf_subscriptions':('ETF純設定推定','Estimated ETF subscriptions'),
        'etf_issuance':('ETFの純発行','ETF net issuance'),'fund_issuance':('投資ファンドの純発行','Investment fund net issuance'),
        'fund_asset_transactions':('ファンドの金融資産取引','Fund asset transactions'),
-       'portfolio_partner':('米国長期証券の報告地域別取引','U.S. long-term transactions by reported geography'),
+       'portfolio_partner':('相手国・地域別の証券投資','Portfolio investment by partner geography'),
        'portfolio_investor':('投資主体別の対外証券投資','Outbound portfolio investment by investor type'),
        'mmf_flow':('MMF純設定','MMF net subscriptions'),'mmf_assets':('MMF純資産','MMF net assets'),
        'inbound':('対内','Inbound'),'outbound':('対外','Outbound'),'net':('純取引','Net'),'balance':('残高','Balance')}

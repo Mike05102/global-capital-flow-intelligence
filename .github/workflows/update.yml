@@ -26,8 +26,10 @@ on:
     - cron: '17 2 * * *'
     - cron: '17 6 * * 1-5'
     - cron: '17 9 * * 1-5'
-    # Compare official Hong Kong, ECB and Brazil observations and revisions after European morning releases.
+    # Compare official series after the European morning releases.
     - cron: '17 11 * * 1-5'
+    # Australia publishes the quarterly BOP at 11:30 local time.
+    - cron: '47 0,1 * 3,6,9,12 1-5'
     # MOF publication window and CFTC Friday/Monday releases (including holiday delays).
     - cron: '57 23 * * 3,4'
     - cron: '37 19,20 * * 1,5'

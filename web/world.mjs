@@ -22,7 +22,7 @@ const text = {
   etf_subscriptions:t('ETF純設定推定','Estimated ETF subscriptions'),institutional_trades:t('投資主体の純売買','Institutional net trading'),
   etf_issuance:t('ETFの純発行','ETF net issuance'),fund_issuance:t('投資ファンドの純発行','Investment fund net issuance'),
   fund_asset_transactions:t('ファンドの資産取引','Fund asset transactions'),in:t('流入','Inflow'),out:t('流出','Outflow'),
-  portfolio_partner:t('長期証券の報告地域別取引','Long-term transactions by reported geography'),
+  portfolio_partner:t('相手国・地域別の証券投資','Portfolio investment by partner geography'),
   portfolio_investor:t('投資主体別の対外証券投資','Outbound portfolio investment by investor type'),
   mmf_flow:t('MMF純設定','MMF net subscriptions'),mmf_assets:t('MMF純資産','MMF net assets'),
   no:t('この条件に該当する観測はありません。','No observation matches these filters.'),error:t('最新データを読み込めませんでした。静的ページで出典を確認できます。','Data could not load. Sources remain available on the static pages.'),
@@ -301,6 +301,7 @@ const marketKinds = {
   'debt-month':['monthly','portfolio_debt'],'debt-quarter':['quarterly','portfolio_debt'],
   'official-annual':['annual','portfolio'],'debt-annual':['annual','portfolio_debt'],
   'japan-debt':['weekly','portfolio_debt'],'tic-partner':['monthly','portfolio_partner'],
+  'ca-partner':['quarterly','portfolio_partner'],
   'mmf-flow':['monthly','mmf_flow'],'mmf-assets':['monthly','mmf_assets'],
   'japan-investor':['monthly','portfolio_investor'],
 };
@@ -312,6 +313,7 @@ Object.assign(text, {'etf-month':t('欧州籍ETF · 月次','European ETF · mon
   'debt-month':t('債券 · 月次','Debt · monthly'),'debt-quarter':t('債券 · 四半期','Debt · quarterly'),
   'debt-annual':t('債券 · 年次','Debt · annual'),'japan-debt':t('日本の債券 · 週次','Japan debt · weekly'),
   'tic-partner':t('米国の長期証券 · 相手地域','U.S. long-term · counterpart areas'),
+  'ca-partner':t('カナダ証券投資 · 相手国','Canada portfolio · partner countries'),
   'japan-investor':t('日本の投資主体 · 月次','Japanese investors · monthly'),
   'mmf-flow':t('米国MMF · 純設定','U.S. MMF · net subscriptions'),'mmf-assets':t('米国MMF · 純資産','U.S. MMF · net assets')});
 
@@ -337,7 +339,7 @@ function marketDetail(box,row,point,status) {
   box.append(element('h3',[labelRegion(reportingArea(row)),text[row.kind],(jp ? row.name_ja : row.name_en) || row.instrument].filter(Boolean).join(' · ')),
              element('p',`${text[row.frequency]} · ${text[row.direction]} · ${cash(last.value,row.currency)}`,'detail-number'));
   if (status==='stale' || row.status==='archived') box.append(element('p',t('取得障害時の保存済みデータ','Archived data after a source outage'),'caption'));
-  if (row.counterparty) box.append(element('p',t('米国財務省の報告上の相手地域。最終投資家や資金の移動経路は確認できません。',
+  if (row.population==='tic_slt') box.append(element('p',t('米国財務省の報告上の相手地域。最終投資家や資金の移動経路は確認できません。',
     'U.S. Treasury reporting geography. The ultimate investor and the route of the money are unknown.'),'caption'));
   if (last.provisional) box.append(element('p',t('暫定値','Provisional'),'caption'));
   if (row.method==='three_official_months') box.append(element('p',t('公式の月次純取引額が3か月揃った四半期のみ合計。','Quarterly total calculated from three published monthly net values.'),'caption'));
@@ -508,7 +510,7 @@ function marketBoard(publicData,session) {
   const instrument=$('market-instrument');
   const search=$('market-search');
   const scopes=['official-month','official-quarter','official-annual','equity-month','equity-quarter','official-equity',
-    'debt-month','debt-quarter','debt-annual','japan-week','japan-debt','japan-investor','us-month','tic-partner','listing',
+    'debt-month','debt-quarter','debt-annual','japan-week','japan-debt','japan-investor','us-month','tic-partner','ca-partner','listing',
     'etf-month','etf-quarter','fund-month','mmf-flow','mmf-assets','trades','quarter','coverage'];
   const series=Object.values(publicData.feeds).flatMap((feed)=>feed.series.map((row)=>({...row,feedStatus:feed.status})));
   let previousScope='official-month';
@@ -529,6 +531,8 @@ function marketBoard(publicData,session) {
     'us-month':t('米財務省TICの長期証券取引。対米・対外の純取引を別々に表示。','U.S. Treasury TIC long-term securities transactions, with separate inbound and outbound series.'),
     'tic-partner':t('対米は米国証券の保有・取引報告地域、対外は外国証券の発行地域です。直接の移動経路は示しません。',
       'Inbound uses the reported geography for holdings or transactions in U.S. securities. Outbound uses the foreign issuer’s geography. No direct transfer routes are shown.'),
+    'ca-partner':t('カナダ統計局の四半期金融勘定にある米国・英国・日本との相手国別純額です。',
+      'Quarterly Statistics Canada financial-account transactions by partner country: the U.S., U.K. and Japan.'),
     'mmf-flow':t('SEC公表の米国MMFの申込額から解約額を引いた金額です。種類には重複があります。',
       'U.S. money market fund subscriptions less redemptions, as reported by the SEC. Categories overlap.'),
     'mmf-assets':t('月末時点の米国MMF純資産です。純設定と別の指標です。','Month-end net assets of U.S. money market funds. Net subscriptions are shown separately.'),

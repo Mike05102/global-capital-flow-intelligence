@@ -80,6 +80,8 @@ def collect_probes(today):
         print(f'TPEx fund NAV release comparison: changed={regional}')
     if os.environ.get('RELEASE_WINDOW')=='17 11 * * 1-5':
         regional=world_markets.release_changed(today)
+    if os.environ.get('RELEASE_WINDOW')=='47 0,1 * 3,6,9,12 1-5':
+        regional=world_markets.release_changed(today,only_australia=True)
     if window:
         print(f'{window} official release comparison: changed={regional}')
     return changed or etf_changed or state_changed or reference_change or regional
