@@ -7,7 +7,8 @@ const compact=new Intl.NumberFormat(locale,{notation:'compact',maximumFractionDi
 const dayFormat=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const periods={latest:t('直近','Latest'),daily:t('日次','Daily'),weekly:t('週次','Weekly'),monthly:t('月次','Monthly'),quarterly:t('四半期','Quarterly')};
-const measures={portfolio:t('公的証券投資','Official portfolio investment'),etf:t('ETF','ETFs'),fund:t('投資ファンド','Investment funds')};
+const measures={portfolio:t('公的証券取引','Official securities transactions'),etf:t('ETF','ETFs'),fund:t('投資ファンド','Investment funds'),
+  positions:t('保有残高','Holdings'),valuation:t('評価額の変動','Valuation changes')};
 const areas={all:t('収録地域','All covered markets'),US:t('米国','United States'),JP:t('日本','Japan'),U2:t('ユーロ圏','Euro area'),
   asia:t('アジア','Asia'),'north-america':t('北米','North America'),'latin-america':t('中南米','Latin America'),
   oceania:t('大洋州','Oceania'),europe:t('欧州','Europe'),'middle-east':t('中東','Middle East'),africa:t('アフリカ','Africa')};
@@ -19,6 +20,7 @@ const area=(id)=>areas[id]||regions.of(id);
 const amount=(value,unit)=>Number.isFinite(value)?`${compact.format(value)} ${unit}`:'—';
 const name=(row)=>jp?row.ja:row.en;
 const tone=(value)=>value>0?'in':value<0?'out':'flat';
+const ratio=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'});
 
 function node(tag,value,cls) {
   const item=document.createElement(tag);
@@ -56,15 +58,74 @@ function source(container,frame) {
 function caption(frame) {
   return [frame.start && frame.start!==frame.day?`${date(frame.start)} – ${date(frame.day)}`:date(frame.day),periods[frame.frequency]].join(' · ');
 }
+let replayData;
+function playback(section,paint) {
+  const disclosure=node('details',undefined,'motion-replay');
+  disclosure.append(node('summary',t('過去のデータを再生','Replay history')));
+  const controls=node('div',undefined,'motion-filters');
+  const first=field(controls,t('開始','From'),[]),last=field(controls,t('終了','To'),[]);
+  const speed=field(controls,t('速度','Speed'),[['.5','0.5×'],['1','1×'],['2','2×']]);speed.value='1';
+  const status=node('output');
+  const label=node('label',t('観測日','Observation date'));
+  const slider=node('input');slider.type='range';slider.min=0;slider.value=0;label.append(slider,status);
+  let frame,editions=[],timer=0,active=false;
+  const toggle=button(t('再生','Play'),()=>timer?stop():run());
+  controls.append(label,toggle);disclosure.append(controls);section.querySelector('.motion-data').before(disclosure);
+  function stop() {
+    clearTimeout(timer);timer=0;toggle.textContent=t('再生','Play');
+  }
+  function choose(index) {
+    slider.value=index;status.value=date(editions[index].day);paint();
+  }
+  function run() {
+    if(Number(slider.value)>=Number(last.value)) choose(Number(first.value));
+    toggle.textContent=t('停止','Pause');
+    function tick() {
+      const next=Number(slider.value)+1;
+      if(next>Number(last.value)) {stop();return;}
+      choose(next);timer=setTimeout(tick,1250/Number(speed.value));
+    }
+    timer=setTimeout(tick,1250/Number(speed.value));
+  }
+  async function load() {
+    stop();
+    const selected=frame;
+    if(!selected) return;
+    if(disclosure.open) replayData ||= fetch(new URL('flow-replay.json',root)).then((r)=>r.ok?r.json():{}).catch(()=>({}));
+    const source=disclosure.open?await replayData:{};
+    if(selected!==frame) return;
+    editions=[...(source[selected.key]||[]),selected];
+    const dates=editions.map((item,i)=>[String(i),date(item.day)]);
+    options(first,dates);options(last,dates,dates.at(-1)[0]);slider.max=editions.length-1;
+    toggle.disabled=editions.length<2;
+    controls.hidden=!disclosure.open;choose(editions.length-1);
+  }
+  disclosure.ontoggle=()=>{if(!disclosure.open) {stop();return;}load();};
+  slider.oninput=()=>{stop();choose(Number(slider.value));};
+  first.onchange=last.onchange=()=>{
+    stop();
+    if(Number(first.value)>Number(last.value)) {if(document.activeElement===first) last.value=first.value;else first.value=last.value;}
+    slider.min=first.value;slider.max=last.value;choose(Math.max(Number(first.value),Math.min(Number(last.value),Number(slider.value))));
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();});
+  return {
+    set(value) {if(value===frame&&active) return;active=true;frame=value;stop();editions=[];slider.min=0;
+      disclosure.hidden=!frame||frame.view==='unlinked';paint();if(frame) load();},
+    current() {return frame&&{...frame,...editions[Number(slider.value)]};}
+  };
+}
 function renderRoute(container,row,frame,scale,detail) {
   const wrapper=detail?button('',detail):node('div');
   wrapper.className='motion-edge';wrapper.dataset.tone=tone(row.value);
   const line=node('div',undefined,'motion-edge-line');
   const shape=attr('svg',{viewBox:'0 0 160 20',preserveAspectRatio:'none','aria-hidden':'true'});
   const share=Math.abs(row.value)/scale;
+  const holdings=frame.view==='positions';
   shape.append(attr('path',{d:'M1 10 Q56 22 96 10 T153 10','stroke-width':1+4*share,
     'vector-effect':'non-scaling-stroke',class:'motion-path'}));
-  if(row.value) {
+  shape.append(attr('circle',{cx:4,cy:10,r:holdings&&row.from===row.counterparty?1+7*Math.sqrt(share):3,class:'motion-endpoint'}),
+    attr('circle',{cx:154,cy:10,r:holdings&&row.to===row.counterparty?1+7*Math.sqrt(share):3,class:'motion-endpoint'}));
+  if(row.value&&!holdings) {
     const particles=attr('path',{d:'M1 10 Q56 22 96 10 T153 10',pathLength:100,'stroke-width':share>.5?2.4:1.5,
       'vector-effect':'non-scaling-stroke',class:'motion-particles'});
     particles.style.setProperty('--travel',`${2.8-share*1.7}s`);
@@ -72,8 +133,9 @@ function renderRoute(container,row,frame,scale,detail) {
   }
   line.append(shape);
   const callout=node('strong',amount(Math.abs(row.value),frame.currency));
-  const action=row.value>0?t('純買い','Net buying'):row.value<0?t('純売り','Net selling'):t('差引ゼロ','Net zero');
-  wrapper.setAttribute('aria-label',`${area(row.from)} ${row.value?'→':'·'} ${area(row.to)} · ${action} · ${callout.textContent}`);
+  const action=holdings?t('保有残高','Holdings'):row.value>0?t('純買い','Net buying'):row.value<0?t('純売り','Net selling'):t('差引ゼロ','Net zero');
+  if(holdings) wrapper.dataset.tone='flat';
+  wrapper.setAttribute('aria-label',`${area(row.from)} ${row.value&&!holdings?'→':'·'} ${area(row.to)} · ${action} · ${callout.textContent}`);
   wrapper.append(node('b',area(row.from),'motion-node'),line,node('b',area(row.to),'motion-node'),
     node('small',action,'motion-trade'),callout);
   container.append(wrapper);
@@ -86,7 +148,9 @@ function assetBar(container,row,frame,scale,detail=false) {
   const figure=node('strong',amount(row.value,frame.currency));
   item.append(label,figure,meter);
   if(detail) item.append(node('small',`${t('前回差','Change')} ${amount(row.change,frame.currency)}`+
-    (row.sample===undefined?'':` · ${t('対象','Funds')} ${row.sample} · ${t('差分の対象','Matched')} ${row.matched}`)));
+    (row.sample===undefined?'':` · ${t('対象','Funds')} ${row.sample} · ${t('差分の対象','Matched')} ${row.matched}`)+
+    (Number.isFinite(row.rate)?` · ${t('流入出率','Flow rate')} ${ratio.format(row.rate)}${row.rate_sample?` (${row.rate_sample})`:''}`:'')+
+    (Number.isFinite(row.cumulative)?` · ${t('期間累計','Period total')} ${amount(row.cumulative,frame.currency)}`:'')));
   container.append(item);
 }
 function assetText(frame) {
@@ -103,7 +167,14 @@ function scopes(frame) {
     'jp-bop':t('日本への証券投資 · 国際収支','Investment into Japan · balance of payments'),
     'eu-funds':t('ユーロ圏籍ファンド · 純発行','Euro-area funds · net issuance'),'us-mmf':t('米国MMF · 純設定','U.S. money market funds · net subscriptions'),
     'jp-region':t('日本と相手地域','Japan and partner regions'),'jp-country':t('日本と相手国','Japan and partner countries'),
-    'ca-country':t('カナダと相手国','Canada and partner countries')};
+    'ca-country':t('カナダと相手国','Canada and partner countries'),
+    'tic-us':t('米国と相手国 · 長期証券','U.S. and partners · long-term securities'),
+    'ecb-ea':t('ユーロ圏21か国と相手国 · 株式・投資信託','Euro area 21 and partners · equity and fund shares')};
+  for(const [key,label] of Object.entries({tic:t('米国 · 長期証券','U.S. · long-term securities'),ecb:t('ユーロ圏21か国 · 株式・投資信託','Euro area 21 · equity and fund shares')})) {
+    for(const direction of ['inbound','outbound']) for(const measure of ['positions','valuation']) {
+      labels[`${key}-${measure}-${direction}`]=`${label} · ${direction==='inbound'?t('対内','Inbound'):t('対外','Outbound')} · ${measures[measure]}`;
+    }
+  }
   return labels[frame.key]||t('各市場の最新公表値 · 相手先の内訳なし','Latest for each market · no partner breakdown');
 }
 
@@ -114,21 +185,23 @@ function regionalPanel(section,board) {
   const feed=field(filters,t('統計','Dataset'),[]);
   filters.hidden=false;
   let expanded=false;
+  const timeline=playback(section,()=>paint(false));
+  const selected=()=>board.regional.find((r)=>r.key===feed.value);
   function filter() {
     const candidates=board.regional.filter((f)=>f.measure===measure.value&&(period.value==='latest'||f.frequency===period.value));
     options(feed,candidates.map((f)=>[f.key,scopes(f)]),feed.value);
-    expanded=false;paint(false);
+    expanded=false;timeline.set(selected());
   }
   function paint(focus) {
     target.replaceChildren();
-    const frame=board.regional.find((r)=>r.key===feed.value);
+    const frame=timeline.current();
     if (!frame) {target.textContent=noData;return;}
     const list=node('div',undefined,'motion-edge-list');
     const detail=node('div',undefined,'motion-detail');
-    if(frame.view==='routes') {
+    if(frame.view==='routes'||frame.view==='positions') {
       target.append(node('p',`${caption(frame)} · ${scopes(frame)}`,'motion-date'));
       const largest=frame.rows.find((row)=>row.value!==0);
-      if(largest) {
+      if(largest&&frame.view==='routes') {
         const from=area(largest.from),to=area(largest.to),money=amount(Math.abs(largest.value),frame.currency);
         target.append(node('p',t(`公表された最大の純取引は ${from} → ${to}（${money}）。`,
           `The largest reported net transaction was ${from} → ${to} (${money}).`),'motion-takeaway'));
@@ -143,9 +216,21 @@ function regionalPanel(section,board) {
         });
       }
       target.append(list,detail);
-      target.append(node('p',t('緑＝純買い、赤＝純売り、灰＝差引ゼロ。純売りは買い方向を反転。線は公表上の相手先を表し、送金経路や最終保有者は特定できません。',
-        'Green: net buying. Red: net selling, shown in the reverse direction. Grey: zero. Lines show reported counterparts. Exact payment routes and ultimate owners are unknown.'),'motion-help'));
+      target.append(node('p',frame.view==='positions'
+        ?t('相手先側の円の面積は公表された保有残高に応じて大きくなります。売買の方向は示しません。','Counterparty circles scale with reported holdings. The lines show holding relationships.')
+        :t('緑＝純買い、赤＝純売り、灰＝差引ゼロ。純売りは買い方向を反転。線は公表上の相手先を表し、送金経路や最終保有者は特定できません。',
+           'Green: net buying. Red: net selling, shown in the reverse direction. Grey: zero. Lines show reported counterparts. Exact payment routes and ultimate owners are unknown.'),'motion-help'));
+      if(frame.key.startsWith('tic-')) target.append(node('p',t('米国TICの相手国は、取引仲介者や保管機関の所在地を含む場合があります。',
+        'TIC counterpart countries may reflect the location of an intermediary or custodian.'),'motion-help'));
       source(target,frame);
+    } else if(frame.view==='valuation') {
+      target.append(node('p',`${caption(frame)} · ${scopes(frame)}`,'motion-date'),node('p',
+        t('米国財務省が公表した保有証券の評価額変動です。取引額とは別の系列です。','U.S. Treasury valuation changes are separate from securities transactions.'),'motion-takeaway'));
+      const chart=node('div',undefined,'motion-bars');
+      const scale=Math.max(1,...frame.rows.map((r)=>Math.abs(r.value)));
+      for(const row of frame.rows.slice(0,expanded?frame.rows.length:6)) assetBar(chart,{...row,ja:area(row.counterparty),en:area(row.counterparty),
+        change:Number.isFinite(row.previous)?row.value-row.previous:null},frame,scale,true);
+      target.append(chart);source(target,frame);
     } else {
       target.append(node('p',t('各市場の純額を表示。観測日や通貨は市場ごとに異なります。',
         'Net amounts by market. Observation dates and currencies can differ.'),'motion-date'));
@@ -166,7 +251,7 @@ function regionalPanel(section,board) {
     }
   }
   period.onchange=measure.onchange=filter;
-  feed.onchange=()=>{expanded=false;paint(false);};
+  feed.onchange=()=>{expanded=false;timeline.set(selected());};
   filter();
 }
 
@@ -175,15 +260,17 @@ function assetPanel(section,board) {
   const region=field(filters,t('地域','Market'),Object.entries(areas).filter(([key])=>['all','US','JP','U2'].includes(key)));
   const period=field(filters,t('期間','Period'),Object.entries(periods).filter(([key])=>key!=='quarterly'));
   const feed=field(filters,t('統計','Dataset'),[]);
+  const timeline=playback(section,paint);
+  const select=()=>timeline.set(board.assets.find((f)=>f.key===feed.value));
   filters.hidden=false;
   function filter() {
     const frames=board.assets.filter((f)=>(region.value==='all'||f.area===region.value)&&(period.value==='latest'||f.frequency===period.value));
     const chosen=frames.some((f)=>f.key===feed.value)?feed.value:frames.find((f)=>f.key==='etf-week')?.key;
     options(feed,frames.map((f)=>[f.key,scopes(f)]),chosen);
-    paint();
+    select();
   }
   function paint() {
-    const frame=board.assets.find((f)=>f.key===feed.value);
+    const frame=timeline.current();
     target.replaceChildren();
     if (!frame) {target.textContent=noData;return;}
     target.append(node('p',`${caption(frame)} · ${scopes(frame)}`,'motion-date'),
@@ -195,7 +282,7 @@ function assetPanel(section,board) {
       'The chart compares changes over the same period. The data do not identify who shifted from one asset to another.'),'motion-help'));
     source(target,frame);
   }
-  region.onchange=period.onchange=filter;feed.onchange=paint;filter();
+  region.onchange=period.onchange=filter;feed.onchange=select;filter();
 }
 
 function overview(box,board) {

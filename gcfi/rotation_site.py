@@ -24,7 +24,7 @@ def leaders(frame):
             next((row for row in frame['rows'] if row['value']<0),None)) if frame else (None,None)
 
 
-def hero(board, ja, root):
+def hero(board, ja):
     t=lambda j,e:j if ja else e
     etf=next((f for f in board['assets'] if f['key']=='etf-week'),None) or next((f for f in board['assets'] if f['key']=='etf-day'),None)
     routes=next((f for f in board['regional'] if f['key']=='jp-region'),None) or next((f for f in board['regional'] if f['view']=='routes'),None)
@@ -54,7 +54,6 @@ def hero(board, ja, root):
             cards.append(f'<div data-tone="{tone}"><small>{label}</small><b>{h(name)}</b><strong>{money(item["value"],etf["currency"],ja)}</strong></div>')
     cuts=''.join(f'<button type="button" data-cut="{i}" aria-pressed="{str(i==0).lower()}">{label}</button>'
                  for i,label in enumerate([t('資産の動き','Assets'),t('地域間','Regions'),t('流入・流出上位','Top flows')]))
-    video=root+f'media/flow-overview-{"ja" if ja else "en"}.mp4'
     return f'''<div class="motion-overview" data-flow-overview>
 <p class="motion-headline">{h(lead)}</p><p class="motion-stamp">{h(stamp)}</p>
 <div class="motion-signals">{''.join(cards)}</div>{short}
@@ -63,9 +62,16 @@ def hero(board, ja, root):
 <button id="motion-play" type="button" aria-pressed="false">{t('再生','Play')}</button></div>
 <div class="motion-progress" aria-hidden="true"><i></i></div>
 <p class="motion-silent">{t('24秒・音声なし','24 seconds · silent')}</p>
-<details class="motion-download"><summary>{t('動画ファイル','Video file')}</summary>
+</div>'''
+
+
+def media(ja,root):
+    title='日本語の24秒ダイジェスト' if ja else 'English 24-second overview'
+    download='MP4を保存' if ja else 'Download MP4'
+    video=root+f'media/flow-overview-{"ja" if ja else "en"}.mp4'
+    return f'''<details class="motion-download"><summary>{title}</summary>
 <video controls muted loop playsinline preload="none"><source src="{video}" type="video/mp4"></video>
-<a href="{video}" download>{t('MP4を保存','Download MP4')}</a></details></div>'''
+<a href="{video}" download>{download}</a></details>'''
 
 
 def panel(kind, path, ja, *, home=False):

@@ -301,7 +301,7 @@ const marketKinds = {
   'debt-month':['monthly','portfolio_debt'],'debt-quarter':['quarterly','portfolio_debt'],
   'official-annual':['annual','portfolio'],'debt-annual':['annual','portfolio_debt'],
   'japan-debt':['weekly','portfolio_debt'],'tic-partner':['monthly','portfolio_partner'],
-  'ca-partner':['quarterly','portfolio_partner'],
+  'ca-partner':['quarterly','portfolio_partner'],'oecd-quarter':['quarterly','portfolio'],
   'mmf-flow':['monthly','mmf_flow'],'mmf-assets':['monthly','mmf_assets'],
   'japan-investor':['monthly','portfolio_investor'],
 };
@@ -314,6 +314,7 @@ Object.assign(text, {'etf-month':t('欧州籍ETF · 月次','European ETF · mon
   'debt-annual':t('債券 · 年次','Debt · annual'),'japan-debt':t('日本の債券 · 週次','Japan debt · weekly'),
   'tic-partner':t('米国の長期証券 · 相手地域','U.S. long-term · counterpart areas'),
   'ca-partner':t('カナダ証券投資 · 相手国','Canada portfolio · partner countries'),
+  'oecd-quarter':t('OECD証券投資 · 四半期・米ドル','OECD portfolio · quarterly, USD'),
   'japan-investor':t('日本の投資主体 · 月次','Japanese investors · monthly'),
   'mmf-flow':t('米国MMF · 純設定','U.S. MMF · net subscriptions'),'mmf-assets':t('米国MMF · 純資産','U.S. MMF · net assets')});
 
@@ -509,7 +510,7 @@ function marketBoard(publicData,session) {
   const direction=$('market-direction');
   const instrument=$('market-instrument');
   const search=$('market-search');
-  const scopes=['official-month','official-quarter','official-annual','equity-month','equity-quarter','official-equity',
+  const scopes=['official-month','official-quarter','oecd-quarter','official-annual','equity-month','equity-quarter','official-equity',
     'debt-month','debt-quarter','debt-annual','japan-week','japan-debt','japan-investor','us-month','tic-partner','ca-partner','listing',
     'etf-month','etf-quarter','fund-month','mmf-flow','mmf-assets','trades','quarter','coverage'];
   const series=Object.values(publicData.feeds).flatMap((feed)=>feed.series.map((row)=>({...row,feedStatus:feed.status})));
@@ -524,6 +525,8 @@ function marketBoard(publicData,session) {
     'fund-month':t('ECB公表の純発行。ファンド全体と株式・債券・ヘッジファンドの内訳には重複があります。','ECB net issuance. The fund total overlaps the equity, bond and hedge fund categories.'),
     'official-month':t('対内証券投資の純額。国・ユーロ圏集計は別々に表示し、通貨を足し合わせません。','Net acquisition of domestic securities by foreign investors. National and euro area series overlap, and currencies stay separate.'),
     'official-quarter':t('四半期の国際証券投資。対内と対外の方向を切り替えられます。','Quarterly portfolio investment, with separate inbound and outbound directions.'),
+    'oecd-quarter':t('OECDの国際収支統計。季節調整前の証券投資額を同じ四半期・米ドルで比較できます。',
+      'Compare unadjusted portfolio transactions in USD over the same quarter using the OECD balance of payments dataset.'),
     'official-equity':t('外国投資家による株式・ファンド持分の純流入。世界銀行の年次系列では同年のGDP比も比較できます。','Net foreign investment in equity and fund shares. World Bank annual series also support same-year GDP ratios.'),
     'japan-week':t('財務省の指定報告機関ベース。対内・対外の純取引を別々に表示。','Japanese Ministry of Finance designated-reporters measure. Inbound and outbound transactions appear separately.'),
     'japan-investor':t('日本の国際収支統計で居住者による外国証券の純買いを投資主体別に表示します。',
@@ -543,7 +546,12 @@ function marketBoard(publicData,session) {
   };
   function allowed() {
     const keys=marketKinds[previousScope];
-    return keys ? series.filter((r)=>r.frequency===keys[0]&&r.kind===keys[1]&&(!direction.value||r.direction===direction.value)&&(!instrument.value||r.instrument===instrument.value)) : [];
+    if(!keys) return [];
+    const matches=series.filter((r)=>r.frequency===keys[0]&&r.kind===keys[1]&&(!direction.value||r.direction===direction.value)&&(!instrument.value||r.instrument===instrument.value));
+    if(previousScope==='oecd-quarter') return matches.filter((r)=>r.population==='oecd_bpm6');
+    if(!['official-month','official-quarter'].includes(previousScope)) return matches;
+    const native=new Set(matches.filter((r)=>r.population!=='oecd_bpm6'&&r.points.some((p)=>p.value!==null)).map((r)=>`${r.market}:${r.direction}`));
+    return matches.filter((r)=>r.population!=='oecd_bpm6'||!native.has(`${r.market}:${r.direction}`));
   }
   function pick(row,point) {
     marketDetail(detail,row,point,row.feedStatus);
@@ -685,6 +693,11 @@ async function loadMain() {
   const order=$('fund-order');
   const more=$('fund-more');
   const updateGroups=groupBoard(frame);
+  function rankSelection(row) {
+    fundDescription(row,frame);
+    document.dispatchEvent(new CustomEvent('gcfi:rank-fund',{detail:row[0]}));
+    $('atlas-history')?.scrollIntoView({behavior:'instant'});
+  }
 
   function paintFunds() {
     const q=search.value.trim().toLocaleLowerCase(locale);
@@ -693,7 +706,7 @@ async function loadMain() {
       rate:(a,b)=>(b[4]??-Infinity)-(a[4]??-Infinity)}[order.value];
     const rows=current.filter((r)=>[r[0],r[1],r[5]].some((label)=>label && label.toLocaleLowerCase(locale).includes(q))).sort(sort);
     const scale=Math.max(1,...rows.slice(0,limit).map((r)=>Math.abs(r[2])));
-    target.replaceChildren(...rows.slice(0,limit).map((r)=>lineRow(identity(r),r[2],scale,()=>fundDescription(r,frame),'USD',
+    target.replaceChildren(...rows.slice(0,limit).map((r)=>lineRow(identity(r),r[2],scale,()=>rankSelection(r),'USD',
       r[3]===null?null:`${t('前回差','Change')} ${cash(r[3])}`)));
     if (!rows.length) target.append(element('p',text.no));
     $('fund-count').textContent=frame.date===briefing.sessions.at(-1).date?`${number.format(frame.sample)} ${t('本','funds')}`:
@@ -728,9 +741,7 @@ async function loadMain() {
       const section=element('article',undefined,`rank-card ${side==='in'?'inbound':'outbound'}`);
       section.append(element('h3',side==='in'?t('流入上位','Largest inflows'):t('流出上位','Largest outflows')));
       const rows=record.leaders.filter((r)=>side==='in'?r[2]>0:r[2]<0);
-      for (const row of rows) section.append(lineRow(identity(row),row[2],scale,()=>{
-        fundDescription(row,frame);$('funds').scrollIntoView({behavior:'instant'});
-      }));
+      for (const row of rows) section.append(lineRow(identity(row),row[2],scale,()=>rankSelection(row)));
       if (!rows.length) section.append(element('p',text.no));
       return section;
     }));
@@ -749,7 +760,30 @@ async function loadMain() {
     if (!record.change.length) shifts.append(element('p',text.no));
     $('fund-detail').replaceChildren();paintFunds();
   }
-  film(briefing,edition);
+  film(briefing,(record)=>{
+    edition(record);
+    document.dispatchEvent(new CustomEvent('gcfi:film-day',{detail:record.date}));
+  });
+  document.addEventListener('gcfi:atlas-day',({detail:day})=>{
+    const record=briefing.sessions.find((item)=>item.date===day);
+    if (record&&record.date!==frame.date) {
+      $('film-date').value=day;
+      $('film-date').dispatchEvent(new Event('change'));
+    }
+  });
+  document.addEventListener('gcfi:atlas-fund',({detail:key})=>{
+    const row=frame.leaders.find((item)=>item[0]===key)||fullFunds?.rows.find((item)=>item[0]===key);
+    if(row && (frame.leaders.includes(row)||fullFunds?.as_of===frame.date)) fundDescription(row,frame);
+    for(const card of ranking.querySelectorAll('.rank-line')) {
+      card.classList.toggle('atlas-picked',card.textContent.startsWith(key+' ·'));
+    }
+  });
+  const priceVisible=new IntersectionObserver(([entry])=>{
+    if(!entry.isIntersecting) return;
+    priceVisible.disconnect();
+    read('flow-price.json').then((result)=>renderFlowPrice(result)).catch(()=>{$('flow-price-result').textContent=text.error;});
+  },{rootMargin:'350px'});
+  if ($('home-price')) priceVisible.observe($('home-price'));
   const marketVisible=new IntersectionObserver((items)=>{
     if (!items.at(0).isIntersecting) return;
     marketVisible.disconnect();

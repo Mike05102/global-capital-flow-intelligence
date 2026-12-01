@@ -8,7 +8,7 @@ from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from gcfi import distribution, priority_etf, rotation
+from gcfi import distribution, priority_etf, rotation, world_site
 
 
 def verify_world_home(home, fetch, etfs):
@@ -17,9 +17,11 @@ def verify_world_home(home, fetch, etfs):
     funds = json.loads(fetch('world-funds.json'))
     edition = etfs['sessions'][-1]['date']
     names=('motion-screen','regional-flows','asset-rotation','top-five','world-film') if b'id="motion-screen"' in home else ('world-film','top-five')
-    sections = [home.find(f'id="{name}"'.encode()) for name in (*names,'shift','markets','sectors','funds','details')]
+    atlas=b'id="flow-atlas"' in home
+    order=world_site.HOME_ORDER if atlas else (*names,'shift','markets','sectors','funds','details')
     english = fetch('en/')
-    if (sections[0]<0 or sections!=sorted(set(sections))
+    positions=([page.find(f'id="{name}"'.encode()) for name in order] for page in ((home,english) if atlas else (home,)))
+    if (any(parts[0]<0 or parts!=sorted(set(parts)) for parts in positions)
             or briefing['sessions'][-1]['date']!=edition or funds['as_of']!=edition
             or len(funds['rows'])!=briefing['sessions'][-1]['sample']
             or markets['schema']!='gcfi-world-markets-v1'
@@ -39,7 +41,7 @@ def verify_world_home(home, fetch, etfs):
                 or any(b'id="flow-price-panel"' not in fetch(path) for path in ('analysis/','en/analysis/'))):
             raise ValueError('Comparable markets, exchange rates, or ETF relationship study missing from the release')
     if b'id="motion-screen"' in home:
-        rotation.verify(json.loads(fetch(rotation.FILE)),edition)
+        rotation.verify(json.loads(fetch(rotation.FILE)),edition,json.loads(fetch(rotation.REPLAY)) if atlas else None)
         for root in ('','en/'):
             for route,kind in [('regional-flows/','regional'),('asset-rotation/','assets')]:
                 if f'data-flow-panel="{kind}"'.encode() not in fetch(root+route):

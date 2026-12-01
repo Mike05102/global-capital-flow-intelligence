@@ -14,7 +14,7 @@ from gcfi.data import download, utc_now
 from gcfi import discovery, flow_history, flow_price, structure, video_evidence
 from gcfi.open_etf import fund_profile, profile_url
 from gcfi.names import INDICES, fund_label, equity_label
-from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
+from gcfi.patterns import TICKERS, broader_indices, forward_report, indices, pattern_report
 from gcfi.prospective import ARCHIVE
 from gcfi.flow_dashboard import market_edition, write_flow_context
 from gcfi.long_history import write_long
@@ -412,12 +412,13 @@ def build_reports(output, today, market, references=None):
         returns.update(indices(today,tuple(ticker for ticker in chart_funds if ticker not in returns and
                                           ticker in etfs['labels'])[:8]))
     # Reuse the licensed calculated indices. Never export the provider's vendor close.
+    expanded_returns=returns|broader_indices(today,etfs,returns)
     charts = {ticker: {'source': feed['source'],
                        'points': {day: value for day, value in feed['points'].items()
                                   if etfs['sessions'][0]['date'] <= day <= today.isoformat()}}
-              for ticker, feed in returns.items() if last and ticker in etfs['labels']}
+              for ticker, feed in expanded_returns.items() if last and ticker in etfs['labels']}
     (output / 'etf-chart.json').write_text(json.dumps({'series': charts}, allow_nan=False, separators=(',',':')))
-    flow_price.export(output,etfs,returns,profiles,last)
+    flow_price.export(output,etfs,expanded_returns,profiles,last)
     calendar = write_flow_context(output,market,etfs,returns,today,profiles,references)
     supplemental = write_long(output,etfs,today)
     histories = supplemental | {ticker:{'daily':[[day,flow] for day,flow in record['daily'] if day in calendar]}

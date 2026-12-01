@@ -178,7 +178,10 @@ function circle(ctx,x,y,r) {
   ctx.arc(x,y,Math.max(.5,r),0,2*Math.PI);
 }
 
-function fundMap(data, cohort, onSelect) {
+export function fundMap(data, cohort, onSelect, {
+  describe=(ticker)=>description(ticker,data.labels), formatter=cash,
+  nav=aum, navRange=aumRange, flow=amount, assetLabel='起点純資産', rangeLabel='概算幅',
+}={}) {
   const canvas = $('fund-map-canvas');
   const nodes = $('fund-map-nodes');
   const root = $('fund-map');
@@ -186,8 +189,8 @@ function fundMap(data, cohort, onSelect) {
   function scaleFor(group) {
     const all=[...group.out,...group.in];
     const observations=data.sessions.flatMap(({funds}) => all.map((ticker) => funds[ticker]));
-    assetsScale=Math.max(1,...observations.map((row) => aum(row) ?? 0));
-    flowScale=Math.max(1,...observations.map((row) => Math.abs(amount(row) ?? 0)));
+    assetsScale=Math.max(1,...observations.map((row) => nav(row) ?? 0));
+    flowScale=Math.max(1,...observations.map((row) => Math.abs(flow(row) ?? 0)));
   }
   scaleFor(cohort);
   let entries = [], frame = 0, visible = false, edition, lastEdition, active;
@@ -207,15 +210,16 @@ function fundMap(data, cohort, onSelect) {
       return side.slice(offset, offset+(small ? 6 : 5)).map((ticker,i,rows) => {
         const y = (i+.85)/(rows.length+.6);
         const row = edition.funds[ticker];
-        const button = el('button', description(ticker,data.labels), 'fund-map-node');
+        const button = el('button', describe(ticker), 'fund-map-node');
+        button.dataset.key=ticker;
         button.type = 'button';
         button.style.left = `${x*100}%`;
         button.style.top = `${y*100}%`;
         button.setAttribute('aria-pressed',String(active===ticker));
-        const estimated=aumRange(row);
-        const detail=estimated ? ` · 概算幅 ${cash(estimated[1],false)}〜${cash(estimated[2],false)}` : '';
-        button.title = `${description(ticker,data.labels)} · ${cash(amount(row))} · 起点純資産 ${cash(aum(row),false)}${detail}`;
-        button.append(el('small',cash(amount(row)),`node-amount ${direction(amount(row))}`));
+        const estimated=navRange(row);
+        const detail=estimated ? ` · ${rangeLabel} ${formatter(estimated[1],false)}–${formatter(estimated[2],false)}` : '';
+        button.title = `${describe(ticker)} · ${formatter(flow(row))} · ${assetLabel} ${formatter(nav(row),false)}${detail}`;
+        button.append(el('small',formatter(flow(row)),`node-amount ${direction(flow(row))}`));
         button.addEventListener('click',() => onSelect(ticker));
         return {x,y,row,ticker,previous:lastEdition?.funds[ticker],button};
       });
@@ -233,9 +237,9 @@ function fundMap(data, cohort, onSelect) {
     const interpolation = progress*progress*(3-2*progress);
     for (const {x,y,row,previous} of entries) {
       const px=x*w, py=y*h-maxRadius-9;
-      const value=amount(row);
-      const base=aum(row);
-      const prior=aum(previous);
+      const value=flow(row);
+      const base=nav(row);
+      const prior=nav(previous);
       const display=base != null && prior != null ? prior + (base-prior)*interpolation : base;
       const radius=display == null ? 2.3 : maxRadius*Math.sqrt(display/assetsScale);
       const power=Math.abs(value ?? 0)/flowScale;

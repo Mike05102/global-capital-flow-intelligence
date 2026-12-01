@@ -24,6 +24,15 @@ ECB_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/' + ECB_KEY + '?form
 ECB_DEBT_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/M+Q.N.' + '+'.join(ECB_AREAS) + '.W1.S1.S1.T.L+A.FA.P.F3.T.EUR._T.M.N.ALL?format=csvdata&startPeriod=2020-01'
 ECB_PAGE = 'https://data.ecb.europa.eu/data/datasets/BPS'
 ECB_TERMS = 'https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html'
+ECB_PARTNERS = 'US JP GB CN CA AU CH HK'.split()
+ECB_PARTNER_DATA = ('https://data-api.ecb.europa.eu/service/data/BPS/Q.N.I10.' + '+'.join(ECB_PARTNERS)
+                    + '.S1.S1.T+LE.A+L.FA.P.F5._Z.EUR._T.M.N.ALL?format=csvdata&startPeriod=2022-Q1')
+OECD_DATA = ('https://sdmx.oecd.org/public/rest/v1/data/OECD.SDD.TPS,DSD_BOP@DF_BOP,1.0/'
+             '.WXD.FA_P_F.A+L.T.M+Q.USD_EXC.N?startPeriod=2020-01&format=csvfile')
+OECD_PAGE = 'https://data-explorer.oecd.org/vis?df%5Bag%5D=OECD.SDD.TPS&df%5Bid%5D=DSD_BOP%40DF_BOP&df%5Bvs%5D=1.0'
+OECD_TERMS = 'https://www.oecd.org/en/about/terms-conditions.html'
+OECD_MARKETS = dict(zip('ARG AUS AUT BEL BRA CAN CHE CHL CHN COL CRI CZE DEU DNK ESP EST FIN FRA GBR GRC HUN IDN IND IRL ISL ISR ITA JPN KOR LTU LUX LVA MEX NLD NOR NZL POL PRT RUS SAU SVK SVN SWE TUR USA ZAF'.split(),
+                        'AR AU AT BE BR CA CH CL CN CO CR CZ DE DK ES EE FI FR GB GR HU ID IN IE IS IL IT JP KR LT LU LV MX NL NO NZ PL PT RU SA SK SI SE TR US ZA'.split()))
 IVF_AREAS = 'U2 DE FR IE LU NL AT ES IT FI BE'.split()
 IVF_PAGE = 'https://data.ecb.europa.eu/data/datasets/IVF'
 IVF_DATA = ('https://data-api.ecb.europa.eu/service/data/IVF/M+Q.' + '+'.join(IVF_AREAS)
@@ -76,8 +85,10 @@ HK_MEASURES = {'PIA':('portfolio','outbound'),'PIL':('portfolio','inbound'),
                'PIAE':('portfolio_equity','outbound'),'PILE':('portfolio_equity','inbound'),
                'PIAD':('portfolio_debt','outbound'),'PILD':('portfolio_debt','inbound')}
 TIC_PARTNERS = {'10804':'FR','11002':'DE','12688':'CH','13005':'GB','29998':'CA','30309':'BR',
-                '41408':'CN','42005':'HK','42102':'IN','42609':'JP','43001':'KR','45608':'SA',
-                '46019':'SG','46302':'TW','46604':'AE','60089':'AU'}
+                '41408':'CN','42005':'HK','42102':'IN','42609':'JP','43001':'KR','43109':'KW',
+                '46019':'SG','46302':'TW','46604':'AE','60089':'AU','10189':'AT','10251':'BE',
+                '11401':'IE','11509':'IT','11703':'LU','12106':'NL','12505':'ES','12602':'SE',
+                '12807':'TR','31704':'MX','42218':'ID','42501':'IL','43605':'MY','44806':'PH','46418':'TH'}
 MMF_NAMES = {'total':('米国MMF全体','All U.S. money market funds'), 'government':('政府系','Government'),
              'prime':('プライム','Prime'), 'exempt':('非課税','Tax-exempt'),
              'government-agency':('政府系・政府機関債等','Government / agency'),
@@ -107,6 +118,53 @@ def point(end, value, retrieved, source, published=None):
 def series(market, kind, frequency, currency, direction, source, terms, points, **metadata):
     return {'market': market, 'kind': kind, 'frequency': frequency, 'currency': currency,
             'direction': direction, 'source': source, 'terms': terms, 'points': points, **metadata}
+
+
+def ecb_partners(body, retrieved, today):
+    grouped = defaultdict(dict)
+    dimensions = {'FREQ':'Q','ADJUSTMENT':'N','REF_AREA':'I10','REF_SECTOR':'S1','COUNTERPART_SECTOR':'S1',
+                  'INT_ACC_ITEM':'FA','FUNCTIONAL_CAT':'P','INSTR_ASSET':'F5','UNIT_MEASURE':'EUR',
+                  'UNIT_MULT':'6','CONF_STATUS':'F','VALUATION':'M'}
+    for obs in csv.DictReader(StringIO(body.decode('utf-8-sig'))):
+        if any(obs.get(key)!=value for key,value in dimensions.items()):
+            continue
+        partner,entry,measure = (obs[key] for key in ('COUNTERPART_AREA','ACCOUNTING_ENTRY','FLOW_STOCK_ENTRY'))
+        if partner not in ECB_PARTNERS or entry not in ('A','L') or measure not in ('T','LE'):
+            continue
+        day=quarter_end(obs['TIME_PERIOD'])
+        value=number(obs['OBS_VALUE'])
+        if day>today.isoformat() or value is None:
+            continue
+        observations=grouped[partner,entry]
+        record=observations.setdefault(day,point(day,None,retrieved,ECB_PAGE))
+        record['value' if measure=='T' else 'holding_value']=value*1_000_000
+    return [series('U2','portfolio_partner','quarterly','EUR','outbound' if entry=='A' else 'inbound',
+                   'ECB',ECB_TERMS,[points[day] for day in sorted(points)],counterparty=partner,
+                   population='ecb_ea21_equity',instrument='F5',aggregate=True)
+            for (partner,entry),points in grouped.items()]
+
+
+def oecd_portfolio(body, retrieved, today):
+    groups = defaultdict(dict)
+    standard = {'COUNTERPART_AREA':'WXD','MEASURE':'FA_P_F','FS_ENTRY':'T','UNIT_MEASURE':'USD_EXC',
+                'ADJUSTMENT':'N','UNIT_MULT':'6'}
+    for obs in csv.DictReader(StringIO(body.decode('utf-8-sig'))):
+        if any(obs.get(key)!=value for key,value in standard.items()):
+            continue
+        market=OECD_MARKETS.get(obs['REF_AREA'])
+        frequency=obs['FREQ']
+        direction={'A':'outbound','L':'inbound'}.get(obs['ACCOUNTING_ENTRY'])
+        if not market or frequency not in ('M','Q') or not direction:
+            continue
+        day=(period if frequency=='M' else quarter_end)(obs['TIME_PERIOD'])
+        value=number(obs['OBS_VALUE'])
+        if day>today.isoformat() or value is None:
+            continue
+        groups[market,frequency,direction][day]={**point(day,value*1_000_000,retrieved,OECD_PAGE),
+                                               'provisional':obs.get('OBS_STATUS')=='P'}
+    return [series(market,'portfolio','monthly' if frequency=='M' else 'quarterly','USD',direction,
+                   'OECD Balance of Payments',OECD_TERMS,[points[day] for day in sorted(points)],population='oecd_bpm6')
+            for (market,frequency,direction),points in groups.items()]
 
 
 def ecb(body, retrieved, today):
@@ -535,7 +593,8 @@ def release_changed(today, only_australia=False):
             print(f'Official release {key}: {error}',flush=True)
             return False
 
-    feeds=[('ecb',ECB_DATA,ecb),('ecb_debt',ECB_DEBT_DATA,ecb),('hk',HK_DATA,hong_kong),
+    feeds=[('ecb',ECB_DATA,ecb),('ecb_partners',ECB_PARTNER_DATA,ecb_partners),('ecb_debt',ECB_DEBT_DATA,ecb),('hk',HK_DATA,hong_kong),
+           ('oecd',OECD_DATA,oecd_portfolio),
            ('ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom),('jp_bop',JP_BOP.format(1),japan_portfolio),
            ('abs',ABS_DATA,australia),('ca_q',CA_QUARTER,canada_quarter)]
     feeds.extend((f'bcb_{code}',BR_API.format(code,today.year-5),
@@ -573,6 +632,8 @@ def collect_official(today, prior=None):
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         tasks = [pool.submit(collect,'ecb',ECB_DATA,ecb,43200), pool.submit(collect,'ca',CA_DATA,canada,43200),
+                 pool.submit(collect,'ecb_partners',ECB_PARTNER_DATA,ecb_partners,43200),
+                 pool.submit(collect,'oecd',OECD_DATA,oecd_portfolio,43200),
                  pool.submit(collect,'abs',ABS_DATA,australia,14400),
                  pool.submit(collect,'ca_q',CA_QUARTER,canada_quarter,43200),
                  pool.submit(collect,'ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom,43200),
@@ -612,6 +673,8 @@ def existing(items, stage, priority):
             partner=items.get(f'tic-{table}-{code}-total')
             if partner and partner['geography']=='country':
                 points=archive(partner['rows'])
+                for point_row,original in zip(points,partner['rows'][-78:]):
+                    point_row.update(holding_value=original['holding_value'],valuation_change=original.get('valuation_change'))
                 if any(p['value'] is not None for p in points):
                     rows.append(series('US','portfolio_partner','monthly','USD',direction,'U.S. Treasury TIC',TIC_RELEASE,
                                        points,counterparty=market,population='tic_slt',method='reported_tic_geography'))

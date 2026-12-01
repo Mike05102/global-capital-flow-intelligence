@@ -1,9 +1,15 @@
 """Fixed hypotheses researched on licensed ETFIQ calculated total returns."""
 import json
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
+from hashlib import sha256
 from math import isfinite, sqrt
 from pathlib import Path
 from statistics import mean, stdev
+from threading import Lock
+import time
+from urllib.error import HTTPError
 from zoneinfo import ZoneInfo
 
 from scipy.stats import binomtest
@@ -57,6 +63,53 @@ def indices(today, tickers=TICKERS):
         except (OSError, ValueError, KeyError) as error:
             print(f'ETFIQ calculated TRI {ticker}: {error}')
     return result
+
+
+def broader_indices(today, etfs, initial, target=510, budget=570):
+    """Expand the licensed calculated series using a bounded and diversified set."""
+    sessions=etfs['sessions'][-20:]
+    buckets=defaultdict(list)
+    for ticker,meta in etfs['labels'].items():
+        if ticker in initial or not ticker.isascii() or not ticker.replace('-','').isalnum():
+            continue
+        rows=[session['funds'].get(ticker) for session in sessions]
+        eligible=[abs(row[0]) for row in rows if row and row[2]=='ok' and row[0] is not None]
+        if len(eligible)>=min(8,len(sessions)) and eligible:
+            key=meta.get('asset') or '',meta.get('sector') or meta.get('country_ja') or ''
+            buckets[key].append((sum(eligible),ticker))
+    ordered=[sorted(rows,reverse=True) for _,rows in sorted(buckets.items())]
+    candidates=[rows[i][1] for i in range(max(map(len,ordered),default=0)) for rows in ordered if i<len(rows)][:budget]
+    acquired={}
+    failed=0
+    lock=Lock()
+    last_start=0.
+    deadline=time.monotonic()+235
+    cache=Path('.cache/http/tri')
+    ttl=86400*2
+
+    def fetch(ticker):
+        nonlocal last_start
+        source=f'{ORIGIN}/data/series/{ticker.lower()}.json'
+        cached=cache/sha256(source.encode()).hexdigest()
+        if not cached.is_file() or time.time()-cached.stat().st_mtime>=ttl:
+            with lock:
+                time.sleep(max(0.,last_start+.23-time.monotonic()))
+                last_start=time.monotonic()
+        try:
+            body,_=download(source,ttl,cache=cache,timeout=7,max_attempts=1,stale_on_error=86400*14)
+            return ticker,parse_index(json.loads(body),ticker,today),False
+        except (OSError,ValueError,KeyError) as error:
+            return ticker,None,isinstance(error,HTTPError) and error.code==429
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for start in range(0,len(candidates),16):
+            batch=list(pool.map(fetch,candidates[start:start+16]))
+            acquired.update({ticker:data for ticker,data,_ in batch if data})
+            failed+=sum(data is None for _,data,_ in batch)
+            if len(acquired)+len(initial)>=target or any(limited for _,_,limited in batch) or time.monotonic()>=deadline:
+                break
+    print(f'Licensed ETF total-return expansion: {len(acquired)} added; {failed} unavailable',flush=True)
+    return acquired
 
 
 def flow_z(series, days):

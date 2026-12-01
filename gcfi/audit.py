@@ -8,8 +8,8 @@ REQUIREMENTS = 'REQUIREMENTS.md'
 STATUS = 'DEVELOPMENT_STATUS.md'
 ACCEPTANCE = 'ACCEPTANCE_TESTS.md'
 LEDGERS = {REQUIREMENTS, STATUS, ACCEPTANCE}
-ID = re.compile(r'G(?:0[1-9]|1[01234])-\d{2}')
-GROUPS = {f'G{i:02}' for i in range(1, 15)}
+ID = re.compile(r'G(?:0[1-9]|1[012345])-\d{2}')
+GROUPS = {f'G{i:02}' for i in range(1, 16)}
 OUTCOMES = {'一部': '部分試験のみ', '未着手': '未実施', '適合': '適合確認', '完了': '合格'}
 
 
@@ -36,7 +36,7 @@ def validate(root):
     ledger = {name: read_table((root / name).read_text(), name) for name in LEDGERS}
     requirements = set(ledger[REQUIREMENTS])
     if {key.split('-')[0] for key in requirements} != GROUPS:
-        raise ValueError('Requirements must cover exactly G01–G14')
+        raise ValueError('Requirements must cover exactly G01–G15')
     for name in (STATUS, ACCEPTANCE):
         if requirements != set(ledger[name]):
             raise ValueError(f'{name}: missing {requirements - set(ledger[name])}, extra {set(ledger[name]) - requirements}')
@@ -90,7 +90,7 @@ def main():
     totals = validate(root)
     if args.base:
         validate_commits(root, args.base, args.head)
-    print(f'Audited {sum(totals.values())} requirements across G01–G14: {totals}')
+    print(f'Audited {sum(totals.values())} requirements across G01–G15: {totals}')
 
 
 if __name__ == '__main__':

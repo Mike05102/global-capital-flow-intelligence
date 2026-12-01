@@ -20,6 +20,9 @@ class RotationTests(TestCase):
         route=frame['rows'][0]
         self.assertEqual((route['source_from'],route['source_to']),('JP','US'))
         self.assertEqual((route['from'],route['to'],route['value'],route['previous']),('US','JP',-7,3))
+        self.assertEqual([r['day'] for r in frame['history']],['2026-08-31'])
+        valuation=route_frame(data,'jp','monthly','JPY','MOF','https://example.org/','https://example.org/','country',view='valuation')
+        self.assertEqual((valuation['rows'][0]['from'],valuation['rows'][0]['to']),('JP','US'))
 
     def test_windows_require_each_nyse_session_and_compare_matched_funds(self):
         dates=['2026-11-20','2026-11-23','2026-11-24','2026-11-25','2026-11-27']

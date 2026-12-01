@@ -254,8 +254,12 @@ def parse_tic(body, retrieved, table, cutoff):
             # comparable transactions in this source.
             flow = millions(row[f'{prefix}_{kind}_net']) if month >= '2023-02' else None
             holding = millions(row[f'{prefix}_{kind}_pos'])
-            item['rows'].append(observation(end, retrieved, TIC_TABLE.format(table),
-                                            start=month + '-01', currency='USD', flow=flow, holding_value=holding))
+            point=observation(end, retrieved, TIC_TABLE.format(table),
+                              start=month + '-01', currency='USD', flow=flow, holding_value=holding)
+            valuation=row.get(f'{prefix}_{kind}_valchg')
+            if month >= '2023-02' and valuation is not None:
+                point['valuation_change']=millions(valuation)
+            item['rows'].append(point)
     return result
 
 

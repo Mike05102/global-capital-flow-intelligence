@@ -7,9 +7,11 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as xml
 
-from gcfi import distribution as dist, rotation, rotation_site, world_markets
+from gcfi import atlas_site, distribution as dist, rotation, rotation_site, world_markets
 
 PRIMARY = world_markets.PRIMARY
+HOME_ORDER = ('motion-screen','flow-atlas','regional-flows','asset-rotation','top-five','shift','atlas-history',
+              'sectors','home-price','markets','home-videos','world-film','funds','details')
 HOME = {'ja':('世界のお金は、いまどこへ？','ETFと公的統計から、資金の動きを毎日確認。'),
         'en':('Where is money moving?','Follow capital flows through ETFs and official market statistics.')}
 
@@ -28,6 +30,8 @@ def html(lang, path, title, desc, body, *, alternate=None, image=None, meta='', 
     if alternate:
         head+=alternates(*alternate)
     script= f'<script type="module" src="{root}world.mjs"></script>' if interactive else ''
+    if 'id="flow-atlas"' in body:
+        script+=f'<script type="module" src="{root}atlas.mjs"></script>'
     if 'data-flow-panel=' in body or 'data-flow-overview' in body:
         script+=f'<script type="module" src="{root}rotation-ui.mjs"></script>'
     if distribution:
@@ -73,17 +77,30 @@ def home(lang,path,overview,image,meta,board=None):
             ('theme',t('投資テーマ','Themes')),('fund',t('個別ファンド','Funds'))]
     buttons=''.join(f'<button type="button" data-stage="{key}" aria-pressed="{str(i==0).lower()}">{name}</button>'
                     for i,(key,name) in enumerate(stages))
-    motion=rotation_site.hero(board,ja,root) if board else ''
+    motion=rotation_site.hero(board,ja) if board else ''
     panels=''.join(rotation_site.panel(kind,root+('' if ja else 'en/')+route,ja,home=True)
                    for kind,(route,_,_) in rotation_site.ROUTES.items()) if board else ''
     locale='' if ja else 'en/'
+    atlas=atlas_site.atlas(ja)
+    trends=atlas_site.trends(ja)
     body=header(root,lang,('./en/' if ja else '../'))+f'''<main class="world-main" id="overview">
 <section class="hero" aria-labelledby="home-title"><div class="hero-top"><div><h1 id="home-title">{title}</h1></div></div>{motion}</section>
+{atlas}
 <div class="motion-panel-grid">{panels}</div>
 <section class="world-section" id="top-five"><div class="section-title"><h2>{t('資金ランキング','Flow rankings')}</h2><span id="rank-date"></span></div><div id="top-rank" class="rank-pair"></div></section>
 <nav class="detail-links motion-jump" aria-label="{t('さらに調べる','Explore more')}">
 <a href="#markets">{t('国別比較','Compare markets')}</a><a href="{root}{locale}asset-rotation/">{t('資産別比較','Compare assets')}</a>
 <a href="{root}{locale}analysis/">{t('分析ターミナル','Analysis terminal')}</a><a href="{root}{locale}market-data/">{t('出典と制約','Sources and coverage')}</a></nav>
+<section class="world-section" id="shift"><div class="section-title"><h2>{t('前回から何が変わった？', 'What changed since the previous session?')}</h2><span id="shift-date"></span></div><div id="shift-list" class="world-rank"></div></section>
+{trends}
+<section class="world-section" id="sectors"><div class="section-title"><h2>{t('産業・テーマへの資金集中','Capital by industry and theme')}</h2><span>{t('米国上場ETFの推定','U.S.-listed ETF estimates')}</span></div><div id="group-tabs" class="world-tabs" role="group" aria-label="{t('分類軸','Classification')}"></div><div id="group-map" class="market-grid"></div><p id="group-note" class="caption"></p></section>
+<section class="world-section" id="home-price"><div class="section-title"><h2>{t('資金フローと価格','Flows and prices')}</h2><a href="{root}{locale}analysis/#flow-price-panel">{t('分析ターミナル','Analysis terminal')}</a></div>
+<div id="flow-price-result" aria-live="polite"></div></section>
+<section class="world-section" id="markets"><div class="section-title"><h2>{t('世界各国の資金フロー','Capital flows by market')}</h2><span id="market-coverage"></span></div>
+<div class="world-tabs" id="market-tabs" role="group" aria-label="{t('データの種類','Data type')}"></div>
+<p class="caption" id="market-scope">{shortcut}</p><div class="world-controls"><label>{t('国・地域・銘柄','Market or fund')} <input id="market-search" type="search"></label><label>{t('期間','Period')} <select id="market-period"></select></label><label id="market-direction-label">{t('方向','Direction')} <select id="market-direction"></select></label><label id="market-instrument-label">{t('ファンドの種類','Fund type')} <select id="market-instrument"></select></label></div><p id="market-counts" class="caption" role="status"></p><div class="global-map"><canvas id="geo-market" aria-hidden="true"></canvas><p class="caption">{t('円は統計の対象市場と金額の大きさを表します。','Circles mark the reporting market and the size of its figure.')} · <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a></p></div><div id="market-grid" class="market-grid"></div><div id="market-detail" class="market-detail" aria-live="polite"></div><section id="market-compare" class="market-compare" hidden></section></section>
+<section class="world-section" id="home-videos"><h2>{t('動画・履歴再生','Videos and replays')}</h2>
+{rotation_site.media(ja,root) if board else ""}</section>
 <details class="world-section world-glossary" id="archive-film"><summary>{t('ETFの過去データをアニメーションで見る','Replay historical ETF flows')}</summary>{preview}
 <div class="film" id="world-film"><canvas id="flow-film" aria-hidden="true"></canvas>
 <div class="film-direction"><div><span></span>{t('流出', 'Outflow')}</div><div><span></span>{t('流入', 'Inflow')}</div></div>
@@ -91,11 +108,6 @@ def home(lang,path,overview,image,meta,board=None):
 <div class="film-player"><div id="film-stages" role="group" aria-label="{t('場面', 'Scenes')}">{buttons}</div>
 <div class="film-controls"><button type="button" id="film-play" aria-pressed="false">{t('再生', 'Play')}</button><label>{t('観測日', 'Observation')} <select id="film-date" disabled></select></label></div></div>
 <div class="film-progress" aria-hidden="true"><span id="film-progress"></span></div><p class="caption">{cap}</p></details>
-<section class="world-section" id="shift"><div class="section-title"><h2>{t('前回から何が変わった？', 'What changed since the previous session?')}</h2><span id="shift-date"></span></div><div id="shift-list" class="world-rank"></div></section>
-<section class="world-section" id="markets"><div class="section-title"><h2>{t('世界各国の資金フロー','Capital flows by market')}</h2><span id="market-coverage"></span></div>
-<div class="world-tabs" id="market-tabs" role="group" aria-label="{t('データの種類','Data type')}"></div>
-<p class="caption" id="market-scope">{shortcut}</p><div class="world-controls"><label>{t('国・地域・銘柄','Market or fund')} <input id="market-search" type="search"></label><label>{t('期間','Period')} <select id="market-period"></select></label><label id="market-direction-label">{t('方向','Direction')} <select id="market-direction"></select></label><label id="market-instrument-label">{t('ファンドの種類','Fund type')} <select id="market-instrument"></select></label></div><p id="market-counts" class="caption" role="status"></p><div class="global-map"><canvas id="geo-market" aria-hidden="true"></canvas><p class="caption">{t('円は統計の対象市場と金額の大きさを表します。','Circles mark the reporting market and the size of its figure.')} · <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a></p></div><div id="market-grid" class="market-grid"></div><div id="market-detail" class="market-detail" aria-live="polite"></div><section id="market-compare" class="market-compare" hidden></section></section>
-<section class="world-section" id="sectors"><div class="section-title"><h2>{t('産業・テーマへの資金集中','Capital by industry and theme')}</h2><span>{t('米国上場ETFの推定','U.S.-listed ETF estimates')}</span></div><div id="group-tabs" class="world-tabs" role="group" aria-label="{t('分類軸','Classification')}"></div><div id="group-map" class="market-grid"></div><p id="group-note" class="caption"></p></section>
 <section class="world-section" id="funds"><div class="section-title"><h2>{t('ファンド別の資金フロー','Capital flows by fund')}</h2><span id="fund-count"></span></div><div class="world-controls"><label>{t('銘柄コード・名称','Ticker or fund name')} <input id="fund-search" type="search" placeholder="SOXX"></label><label>{t('並べ替え','Sort')} <select id="fund-order"><option value="absolute">{t('金額の大きさ','Flow magnitude')}</option><option value="in">{t('流入順','Inflows')}</option><option value="out">{t('流出順','Outflows')}</option><option value="rate">{t('流入率順','Flow rate')}</option></select></label></div><div id="fund-list" class="world-rank"></div><button id="fund-more" type="button" hidden>{t('さらに表示','Show more')}</button><div id="fund-detail" class="market-detail" aria-live="polite"></div></section>
 <section class="world-section" id="details"><div class="section-title"><h2>{t('詳細分析','Detailed analysis')}</h2></div><div class="detail-links">
 <a href="{root}{'analysis/' if ja else 'en/analysis/'}"><b>{t('分析ターミナル','Analysis terminal')}</b><span>{t('時系列、価格、資金波及、統計を確認','Fund history, returns, equity exposure and validation')}</span></a>
@@ -156,7 +168,16 @@ MARKET_NAMES={'US':('米国','United States'),'JP':('日本','Japan'),'CN':('中
               'AE':('アラブ首長国連邦','United Arab Emirates'),'SA':('サウジアラビア','Saudi Arabia'),'IL':('イスラエル','Israel'),
               'QA':('カタール','Qatar'),'IT':('イタリア','Italy'),'ES':('スペイン','Spain'),'NL':('オランダ','Netherlands'),
               'BE':('ベルギー','Belgium'),'AT':('オーストリア','Austria'),'PT':('ポルトガル','Portugal'),
-              'FI':('フィンランド','Finland'),'GR':('ギリシャ','Greece'),'IE':('アイルランド','Ireland')}
+              'FI':('フィンランド','Finland'),'GR':('ギリシャ','Greece'),'IE':('アイルランド','Ireland'),
+              'AR':('アルゼンチン','Argentina'),'CL':('チリ','Chile'),'CO':('コロンビア','Colombia'),
+              'CR':('コスタリカ','Costa Rica'),'CZ':('チェコ','Czechia'),'DK':('デンマーク','Denmark'),
+              'EE':('エストニア','Estonia'),'HU':('ハンガリー','Hungary'),'ID':('インドネシア','Indonesia'),
+              'IS':('アイスランド','Iceland'),'LT':('リトアニア','Lithuania'),'LU':('ルクセンブルク','Luxembourg'),
+              'LV':('ラトビア','Latvia'),'MX':('メキシコ','Mexico'),'NO':('ノルウェー','Norway'),
+              'NZ':('ニュージーランド','New Zealand'),'PL':('ポーランド','Poland'),'RU':('ロシア','Russia'),
+              'SK':('スロバキア','Slovakia'),'SI':('スロベニア','Slovenia'),'SE':('スウェーデン','Sweden'),
+              'TR':('トルコ','Türkiye'),'ZA':('南アフリカ','South Africa'),'KW':('クウェート','Kuwait'),
+              'MY':('マレーシア','Malaysia'),'PH':('フィリピン','Philippines'),'TH':('タイ','Thailand')}
 
 
 def official_pages(output, market_doc):
@@ -181,7 +202,7 @@ def official_pages(output, market_doc):
             body=[f'<h1>{title}</h1><p>{scope}</p>']
             for row,state in groups:
                 labels=' · '.join([*(NAMES[k][i] for k in (row['kind'],row['frequency'],row['direction'])),
-                                   *([MARKET_NAMES[row['counterparty']][i]] if row.get('counterparty') else []),
+                                   *([MARKET_NAMES.get(row['counterparty'],(row['counterparty'],)*2)[i]] if row.get('counterparty') else []),
                                    *([row['name_ja'] if ja else row['name_en']] if row.get('name_en') else [])])
                 newest=next(x for x in reversed(row['points']) if x['value'] is not None)
                 provenance='出典 · 利用条件' if ja else 'Source · licence'
@@ -366,6 +387,8 @@ def export(output, etfs, markets):
     catalogue=json.loads((output/'discovery.json').read_bytes())
     board=rotation.document(etfs,markets)
     board['leaders']=overview[-1]['leaders']
+    replay={f['key']:f.pop('history') for f in (*board['regional'],*board['assets']) if f.get('history')}
+    dist.write_json(output/rotation.REPLAY,replay)
     dist.write_json(output/rotation.FILE,board)
     new_routes={}
     for lang,path in [('ja',''),('en','en/')]:
@@ -436,11 +459,13 @@ def verify(output):
                 raise ValueError('World market observation has invalid provenance')
     for route,lang in [('', 'ja'),('en/','en')]:
         page=(output/route/'index.html').read_text(encoding='utf-8')
-        if f'<html lang="{lang}">' not in page or f'href="{PRIMARY+route}"' not in page or 'flow-film' not in page:
+        sections=[page.find(f'id="{name}"') for name in HOME_ORDER]
+        if (f'<html lang="{lang}">' not in page or f'href="{PRIMARY+route}"' not in page or 'flow-film' not in page
+                or sections[0]<0 or sections!=sorted(set(sections))):
             raise ValueError('Bilingual world market home is incomplete')
     relation=json.loads((output/'flow-price.json').read_bytes())
     rotation_board=json.loads((output/rotation.FILE).read_bytes())
-    rotation.verify(rotation_board,funds['as_of'])
+    rotation.verify(rotation_board,funds['as_of'],json.loads((output/rotation.REPLAY).read_bytes()))
     if relation['as_of']!=funds['as_of'] or any(
         points['latest']!=points['points'][-1]['date'] or points['matched']<len(points['points'])
         for points in relation['series'].values()

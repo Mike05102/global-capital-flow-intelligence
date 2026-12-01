@@ -4,7 +4,7 @@ from io import StringIO
 import json
 from unittest import TestCase
 
-from gcfi.world_markets import brazil, ecb, ecb_funds, frames, hong_kong, japan_portfolio, wdi, with_gdp, GDP_SERIES, WDI_SERIES
+from gcfi.world_markets import brazil, ecb, ecb_funds, ecb_partners, frames, hong_kong, japan_portfolio, wdi, with_gdp, GDP_SERIES, WDI_SERIES
 from gcfi.world_site import alternates, home
 
 TODAY=date(2026,11,30)
@@ -12,6 +12,22 @@ RETRIEVED='2026-11-30T00:30:00+00:00'
 
 
 class WorldMarketTests(TestCase):
+    def test_ecb_bilateral_transactions_and_holdings_are_separate(self):
+        base={'FREQ':'Q','ADJUSTMENT':'N','REF_AREA':'I10','COUNTERPART_AREA':'JP','REF_SECTOR':'S1',
+              'COUNTERPART_SECTOR':'S1','FLOW_STOCK_ENTRY':'T','ACCOUNTING_ENTRY':'L','INT_ACC_ITEM':'FA',
+              'FUNCTIONAL_CAT':'P','INSTR_ASSET':'F5','UNIT_MEASURE':'EUR','UNIT_MULT':'6','CONF_STATUS':'F',
+              'VALUATION':'M','TIME_PERIOD':'2026-Q2','OBS_VALUE':'-4'}
+        stream=StringIO()
+        writer=csv.DictWriter(stream,fieldnames=base)
+        writer.writeheader()
+        writer.writerows([base,{**base,'FLOW_STOCK_ENTRY':'LE','OBS_VALUE':'120'},
+                          {**base,'REF_AREA':'U2','OBS_VALUE':'456'},{**base,'TIME_PERIOD':'2026-Q4','OBS_VALUE':'789'}])
+        result,=ecb_partners(stream.getvalue().encode(),RETRIEVED,TODAY)
+        point,=result['points']
+        self.assertEqual((result['market'],result['counterparty'],result['direction']),('U2','JP','inbound'))
+        self.assertEqual((point['observed_on'],point['value'],point['holding_value']),('2026-06-30',-4_000_000,120_000_000))
+        self.assertTrue(result['aggregate'])
+
     def test_ecb_inbound_and_outbound_with_separate_periods(self):
         base={'FREQ':'M','ADJUSTMENT':'N','COUNTERPART_AREA':'W1','REF_SECTOR':'S1','COUNTERPART_SECTOR':'S1',
               'FLOW_STOCK_ENTRY':'T','INT_ACC_ITEM':'FA','FUNCTIONAL_CAT':'P','INSTR_ASSET':'F','REF_AREA':'FR',
