@@ -9,7 +9,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const periods={latest:t('直近','Latest'),daily:t('日次','Daily'),weekly:t('週次','Weekly'),monthly:t('月次','Monthly'),quarterly:t('四半期','Quarterly')};
 const measures={portfolio:t('公的証券取引','Official securities transactions'),etf:t('ETF','ETFs'),fund:t('投資ファンド','Investment funds'),
   positions:t('保有残高','Holdings'),valuation:t('評価額の変動','Valuation changes')};
-const areas={all:t('収録地域','All covered markets'),US:t('米国','United States'),JP:t('日本','Japan'),U2:t('ユーロ圏','Euro area'),
+const areas={all:t('収録地域','All covered markets'),US:t('米国','United States'),JP:t('日本','Japan'),TW:t('台湾','Taiwan'),U2:t('ユーロ圏','Euro area'),
   asia:t('アジア','Asia'),'north-america':t('北米','North America'),'latin-america':t('中南米','Latin America'),
   oceania:t('大洋州','Oceania'),europe:t('欧州','Europe'),'middle-east':t('中東','Middle East'),africa:t('アフリカ','Africa')};
 const svgNS='http://www.w3.org/2000/svg';
@@ -165,6 +165,7 @@ function assetText(frame) {
 function scopes(frame) {
   const labels={'etf-day':t('米国上場ETFの推定 · 日次','U.S.-listed ETF estimates · daily'),'etf-week':t('米国上場ETFの推定 · 直近5営業日','U.S.-listed ETF estimates · latest 5 sessions'),
     'jp-bop':t('日本への証券投資 · 国際収支','Investment into Japan · balance of payments'),
+    'tw-etf':t('台湾店頭上場ETFの推定 · 対象銘柄のみ','Taipei Exchange ETF estimates · covered funds'),
     'eu-funds':t('ユーロ圏籍ファンド · 純発行','Euro-area funds · net issuance'),'us-mmf':t('米国MMF · 純設定','U.S. money market funds · net subscriptions'),
     'jp-region':t('日本と相手地域','Japan and partner regions'),'jp-country':t('日本と相手国','Japan and partner countries'),
     'ca-country':t('カナダと相手国','Canada and partner countries'),
@@ -257,7 +258,7 @@ function regionalPanel(section,board) {
 
 function assetPanel(section,board) {
   const filters=section.querySelector('.motion-filters'), target=section.querySelector('.motion-data');
-  const region=field(filters,t('地域','Market'),Object.entries(areas).filter(([key])=>['all','US','JP','U2'].includes(key)));
+  const region=field(filters,t('地域','Market'),Object.entries(areas).filter(([key])=>key==='all'||board.assets.some((frame)=>frame.area===key)));
   const period=field(filters,t('期間','Period'),Object.entries(periods).filter(([key])=>key!=='quarterly'));
   const feed=field(filters,t('統計','Dataset'),[]);
   const timeline=playback(section,paint);

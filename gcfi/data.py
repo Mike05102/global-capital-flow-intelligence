@@ -20,6 +20,7 @@ MOF_RELEASE = 'https://www.mof.go.jp/english/policy/international_policy/referen
 MOF_LICENSE = 'https://www.mof.go.jp/english/about_mof/notice/index.html'
 CFTC_RELEASE = 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalCompressed/index.htm'
 TIC_TABLE = 'https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table{}.txt'
+TIC_TERMS = 'https://www.copyright.gov/title17/92chap1.html#105'
 TIC_RELEASE = ('https://home.treasury.gov/data/treasury-international-capital-tic-system-home-page/'
                'tic-forms-instructions/securities-a-us-transactions-with-foreign-residents-in-long-term-securities')
 TIC_TYPES = {

@@ -19,8 +19,8 @@ def atlas(ja):
 <details class="atlas-range"><summary>{t('再生期間を指定','Set playback dates')}</summary>
 <div class="atlas-controls"><label>{t('開始','From')} <select id="atlas-start"></select></label><label>{t('終了','Through')} <select id="atlas-end"></select></label></div></details>
 <div id="fund-map"><canvas id="fund-map-canvas" aria-hidden="true"></canvas><div id="fund-map-nodes" aria-label="{t('マップ内の銘柄・分類','Funds and categories in the map')}"></div>
-<span id="map-pool">{t('仮想資金プール','Virtual pool')}</span></div>
-<p class="atlas-legend"><span class="negative">{t('流出','Outflow')}</span><span class="positive">{t('流入','Inflow')}</span></p>
+<span id="map-pool">{t('仮想プール','Virtual pool')}</span></div>
+<p class="atlas-legend"><span class="negative">{t('赤＝流出','Red: outflow')}</span><span class="positive">{t('緑＝流入','Green: inflow')}</span></p>
 <p class="caption" id="atlas-method">{t('線幅は推定フロー額。円の面積は推定起点純資産。小さい点は純資産の欠測。仮想プールとの破線は模式図です。', 'Line width represents estimated flow. Circle area represents estimated starting assets. A dot means assets are unavailable. Dashed lines connect to a virtual pool.')}</p>
 <div id="atlas-detail" class="market-detail" role="status"></div>
 <p id="atlas-state" class="caption" role="status"></p></section>'''

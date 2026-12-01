@@ -758,6 +758,15 @@ async function loadMain() {
       fundDescription(r,frame);$('funds').scrollIntoView({behavior:'instant'});
     },'USD',`${t('前回','Previous')} ${cash(r[2]-r[3])} → ${t('今回','Current')} ${cash(r[2])}`)));
     if (!record.change.length) shifts.append(element('p',text.no));
+    const unusual=$('anomaly-list');
+    if(unusual) {
+      const events=record.anomalies||[];
+      const max=Math.max(1,...events.map(({fund})=>Math.abs(fund[2])));
+      unusual.replaceChildren(...events.map(({fund,multiple,baseline,sample})=>lineRow(identity(fund),fund[2],max,
+        ()=>document.dispatchEvent(new CustomEvent('gcfi:rank-fund',{detail:fund[0]})),'USD',
+        `${number.format(multiple)}× · ${t('平常値','Typical')} ${cash(baseline)} · ${sample} ${t('営業日','sessions')}`)));
+      if(!events.length) unusual.append(element('p',text.no,'caption'));
+    }
     $('fund-detail').replaceChildren();paintFunds();
   }
   film(briefing,(record)=>{
@@ -802,6 +811,12 @@ function renderFlowPrice(data,focus) {
   const labels=[t('横ばい','Flat'),t('流入・上昇','Inflow / up'),t('流出・下落','Outflow / down'),
     t('流入・下落','Inflow / down'),t('流出・上昇','Outflow / up')];
   const colors=['#b2bfce','#6ceabd','#ff889e','#fee09d','#87c9ff'];
+  const rules={large_in_down:t('平常の2倍以上の流入と価格下落','Inflow ≥2× typical and price down'),
+    large_out_up:t('平常の2倍以上の流出と価格上昇','Outflow ≥2× typical and price up'),
+    outflow_reversal:t('3日以上の連続流出から流入に反転','Inflow after ≥3 outflow sessions'),
+    shared_industry:t('同一産業で運用会社3社以上のETFに同時流入','Same-industry inflows across ≥3 fund sponsors'),
+    abnormal:t('平常の4倍以上の資金流入出','Flow magnitude ≥4× typical'),
+    window_reversal:t('直近5日とその前の20日で方向が逆','Opposite flow directions: 5 sessions vs. the preceding 20')};
   const name=(ticker)=>`${ticker} · ${(jp?byFund[ticker].name_ja:byFund[ticker].name_en)||t('名称未確認','Name unavailable')}`;
   const edition=element('select'), fund=element('select'), condition=element('select');
   const controls=element('div',undefined,'world-controls'), plot=element('canvas',undefined,'quadrant-chart');
@@ -814,7 +829,7 @@ function renderFlowPrice(data,focus) {
   }
   setOptions(edition,[...data.dates].reverse(),localDate);
   setOptions(fund,keys,name,focus||'SOXX');
-  setOptions(condition,['3','4'],(key)=>labels[key]);
+  setOptions(condition,['3','4',...(data.rules||[])],(key)=>rules[key]||labels[key]);
   plot.setAttribute('role','img');
   box.replaceChildren(intro,controls,plot,cohorts,details);
   const ctx=plot.getContext('2d');
@@ -865,18 +880,18 @@ function renderFlowPrice(data,focus) {
       `${info.matched} matched sessions. ${correlation.n} pairs for contemporaneous correlation. Positive lag means flow comes first.`),'caption');
     const lag=element('details');lag.append(element('summary',t('先行・遅行相関','Lead and lag correlation')));
     valuesTable(lag,[t('遅れ（営業日）','Lag (sessions)'),'Pearson r',t('標本数','Pairs')],info.lead_lag.map((row)=>[row.lag,row.r?.toFixed(3),row.n]));
-    details.append(research,lag,element('h4',t('過去の同じ象限の事例','Past observations in the same quadrant')));
+    details.append(research,lag,element('h4',t('過去の条件一致事例','Historical cases matching the condition')));
     details.append(element('p',t('各期間内は重複を除き、翌営業日の終値相当の総収益指数から集計。通常の比較対象は方向が一致した象限です。公表時点と売買費用を含まない記述統計です。',
       'Holding windows do not overlap within each horizon. Returns start from the next session’s closing index. The reference uses same-direction quadrants. Descriptive statistics exclude release timing and costs.'),'caption'));
     const studies=info.analogues[condition.value];
     const headers=[t('営業日','Sessions'),t('標本','Cases'),t('上昇／下落','Up / down'),t('平均／中央値','Mean / median'),
       t('上昇率95%区間','Up rate 95% interval'),t('方向一致の平均','Aligned mean'),t('SPY超過','Vs. SPY'),t('標本期間','Sample period')];
-    valuesTable(details,headers,studies.map((row)=>[row.days,row.n,`${percent(row.up)} / ${percent(row.down)}`,`${percent(row.mean)} / ${percent(row.median)}`,
+    if(studies) valuesTable(details,headers,studies.map((row)=>[row.days,row.n,`${percent(row.up)} / ${percent(row.down)}`,`${percent(row.mean)} / ${percent(row.median)}`,
       row.up_ci95?.map(percent).join(' – ')||'—',`${percent(row.aligned.mean)} (${row.aligned.n})`,percent(row.benchmark_excess),row.period?.join(' – ')]));
-    if (studies.every((row)=>row.n<data.interval_min_n)) {
+    if (!studies||studies.every((row)=>row.n<data.interval_min_n)) {
       details.append(element('p',t('信頼区間を表示するための標本数に達していません。','The sample is too small to report a confidence interval.'),'caption'));
     }
-    const last=studies.find((row)=>row.days===5);
+    const last=studies?.find((row)=>row.days===5);
     if (last?.examples.length) {
       const examples=element('details');examples.append(element('summary',t('最近の5営業日事例','Recent five-session cases')));
       valuesTable(examples,[t('事象日','Event'),t('比較期間','Measurement window'),t('収益率','Return'),'SPY'],
@@ -884,6 +899,8 @@ function renderFlowPrice(data,focus) {
       details.append(examples);
     }
     const source=element('a','ETFIQ');source.href=info.source;details.append(source);
+    if(data.rules?.length) details.append(element('p',t('平常は直前20営業日のフロー絶対額の中央値。上の条件探索は記述研究です。MMFと株式、海外投資家と現地株価の同時比較は、整合する履歴を確認後に追加します。',
+      'Typical is the median absolute flow over the prior 20 sessions. The screens above are descriptive research. Money fund vs. equity flows and overseas investor flows vs. local returns require matched histories.'),'caption'));
     draw();
   }
   new ResizeObserver(draw).observe(plot);

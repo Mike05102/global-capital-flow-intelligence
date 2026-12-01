@@ -121,6 +121,9 @@ def check_world(browser, options, base):
         expect(replay.locator('output')).not_to_have_text(old)
         assets.locator('select').first.select_option('JP')
         expect(assets.locator('.motion-bar-row')).to_have_count(2)
+        if assets.locator('select').first.locator('option[value="TW"]').count():
+            assets.locator('select').first.select_option('TW')
+            expect(assets.locator('.motion-bar-row')).to_have_count(1)
         page.locator('#archive-film > summary').tap()
         expect(page.locator('#film-lists li').first).to_be_visible()
         expect(page.locator('#film-play')).to_have_attribute('aria-pressed','false')
@@ -174,6 +177,10 @@ def check_world(browser, options, base):
         expect(page.locator('#flow-price-panel h3')).to_contain_text('SOXX')
         page.locator('#flow-price-panel select').nth(2).select_option('4')
         expect(page.locator('#flow-price-panel table').nth(1).locator('tbody tr')).to_have_count(6)
+        rule=page.locator('#flow-price-panel select').nth(2)
+        if rule.locator('option[value="large_in_down"]').count():
+            rule.select_option('large_in_down')
+            expect(page.locator('#flow-price-panel h3')).to_contain_text('SOXX')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), locale
         assert not errors, (locale,errors)
         context.close()

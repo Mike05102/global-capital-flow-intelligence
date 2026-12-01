@@ -7,7 +7,7 @@ import re
 from subprocess import run, SubprocessError
 from tempfile import NamedTemporaryFile
 
-from gcfi.data import MOF_LICENSE, TIC_RELEASE, download, number
+from gcfi.data import MOF_LICENSE, TIC_RELEASE, TIC_TERMS, download, number
 from gcfi.distribution import SOURCES
 from gcfi.flow_dashboard import aum_range, valid_flow
 from gcfi.market_calendar import closed_at
@@ -137,12 +137,11 @@ def regional(markets, japanese):
          for row in markets['feeds'].get('existing',{}).get('series',[]) if row.get('population')=='tic_slt'
          for p in row['points'][-18:]]
     if tic:
-        scope='https://home.treasury.gov/data/treasury-international-capital-tic-system-home-page/description-of-TIC-system'
-        frames.append(route_frame(tic,'tic-us','monthly','USD','U.S. Treasury TIC',TIC_RELEASE,scope,'country'))
+        frames.append(route_frame(tic,'tic-us','monthly','USD','U.S. Treasury TIC',TIC_RELEASE,TIC_TERMS,'country'))
         for view,field in [('positions','holding_value'),('valuation','valuation_change')]:
             for direction in ('inbound','outbound'):
                 records=[{**item,'value':item[field]} for item in tic if item['direction']==direction and item.get(field) is not None]
-                frame=route_frame(records,f'tic-{view}-{direction}','monthly','USD','U.S. Treasury TIC',TIC_RELEASE,scope,'country',view=view)
+                frame=route_frame(records,f'tic-{view}-{direction}','monthly','USD','U.S. Treasury TIC',TIC_RELEASE,TIC_TERMS,'country',view=view)
                 if frame:
                     frame['measure']=view
                     frames.append(frame)
@@ -151,10 +150,11 @@ def regional(markets, japanese):
         first=euro_feed[0]
         rows=[{'market':'U2','counterparty':item['counterparty'],'direction':item['direction'],**p}
               for item in euro_feed for p in item['points'][-18:]]
-        source=first['points'][-1]['source_url']
+        source='https://data.ecb.europa.eu/data/datasets/BPS'
         frames.append(route_frame(rows,'ecb-ea','quarterly','EUR',first['source'],source,first['terms'],'country'))
         for direction in ('inbound','outbound'):
-            holdings=[{**p,'value':p['holding_value']} for p in rows if p['direction']==direction and 'holding_value' in p]
+            holdings=[{**p,'value':p['holding_value'],'source_url':p.get('holding_source_url',source)}
+                      for p in rows if p['direction']==direction and 'holding_value' in p]
             frame=route_frame(holdings,'ecb-positions-'+direction,'quarterly','EUR',first['source'],source,first['terms'],'country',view='positions')
             if frame:
                 frame['measure']='positions'
@@ -291,6 +291,29 @@ def historical_etf(etfs, window):
     return latest
 
 
+def taiwan_etf(feed):
+    estimates=[item for item in feed.get('series',[]) if item['kind']=='etf_subscriptions'
+               and item['market']=='TW' and item.get('asset')=='equity']
+    if not estimates:
+        return None
+    candidates={p['observed_on'] for item in estimates for p in item['points'] if p['value'] is not None}
+    if not candidates:
+        return None
+    first=estimates[0]
+    prior={}
+    history=[]
+    for day in sorted(candidates)[-18:]:
+        daily={item['instrument']:p['value'] for item in estimates for p in item['points']
+               if p['observed_on']==day and p['value'] is not None}
+        matched=[daily[key]-prior[key] for key in daily.keys() & prior.keys()]
+        value=fsum(daily.values())
+        history.append({'day':day,'rows':[row('equity',value,fsum(matched) if matched else None,
+                                            cumulative=value,sample=len(daily),matched=len(matched))]})
+        prior=daily
+    return {'key':'tw-etf','area':'TW','frequency':'daily','currency':'TWD','type':'estimated','source':first['source'],
+            'url':first['points'][-1]['source_url'],'terms':first['terms'],**history[-1],'history':history[:-1]}
+
+
 def assets(markets, etfs):
     feeds=markets['feeds']
     jp={key:next((r for r in feeds.get('jp_bop',{}).get('series',[]) if r['frequency']=='monthly'
@@ -303,7 +326,7 @@ def assets(markets, etfs):
     balances={r['instrument']:r for r in feeds.get('existing',{}).get('series',[]) if r['kind']=='mmf_assets'
               and r['instrument'] in MMF_CLASSES}
     official_names=ASSETS|{'other_bonds':('債券','Bonds')}
-    return [frame for frame in [historical_etf(etfs,1),historical_etf(etfs,5),
+    return [frame for frame in [historical_etf(etfs,1),historical_etf(etfs,5),taiwan_etf(feeds.get('existing',{})),
                                 official_asset_frame('jp-bop','JP','MOF / Bank of Japan',{k:v for k,v in jp.items() if v},official_names),
                                 official_asset_frame('eu-funds','U2','ECB',europe,official_names),
                                 official_asset_frame('us-mmf','US','SEC Form N-MFP',mmf,MMF_CLASSES,balances)]

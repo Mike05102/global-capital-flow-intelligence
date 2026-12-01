@@ -1,4 +1,5 @@
 """Historical associations between comparable ETF flows and total returns."""
+from collections import defaultdict
 from datetime import date
 import json
 from math import isfinite
@@ -10,6 +11,7 @@ from gcfi.video_evidence import observed_flows
 
 HORIZONS = (1, 3, 5, 10, 20, 60)
 MIN_INFERENCE = 20
+RULES = ('large_in_down','large_out_up','outflow_reversal','shared_industry','abnormal','window_reversal')
 
 
 def finite(value):
@@ -61,6 +63,42 @@ def observations(days, flows, prices):
     return output
 
 
+def industry_inflows(etfs):
+    """Same-edition inflows from distinct fund sponsors in identified equity industries."""
+    evidence={}
+    for session in etfs['sessions']:
+        groups=defaultdict(set)
+        for ticker,record in session['funds'].items():
+            label=etfs['labels'].get(ticker,{})
+            issuer,industry=label.get('issuer'),label.get('sector')
+            if label.get('asset')=='equity' and issuer and industry and record[2]=='ok' and record[0] and record[0]>0:
+                groups[industry].add(issuer)
+        evidence[session['date']]=groups
+    return evidence
+
+
+def rule_events(rows, label, industry):
+    outcomes=defaultdict(list)
+    for i,item in enumerate(rows):
+        value,rate=item['flow'],item['multiple']
+        if value is None:
+            continue
+        if rate is not None and rate>=2 and item['quadrant'] in (3,4):
+            outcomes['large_in_down' if item['quadrant']==3 else 'large_out_up'].append(i)
+        if value>0 and i and rows[i-1]['streak'] is not None and rows[i-1]['streak']<=-3:
+            outcomes['outflow_reversal'].append(i)
+        sponsors=industry.get(item['date'],{}).get(label.get('sector'),set())
+        if value>0 and label.get('asset')=='equity' and label.get('issuer') in sponsors and len(sponsors)>=3:
+            outcomes['shared_industry'].append(i)
+        if rate is not None and rate>=4:
+            outcomes['abnormal'].append(i)
+        if i>=24:
+            flows=[r['flow'] for r in rows[i-24:i+1]]
+            if None not in flows and sum(flows[-5:])*sum(flows[:20])<0:
+                outcomes['window_reversal'].append(i)
+    return outcomes
+
+
 def correlations(rows):
     results = []
     for lag in range(-5, 6):
@@ -84,45 +122,49 @@ def outcome(sample):
             'up_ci95':wilson(winning,len(sample)) if len(sample) >= MIN_INFERENCE else None}
 
 
-def analogues(days, rows, prices, benchmark):
+def analogues(days, rows, prices, benchmark, conditions=None):
     studies = {}
-    for quadrant in (3, 4):
+    matched = {str(q):[i for i,row in enumerate(rows) if row['quadrant']==q] for q in (3,4)}
+    reference = [i for i,row in enumerate(rows) if row['quadrant'] in (1,2)]
+    cases={**matched,**(conditions or {})}
+    ordinary={horizon:outcome([item['return'] for item in case_returns(days,prices,benchmark,reference,horizon)])
+              for horizon in HORIZONS}
+    for key,indices in cases.items():
         groups = []
         for horizon in HORIZONS:
-            sample, ordinary = [], []
-            last_exit = ordinary_exit = -1
-            for i in range(len(days)-1-horizon):
-                if not rows[i]['quadrant']:
-                    continue
-                entry, exit = i+1, i+1+horizon
-                # Missing observations inside a holding window break coverage for both series.
-                window = days[entry:exit+1]
-                if any(day not in prices or day not in benchmark for day in window):
-                    continue
-                ret = gain(prices, days[entry], days[exit])
-                index_ret = gain(benchmark, days[entry], days[exit])
-                if ret is None or index_ret is None:
-                    continue
-                if rows[i]['quadrant'] == quadrant and entry > last_exit:
-                    sample.append({'event':days[i], 'entry':days[entry], 'exit':days[exit],
-                                   'return':ret,'benchmark':index_ret})
-                    last_exit = exit
-                if rows[i]['quadrant'] in (1, 2) and entry > ordinary_exit:
-                    ordinary.append(ret)
-                    ordinary_exit = exit
+            sample = case_returns(days,prices,benchmark,indices,horizon)
             result = outcome([item['return'] for item in sample])
-            groups.append({'days':horizon, **result, 'aligned':outcome(ordinary),
+            groups.append({'days':horizon, **result, 'aligned':ordinary[horizon],
                            'benchmark_excess':mean(item['return']-item['benchmark'] for item in sample) if sample else None,
                            'period':[sample[0]['event'],sample[-1]['exit']] if sample else None,
                            'examples':sample[-4:]})
-        studies[str(quadrant)] = groups
+        studies[key] = groups
     return studies
+
+
+def case_returns(days, prices, benchmark, indices, horizon):
+    cases=[]
+    last_exit=-1
+    for i in indices:
+        entry,exit=i+1,i+1+horizon
+        if entry<=last_exit or exit>=len(days):
+            continue
+        if any(day not in prices or day not in benchmark for day in days[entry:exit+1]):
+            continue
+        ret=gain(prices,days[entry],days[exit])
+        index_ret=gain(benchmark,days[entry],days[exit])
+        if ret is None or index_ret is None:
+            continue
+        cases.append({'event':days[i],'entry':days[entry],'exit':days[exit],'return':ret,'benchmark':index_ret})
+        last_exit=exit
+    return cases
 
 
 def export(output, etfs, returns, profiles, as_of):
     benchmark = returns.get('SPY',{}).get('points',{})
     days = session_dates(benchmark, as_of) if as_of else []
     series = {}
+    industry=industry_inflows(etfs)
     for ticker, item in returns.items():
         if ticker not in etfs['labels']:
             continue
@@ -133,11 +175,12 @@ def export(output, etfs, returns, profiles, as_of):
         if not joined:
             continue
         label = etfs['labels'][ticker]
+        rules=rule_events(rows,label,industry)
         series[ticker] = {'name_ja':label.get('ja'), 'name_en':label['name'], 'source':item['source'],
                           'latest':joined[-1]['date'], 'matched':len(joined), 'points':joined[-90:],
-                          'lead_lag':correlations(rows), 'analogues':analogues(days,rows,prices,benchmark)}
+                          'lead_lag':correlations(rows), 'analogues':analogues(days,rows,prices,benchmark,rules)}
     editions = sorted({row['date'] for item in series.values() for row in item['points']})[-25:]
-    document = {'schema':'gcfi-flow-price-v1','as_of':as_of,'dates':editions,'series':series,
+    document = {'schema':'gcfi-flow-price-v1','as_of':as_of,'dates':editions,'series':series,'rules':RULES,
                 'benchmark':'SPY', 'benchmark_source':returns.get('SPY',{}).get('source'),
                 'interval_min_n':MIN_INFERENCE,
                 'method':'estimated net subscriptions and same-session total return; next trading session close entry; no cost or publication-time claim'}

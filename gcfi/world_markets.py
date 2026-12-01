@@ -7,12 +7,14 @@ from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO, TextIOWrapper
 import json
 from math import fsum
+from statistics import median
 import re
 import xml.etree.ElementTree as xml
 from zipfile import BadZipFile, ZipFile
 
-from gcfi.data import MOF_LICENSE, MOF_RELEASE, TIC_RELEASE, download, number, utc_now
+from gcfi.data import MOF_LICENSE, MOF_RELEASE, TIC_RELEASE, TIC_TERMS, download, number, utc_now
 from gcfi.flow_dashboard import valid_flow
+from gcfi.market_calendar import closed_at
 from gcfi.mmf import STATS as MMF_REPORT
 from gcfi.names import THEMES
 
@@ -24,7 +26,7 @@ ECB_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/' + ECB_KEY + '?form
 ECB_DEBT_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/M+Q.N.' + '+'.join(ECB_AREAS) + '.W1.S1.S1.T.L+A.FA.P.F3.T.EUR._T.M.N.ALL?format=csvdata&startPeriod=2020-01'
 ECB_PAGE = 'https://data.ecb.europa.eu/data/datasets/BPS'
 ECB_TERMS = 'https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html'
-ECB_PARTNERS = 'US JP GB CN CA AU CH HK'.split()
+ECB_PARTNERS = 'US JP GB CN CA AU CH HK BR KR IN SA MX NO SE DK TR ID ZA'.split()
 ECB_PARTNER_DATA = ('https://data-api.ecb.europa.eu/service/data/BPS/Q.N.I10.' + '+'.join(ECB_PARTNERS)
                     + '.S1.S1.T+LE.A+L.FA.P.F5._Z.EUR._T.M.N.ALL?format=csvdata&startPeriod=2022-Q1')
 OECD_DATA = ('https://sdmx.oecd.org/public/rest/v1/data/OECD.SDD.TPS,DSD_BOP@DF_BOP,1.0/'
@@ -138,6 +140,9 @@ def ecb_partners(body, retrieved, today):
         observations=grouped[partner,entry]
         record=observations.setdefault(day,point(day,None,retrieved,ECB_PAGE))
         record['value' if measure=='T' else 'holding_value']=value*1_000_000
+        key=obs.get('KEY','')
+        if re.fullmatch(r'BPS\.[A-Z0-9_.]+',key):
+            record['source_url' if measure=='T' else 'holding_source_url']=ECB_PAGE+'/'+key
     return [series('U2','portfolio_partner','quarterly','EUR','outbound' if entry=='A' else 'inbound',
                    'ECB',ECB_TERMS,[points[day] for day in sorted(points)],counterparty=partner,
                    population='ecb_ea21_equity',instrument='F5',aggregate=True)
@@ -161,7 +166,8 @@ def oecd_portfolio(body, retrieved, today):
         if day>today.isoformat() or value is None:
             continue
         groups[market,frequency,direction][day]={**point(day,value*1_000_000,retrieved,OECD_PAGE),
-                                               'provisional':obs.get('OBS_STATUS')=='P'}
+                                               'provisional':obs.get('OBS_STATUS')=='P',
+                                               'break_in_series':obs.get('OBS_STATUS')=='B'}
     return [series(market,'portfolio','monthly' if frequency=='M' else 'quarterly','USD',direction,
                    'OECD Balance of Payments',OECD_TERMS,[points[day] for day in sorted(points)],population='oecd_bpm6')
             for (market,frequency,direction),points in groups.items()]
@@ -667,7 +673,7 @@ def existing(items, stage, priority):
     for table,direction in [('1','inbound'),('2','outbound')]:
         item=items.get(f'tic-{table}-99996-total')
         if item and item['name']=='Grand Total':
-            rows.append(series('US','long_term_portfolio','monthly','USD',direction,'U.S. Treasury TIC',TIC_RELEASE,
+            rows.append(series('US','long_term_portfolio','monthly','USD',direction,'U.S. Treasury TIC',TIC_TERMS,
                                archive(item['rows'])))
         for code,market in TIC_PARTNERS.items():
             partner=items.get(f'tic-{table}-{code}-total')
@@ -676,7 +682,7 @@ def existing(items, stage, priority):
                 for point_row,original in zip(points,partner['rows'][-78:]):
                     point_row.update(holding_value=original['holding_value'],valuation_change=original.get('valuation_change'))
                 if any(p['value'] is not None for p in points):
-                    rows.append(series('US','portfolio_partner','monthly','USD',direction,'U.S. Treasury TIC',TIC_RELEASE,
+                    rows.append(series('US','portfolio_partner','monthly','USD',direction,'U.S. Treasury TIC',TIC_TERMS,
                                        points,counterparty=market,population='tic_slt',method='reported_tic_geography'))
     for category,(ja,en) in MMF_NAMES.items():
         item=items.get('mmf-'+category)
@@ -701,6 +707,7 @@ def existing(items, stage, priority):
                            [point(estimate['date'],row['twd'],max(x for x in (estimate['nav_received_at'],
                             estimate['date_received_at'],estimate['prior_received_at']) if x),estimate['nav'])],
                            instrument=row['ticker'], status='estimated', method=estimate['method'],
+                           asset='equity' if row['ticker'] in ('00877','00888','00928') else None,
                            sources=[estimate['quote'],estimate['archive'],estimate['nav']]))
     secondary = priority['exchange']
     for row in secondary['rows']:
@@ -801,6 +808,7 @@ def frames(etfs):
             'manager':('issuer','issuer')}
     result=[]
     latest_funds=[]
+    history={}
     for session in etfs['sessions'][-24:]:
         current={key:(value,obs[1]) for key,obs in session['funds'].items() if (value:=valid_flow(obs)) is not None}
         if not current:
@@ -841,10 +849,28 @@ def frames(etfs):
         if session is not etfs['sessions'][-1]:
             for row in funds:
                 row[6]={}
+        preceding=[]
+        end=date.fromisoformat(session['date'])
+        for back in range(1,32):
+            day=end-timedelta(days=back)
+            if closed_at(day,'nyse'):
+                preceding.append(history.get(day.isoformat(),{}))
+            if len(preceding)==20:
+                break
+        outliers=[]
+        for row in funds:
+            sample_flow=[abs(known[row[0]][0]) for known in preceding if row[0] in known]
+            if len(sample_flow)<10 or not (typical:=median(sample_flow)):
+                continue
+            multiple=abs(row[2])/typical
+            if multiple>=4:
+                outliers.append({'fund':row[:6],'multiple':multiple,'baseline':typical,'sample':len(sample_flow)})
         result.append({'date':session['date'],'source':session['source'],'published_at':session.get('published_at'),
                        'retrieved_at':session['retrieved_at'],'sample':len(funds),'net':fsum(value for value,_ in current.values()),
                        'groups':groups,'leaders':sample,'change':sorted((row for row in funds if row[3] is not None),
                                                                        key=lambda row:-abs(row[3]))[:5],
+                       'anomalies':sorted(outliers,key=lambda item:-abs(item['fund'][2]))[:5],
                        'equity':etfs.get('lookthrough_network',{}).get(session['date'],[])})
         last=current
+        history[session['date']]=current
     return result, latest_funds

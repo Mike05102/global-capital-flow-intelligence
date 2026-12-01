@@ -91,7 +91,8 @@ def home(lang,path,overview,image,meta,board=None):
 <nav class="detail-links motion-jump" aria-label="{t('さらに調べる','Explore more')}">
 <a href="#markets">{t('国別比較','Compare markets')}</a><a href="{root}{locale}asset-rotation/">{t('資産別比較','Compare assets')}</a>
 <a href="{root}{locale}analysis/">{t('分析ターミナル','Analysis terminal')}</a><a href="{root}{locale}market-data/">{t('出典と制約','Sources and coverage')}</a></nav>
-<section class="world-section" id="shift"><div class="section-title"><h2>{t('前回から何が変わった？', 'What changed since the previous session?')}</h2><span id="shift-date"></span></div><div id="shift-list" class="world-rank"></div></section>
+<section class="world-section" id="shift"><div class="section-title"><h2>{t('資金の急変と異常フロー', 'Flow changes and unusual activity')}</h2><span id="shift-date"></span></div><div id="shift-list" class="world-rank"></div>
+<details class="atlas-range"><summary>{t('普段の4倍以上のお金が動いたファンド','Funds with at least four times their typical flows')}</summary><p class="caption">{t('直前20営業日のうち10日以上の観測があるファンドを比較。平常値は日次フローの絶対額の中央値です。', 'Includes funds with observations for at least 10 of the prior 20 sessions. Typical flow is the median daily absolute amount.')}</p><div id="anomaly-list" class="world-rank"></div></details></section>
 {trends}
 <section class="world-section" id="sectors"><div class="section-title"><h2>{t('産業・テーマへの資金集中','Capital by industry and theme')}</h2><span>{t('米国上場ETFの推定','U.S.-listed ETF estimates')}</span></div><div id="group-tabs" class="world-tabs" role="group" aria-label="{t('分類軸','Classification')}"></div><div id="group-map" class="market-grid"></div><p id="group-note" class="caption"></p></section>
 <section class="world-section" id="home-price"><div class="section-title"><h2>{t('資金フローと価格','Flows and prices')}</h2><a href="{root}{locale}analysis/#flow-price-panel">{t('分析ターミナル','Analysis terminal')}</a></div>

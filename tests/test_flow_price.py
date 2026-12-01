@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from gcfi.flow_price import analogues, observations, session_dates
+from gcfi.flow_price import analogues, observations, rule_events, session_dates
 
 
 class FlowPriceTests(TestCase):
@@ -40,3 +40,15 @@ class FlowPriceTests(TestCase):
     def test_detects_missing_price_day_and_respects_market_holiday(self):
         benchmark={'2026-11-24':100,'2026-11-27':102}
         self.assertEqual(session_dates(benchmark,'2026-11-27'),['2026-11-24','2026-11-25','2026-11-27'])
+
+    def test_rules_require_prior_flow_and_known_sponsors(self):
+        days=list(range(25))
+        flows={day:-10 for day in days}|{24:75}
+        prices={day:100+day for day in days}|{24:90}
+        label={'asset':'equity','issuer':'A','sector':'Technology'}
+        peers={24:{'Technology':{'A','B','C'}}}
+        rules=rule_events(observations(days,flows,prices),label,peers)
+        self.assertEqual({key:values for key,values in rules.items()},
+                         {key:[24] for key in ('large_in_down','outflow_reversal','shared_industry','abnormal','window_reversal')})
+        incomplete=rule_events(observations(days,flows|{23:None},prices),label,{})
+        self.assertEqual(incomplete,{})

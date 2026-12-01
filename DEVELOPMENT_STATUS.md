@@ -363,9 +363,9 @@ ActionsのPython 110件、JavaScript 10件、iPhone 13 WebKit縦横、GitHub Pag
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | G15-01 | 一部 | `gcfi/atlas_site.py`、`web/atlas.mjs`、`web/etf-overview.mjs` | ETFIQ・既存保有明細 | 実データで円・日付を描画 | 日英の操作を検査 | リリース検査対象 | 両本番の確認 | 従来版9824c62の描画と操作を継承 |
 | G15-02 | 一部 | `gcfi/world_site.py`、`web/world.mjs` | ETFIQ・各公的統計 | 同一公開データを利用 | セクション順序と旧分析導線を検査 | リリース検査対象 | 両本番の確認 | 日英HTML・ブラウザーの回帰試験 |
-| G15-03 | 一部 | `gcfi/data.py`、`gcfi/world_markets.py`、`gcfi/rotation.py`、`web/rotation-ui.mjs` | 米財務省TIC、ECB、財務省、カナダ統計局 | ECB固定構成21か国・相手先8、TIC取引・残高・公表評価変動 | 観測定義と方向を別検査 | リリース検査対象 | 未収録市場・相手先の継続調査 | 残高の接続は無方向。評価額は棒グラフ |
-| G15-04 | 一部 | `gcfi/rotation.py`、`gcfi/world_markets.py`、`web/rotation-ui.mjs` | ETFIQ・SEC・ECB・財務省・OECD | OECD共通基準の四半期46市場・月次韓国、日次週次ETF、月次MMF・欧州投信・日本証券投資 | AUMがある部分標本の率を区別 | リリース検査対象 | 同一定義の月次50・四半期100、現地日次 | IMF PIPは商用再配布に書面許諾が必要。相手先付き取引と横断比較を分離 |
-| G15-05 | 一部 | `gcfi/patterns.py`、`gcfi/flow_price.py`、`gcfi/reports.py` | ETFIQの使用条件に沿う収益指数 | ローカル試行で追加指数493本 | 相場日の整合・欠測と収益指数を検査 | リリース検査対象 | 有効なマッチ件数、海外指数・個別株・複合独立評価 | 取得された指数と価格・フローが揃う銘柄は別に集計 |
+| G15-03 | 一部 | `gcfi/data.py`、`gcfi/world_markets.py`、`gcfi/rotation.py`、`web/rotation-ui.mjs` | 米財務省TIC、ECB、財務省、カナダ統計局 | ECB固定構成21か国・相手先19、TIC取引・残高・公表評価変動 | 観測定義と方向を別検査 | リリース検査対象 | 未収録市場・相手先の継続調査 | 残高の接続は無方向。評価額は棒グラフ |
+| G15-04 | 一部 | `gcfi/rotation.py`、`gcfi/world_markets.py`、`web/rotation-ui.mjs` | ETFIQ・SEC・ECB・財務省・OECD | OECD共通基準の四半期46市場・月次韓国、日次週次ETF、月次MMF・欧州投信・日本証券投資、台湾店頭の3銘柄 | AUMがある部分標本の率を区別 | リリース検査対象 | 同一定義の月次50・四半期100、現地日次 | IMF PIPは商用再配布に書面許諾が必要。相手先付き取引と横断比較を分離 |
+| G15-05 | 一部 | `gcfi/patterns.py`、`gcfi/flow_price.py`、`gcfi/reports.py` | ETFIQの使用条件に沿う収益指数 | 実データでETF509本・19,013組を結合 | 6条件を6期間で記述検証し、欠測と重複保有窓を除外 | リリース検査対象 | 海外指数・個別株、MMFと海外投資主体の時間整合、複合条件の独立評価 | 取得本数と価格・フロー結合数を分け、標本不足と記述統計の限界を表示 |
 | G15-06 | 一部 | `web/atlas.mjs`、`gcfi/atlas_site.py` | 公開可能なETF組入明細 | 既存の推定配分をマップに連結 | 推定ラベルと詳細導線を検査 | リリース検査対象 | 企業の世界横断分類・日本取扱の範囲 | 既存の保有明細がある対象のみ |
 | G15-07 | 一部 | `gcfi/rotation.py`、`web/rotation-ui.mjs`、`web/atlas.mjs` | 各元系列の公表履歴 | 取得済みの観測から最大18回の再生用フレームを生成 | 対象期間とモバイルの操作を検査 | リリース検査対象 | 指定可能な履歴の拡大 | 欠測は欠測として保持 |
 | G15-08 | 一部 | `AGENTS.md`、`gcfi/live_check.py`、`tests/browser_check.py` | 両公開版・CI | 公開時の実データを照合 | CIおよび日英WebKitの回帰検査 | リリース検査対象 | 初見利用者テストと両本番確認 | 既存版比較と公開アセットの検査 |
