@@ -4,7 +4,6 @@ from math import isfinite
 import json
 
 from gcfi.etf_source import CREDIT, LICENSE
-from gcfi.flow_price import session_dates
 from gcfi.names import THEMES
 from gcfi.taiwan import CREDIT as TAIWAN_SOURCES
 from gcfi.tpex_flows import ASSETS as TPEX_ASSETS, WATCH as TPEX_NAMES
@@ -39,6 +38,8 @@ def write(path, content):
 
 def export_prices(output, returns, as_of):
     """Export only ETFIQ's permitted calculated total-return index, with its attribution."""
+    from gcfi.flow_price import session_dates
+
     dates = session_dates(returns.get('SPY',{}).get('points',{}),as_of)[-HISTORY-1:] if as_of else []
     rows = {}
     for ticker, feed in returns.items():
