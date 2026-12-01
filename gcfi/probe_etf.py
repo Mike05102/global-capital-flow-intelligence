@@ -2,8 +2,11 @@
 from datetime import datetime, timezone
 import json
 import os
+import re
+from subprocess import SubprocessError, run
 
 from gcfi.data import download, utc_now
+from gcfi.distribution import PUBLIC
 from gcfi import priority_etf, tpex_flows, world_markets
 from gcfi.etf_source import LIVE, published_editions
 from gcfi.fresh_sources import independent
@@ -28,6 +31,20 @@ def needs_release(today, selected=None):
     ready=row['date']>prior or row['date']==prior and fingerprint(row)!=signature
     print(f'ETF probe {outcome}: source {row["date"]}, served {prior}, rebuild {ready}')
     return ready
+
+
+def unpublished_application():
+    """Retry a code release at the existing official-publication window after a quota deferral."""
+    try:
+        raw,_=download(PUBLIC+'snapshot.json',0,timeout=8,max_attempts=1)
+        revision=json.loads(raw).get('revision')
+        if not isinstance(revision,str) or not re.fullmatch(r'[0-9a-f]{40}',revision):
+            return False
+        diff=run(['git','diff','--quiet',revision,'HEAD','--','web','gcfi','data','requirements.txt'],
+                 capture_output=True,timeout=6)
+    except (OSError,ValueError,AttributeError,SubprocessError):
+        return False
+    return diff.returncode==1
 
 
 PRIORITY_WINDOWS={'12 22,23 * * 1-5','12 0-4 * * 2-6'}
@@ -88,10 +105,13 @@ def collect_probes(today):
 
 
 if __name__=='__main__':
-    fresh=collect_probes(datetime.now(timezone.utc).date())
+    pending_code=os.environ.get('RELEASE_WINDOW')=='17 11 * * 1-5' and unpublished_application()
+    print(f'Application release pending: {pending_code}')
+    fresh=collect_probes(datetime.now(timezone.utc).date()) or pending_code
     if os.environ.get('PROBE_ONLY')=='true':
         fresh=False
     elif os.environ.get('CHECK_CHANGES')=='false':
         fresh=True
     with open(os.environ['GITHUB_OUTPUT'],'a') as output:
         print(f'ready={str(fresh).lower()}',file=output)
+        print(f'application_update={str(pending_code).lower()}',file=output)

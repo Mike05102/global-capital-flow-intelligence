@@ -361,17 +361,25 @@ ActionsのPython 110件、JavaScript 10件、iPhone 13 WebKit縦横、GitHub Pag
 
 | ID | 実装状況 | 実装ファイル | データソース | 実データ取得 | 検証結果 | 本番稼働 | 未解決課題 | 判定根拠 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| G15-01 | 一部 | `gcfi/atlas_site.py`、`web/atlas.mjs`、`web/etf-overview.mjs` | ETFIQ・既存保有明細 | 実データで円・日付を描画 | 日英の操作を検査 | リリース検査対象 | 両本番の確認 | 従来版9824c62の描画と操作を継承 |
-| G15-02 | 一部 | `gcfi/world_site.py`、`web/world.mjs` | ETFIQ・各公的統計 | 同一公開データを利用 | セクション順序と旧分析導線を検査 | リリース検査対象 | 両本番の確認 | 日英HTML・ブラウザーの回帰試験 |
-| G15-03 | 一部 | `gcfi/data.py`、`gcfi/world_markets.py`、`gcfi/rotation.py`、`web/rotation-ui.mjs` | 米財務省TIC、ECB、財務省、カナダ統計局 | ECB固定構成21か国・相手先19、TIC取引・残高・公表評価変動 | 観測定義と方向を別検査 | リリース検査対象 | 未収録市場・相手先の継続調査 | 残高の接続は無方向。評価額は棒グラフ |
-| G15-04 | 一部 | `gcfi/rotation.py`、`gcfi/world_markets.py`、`web/rotation-ui.mjs` | ETFIQ・SEC・ECB・財務省・OECD | OECD共通基準の四半期46市場・月次韓国、日次週次ETF、月次MMF・欧州投信・日本証券投資、台湾中銀四半期・台湾店頭ETF | AUMがある部分標本の率を区別。台湾中銀Q3の対内−56.62億米ドルと対外＋135.20億米ドルを原表で照合 | リリース検査対象 | 同一定義の月次50・四半期100、現地日次 | IMF PIPは商用再配布に書面許諾が必要。相手先付き取引と横断比較を分離 |
-| G15-05 | 一部 | `gcfi/patterns.py`、`gcfi/flow_price.py`、`gcfi/reports.py` | ETFIQの使用条件に沿う収益指数 | 実データでETF509本・19,013組を結合 | 6条件を6期間で記述検証し、欠測と重複保有窓を除外 | リリース検査対象 | 海外指数・個別株、MMFと海外投資主体の時間整合、複合条件の独立評価 | 取得本数と価格・フロー結合数を分け、標本不足と記述統計の限界を表示 |
-| G15-06 | 一部 | `web/atlas.mjs`、`gcfi/atlas_site.py` | 公開可能なETF組入明細 | 既存の推定配分をマップに連結 | 推定ラベルと詳細導線を検査 | リリース検査対象 | 企業の世界横断分類・日本取扱の範囲 | 既存の保有明細がある対象のみ |
-| G15-07 | 一部 | `gcfi/rotation.py`、`web/rotation-ui.mjs`、`web/atlas.mjs` | 各元系列の公表履歴 | 取得済みの観測から最大18回の再生用フレームを生成 | 対象期間とモバイルの操作を検査 | リリース検査対象 | 指定可能な履歴の拡大 | 欠測は欠測として保持 |
-| G15-08 | 一部 | `AGENTS.md`、`gcfi/live_check.py`、`tests/browser_check.py` | 両公開版・CI | 公開時の実データを照合 | CIおよび日英WebKitの回帰検査 | リリース検査対象 | 初見利用者テストと両本番確認 | 既存版比較と公開アセットの検査 |
+| G15-01 | 一部 | `gcfi/atlas_site.py`、`web/atlas.mjs`、`web/etf-overview.mjs` | ETFIQ・既存保有明細 | 実データで円・日付を描画 | 日英の操作を検査 | 両本番で動作（7e87aee） | 320px限定の修正版公開 | 従来版9824c62の描画と操作を継承 |
+| G15-02 | 完了 | `gcfi/world_site.py`、`web/world.mjs` | ETFIQ・各公的統計 | 同一公開データを利用 | 日英の順序、既存分析と動画への導線を照合 | 両本番で動作（7e87aee） | なし | [本番検査](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46617717574) |
+| G15-03 | 一部 | `gcfi/data.py`、`gcfi/world_markets.py`、`gcfi/rotation.py`、`web/rotation-ui.mjs` | 米財務省TIC、ECB、財務省、カナダ統計局 | ECB固定構成21か国・相手先19、TIC取引・残高・公表評価変動 | 観測定義と方向を別検査 | 両本番で動作（7e87aee） | 未収録市場・相手先の継続調査 | 残高の接続は無方向。評価額は棒グラフ |
+| G15-04 | 一部 | `gcfi/rotation.py`、`gcfi/world_markets.py`、`web/rotation-ui.mjs` | ETFIQ・SEC・ECB・財務省・OECD | OECD共通基準の四半期46市場・月次韓国、日次週次ETF、月次MMF・欧州投信・日本証券投資、台湾中銀四半期・台湾店頭ETF | AUMがある部分標本の率を区別。台湾中銀Q3の対内−56.62億米ドルと対外＋135.20億米ドルを原表で照合 | 両本番で動作（7e87aee） | 同一定義の月次50・四半期100、現地日次 | IMF PIPは商用再配布に書面許諾が必要。相手先付き取引と横断比較を分離 |
+| G15-05 | 一部 | `gcfi/patterns.py`、`gcfi/flow_price.py`、`gcfi/reports.py` | ETFIQの使用条件に沿う収益指数 | 本番でETF517本・20,418組を結合 | 6条件を6期間で記述検証し、欠測と重複保有窓を除外 | 両本番で動作（7e87aee） | 海外指数・個別株、MMFと海外投資主体の時間整合、複合条件の独立評価 | 取得本数と価格・フロー結合数を分け、標本不足と記述統計の限界を表示 |
+| G15-06 | 一部 | `web/atlas.mjs`、`gcfi/atlas_site.py` | 公開可能なETF組入明細 | 既存の推定配分をマップに連結 | 推定ラベルと詳細導線を検査 | 両本番で動作（7e87aee） | 企業の世界横断分類・日本取扱の範囲 | 既存の保有明細がある対象のみ |
+| G15-07 | 一部 | `gcfi/rotation.py`、`web/rotation-ui.mjs`、`web/atlas.mjs` | 各元系列の公表履歴 | 取得済みの観測から最大18回の再生用フレームを生成 | 対象期間とモバイルの操作を検査 | 両本番で動作（7e87aee） | 指定可能な履歴の拡大 | 欠測は欠測として保持 |
+| G15-08 | 一部 | `AGENTS.md`、`gcfi/live_check.py`、`tests/browser_check.py` | 両公開版・CI | 公開時の実データを照合 | CIおよび日英WebKitの回帰検査 | 両本番で動作（7e87aee） | 初見利用者テストと320px限定の修正版公開 | 既存版比較と公開アセットの検査 |
 
 G15の四半期表示は収録拡充により初期36件を超える。受入試験では利用者と同じ「さらに表示」を操作し、選択した同一四半期のドイツと香港を比較する。初回CIで検出されたページ分割を試験手順に反映した。
 
 版 `2791263` をCloudflare Pages / GitHub Pagesで照合。両サイトで生成時刻は 2026-12-01 09:21:16 UTC、観測と分析JSON、描画コード、日英動画など13資産が同一。対内証券投資の月次22市場・2,076観測（最新は2026年10月）、四半期51市場・1,705観測（最新は2026年Q3）。OECDの同一定義・米ドル建てでは2026年Q1に46市場、Q2に45市場を比較できる。米国ETFフローと総収益指数は517本・20,418組を結合。112件のPython試験、10件のJavaScript試験とiPhone相当の日英縦横に合格。 [Actions](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46614674360)
 
 台湾中銀の四半期原表を取得し、証券投資の対内・対外と株式・債券の内訳を導入。台湾の最新営業日のNAVが揃わない場合、取得済み推計の観測日と取引データの最終日を別々に表示する。代替のEurostat月次APIは限定照会でもHTTP 413の非同期応答となり追加収録を保留した。BISの銀行越境ポジションは銀行部門の残高系列として別指標に相当する。 [台湾中銀原表](https://www.cbc.gov.tw/public/data/EBOOKXLS/169_BP02_A4L.pdf) [台湾中銀データ利用条件](https://www.cbc.gov.tw/en/cp-958-40419-F8209-2.html)
+
+### G15 本番確認（7e87aee）
+
+両公開先のリビジョンと生成時刻（2026-12-01 09:36:58 UTC）、主要データ・描画コード・日英MP4の13資産を照合した。Python 114件、JavaScript 10件、iPhone 13相当のWebKit縦横、GitHub Pages公開検査に合格。Cloudflareで既存の計測・広告確認、GitHub PagesでSearch Console確認ファイルを照合した。 [Actions](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46617717574) [Cloudflare Pages](https://global-capital-flow-intelligence.pages.dev/) [GitHub Pages](https://mike05102.github.io/global-capital-flow-intelligence/)
+
+対内証券投資は月次21→22市場・2,076観測（最新は2026年10月）、四半期26→52市場・1,713観測（最新は2026年Q3）。OECDの同一定義・米ドル建ては2026年Q1で46市場、Q2で45市場。相手先付き取引は米財務省TICが2026年9月の31相手先・62方向別観測、ECBが2026年Q2の19相手先。台湾ETFは基準価額と口数の揃った11月30日の3銘柄を表示し、12月1日の取引データの日付と区別する。 [世界統計](https://global-capital-flow-intelligence.pages.dev/world-markets.json) [地域・資産](https://global-capital-flow-intelligence.pages.dev/flow-rotation.json)
+
+追加の320px英語試験で、評価額と台湾ETFの長い選択肢が表示幅を超えることを検出した。選択欄を収める修正を日英の320px WebKitで再検証した。公開枠の上限450 MBは維持し、次の既存公式更新枠で未反映のコードがある場合はブラウザー試験と公開を自動再試行する。修正版の公開は未確認。

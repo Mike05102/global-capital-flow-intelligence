@@ -193,6 +193,17 @@ def check(base_url):
     with sync_playwright() as driver:
         browser = driver.webkit.launch()
         phone = driver.devices['iPhone 13']
+        narrow=dict(phone,viewport={'width':320,'height':670},screen={'width':320,'height':670})
+        with browser.new_context(**narrow,locale='en-US',reduced_motion='reduce') as context:
+            page=context.new_page()
+            page.goto(base_url+'en/')
+            regional=page.locator('#regional-flows .motion-filters').first.locator('select')
+            regional.nth(1).select_option('valuation')
+            expect(regional.nth(2)).to_have_value('tic-valuation-inbound')
+            assets=page.locator('#asset-rotation .motion-filters').first.locator('select')
+            if assets.first.locator('option[value="TW"]').count():
+                assets.first.select_option('TW')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'English flow filters overflow at 320px'
         for orientation in ('portrait', 'landscape'):
             options = dict(phone)
             if orientation == 'landscape':
