@@ -350,3 +350,9 @@ ECB BPSの四半期は月次を積み上げず公式Q系列を取得した。香
 [財務省の相手国速報](https://www.mof.go.jp/policy/international_policy/reference/balance_of_payments/preliminary/bppi202609.pdf) [カナダ統計局の四半期金融勘定](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610047201)
 
 日英のダイジェストは、同じ実データから24秒・1920×1080・30fpsのMP4も生成する。表示に使う観測日・金額・銘柄が一致する版はハッシュを照合してメディアを再利用する。トップでは軽量な無音のアニメーションが自動再生し、動画ファイルは利用者が展開して再生・保存できる。
+
+### G14 公開後の確認
+
+公開版 `c186ca3` は両サイトで同じ2026-12-01 05:06:20 UTCの成果物を配信。資産・地域データ、既存の市場統計と分析を含む8資産がバイト単位で一致した。両公開先で日英トップ、相手先付きと相手先不明の切り替え、8資産、詳細ページを操作した。Cloudflareでは「すべて表示」、カナダ四半期、週次の接続なしを追加照合した。公開された日英MP4は24秒、1080p、30fps。
+
+ActionsのPython 110件、JavaScript 10件、iPhone 13 WebKit縦横、GitHub Pages公開検査とCloudflare Pagesデプロイに合格。320px幅でも日英トップと両専用画面に横スクロールは発生しなかった。Search Console、GA4とAdSense所有権の公開設定を確認。初見利用者による5秒での理解度は未測定。 [Actions](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46580174052) [本番](https://global-capital-flow-intelligence.pages.dev/) [公開データ](https://global-capital-flow-intelligence.pages.dev/flow-rotation.json)
