@@ -1,7 +1,7 @@
 from datetime import date
 from unittest import TestCase
 
-from gcfi.rotation import classification, etf_period, parse_japan, route_frame
+from gcfi.rotation import classification, etf_period, parse_japan, route_frame, taiwan_etf
 
 
 class RotationTests(TestCase):
@@ -37,3 +37,12 @@ class RotationTests(TestCase):
     def test_rejects_a_mislabeled_publication_date(self):
         with self.assertRaisesRegex(ValueError,'date disagrees'):
             parse_japan('August 2026',date(2026,9,30).isoformat(),'2026-12-01','https://example.org/')
+
+    def test_taiwan_keeps_verified_previous_estimate_and_current_market_date_separate(self):
+        old={'market':'TW','kind':'etf_subscriptions','instrument':'00877','source':'TPEx / SITCA',
+             'terms':'https://example.org/','points':[{'observed_on':'2026-11-30','value':-40,'source_url':'https://example.org/'}]}
+        current={'market':'TW','kind':'institutional_trades','instrument':'00679B',
+                 'points':[{'observed_on':'2026-12-01','value':100}]}
+        frame=taiwan_etf({'series':[old,current]})
+        self.assertEqual((frame['day'],frame['market_day'],frame['type']),('2026-11-30','2026-12-01','estimated'))
+        self.assertEqual((frame['rows'][0]['key'],frame['rows'][0]['value']),('equity',-40))

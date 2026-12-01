@@ -11,6 +11,7 @@ from gcfi.data import MOF_LICENSE, TIC_RELEASE, TIC_TERMS, download, number
 from gcfi.distribution import SOURCES
 from gcfi.flow_dashboard import aum_range, valid_flow
 from gcfi.market_calendar import closed_at
+from gcfi.tpex_flows import ASSETS as TPEX_ASSETS
 
 FILE = 'flow-rotation.json'
 REPLAY = 'flow-replay.json'
@@ -293,7 +294,7 @@ def historical_etf(etfs, window):
 
 def taiwan_etf(feed):
     estimates=[item for item in feed.get('series',[]) if item['kind']=='etf_subscriptions'
-               and item['market']=='TW' and item.get('asset')=='equity']
+               and item['market']=='TW' and item['instrument'] in TPEX_ASSETS]
     if not estimates:
         return None
     candidates={p['observed_on'] for item in estimates for p in item['points'] if p['value'] is not None}
@@ -303,14 +304,24 @@ def taiwan_etf(feed):
     prior={}
     history=[]
     for day in sorted(candidates)[-18:]:
-        daily={item['instrument']:p['value'] for item in estimates for p in item['points']
-               if p['observed_on']==day and p['value'] is not None}
-        matched=[daily[key]-prior[key] for key in daily.keys() & prior.keys()]
-        value=fsum(daily.values())
-        history.append({'day':day,'rows':[row('equity',value,fsum(matched) if matched else None,
-                                            cumulative=value,sample=len(daily),matched=len(matched))]})
+        daily=defaultdict(dict)
+        for item in estimates:
+            for p in item['points']:
+                if p['observed_on']==day and p['value'] is not None:
+                    daily[TPEX_ASSETS[item['instrument']]][item['instrument']]=p['value']
+        rows=[]
+        for asset,current in daily.items():
+            previous=prior.get(asset,{})
+            matched=[current[key]-previous[key] for key in current.keys() & previous.keys()]
+            value=fsum(current.values())
+            rows.append(row(asset,value,fsum(matched) if matched else None,cumulative=value,
+                            sample=len(current),matched=len(matched)))
+        history.append({'day':day,'rows':sorted(rows,key=lambda item:-abs(item['value']))})
         prior=daily
-    return {'key':'tw-etf','area':'TW','frequency':'daily','currency':'TWD','type':'estimated','source':first['source'],
+    market_day=max((p['observed_on'] for s in feed.get('series',[]) if s['market']=='TW' and s['kind']=='institutional_trades'
+                    for p in s['points']),default=None)
+    return {'key':'tw-etf','area':'TW','frequency':'daily','currency':'TWD','type':'estimated',
+            'market_day':market_day,'source':first['source'],
             'url':first['points'][-1]['source_url'],'terms':first['terms'],**history[-1],'history':history[:-1]}
 
 

@@ -9,6 +9,8 @@ import json
 from math import fsum
 from statistics import median
 import re
+from subprocess import SubprocessError, run
+from tempfile import NamedTemporaryFile
 import xml.etree.ElementTree as xml
 from zipfile import BadZipFile, ZipFile
 
@@ -17,6 +19,7 @@ from gcfi.flow_dashboard import valid_flow
 from gcfi.market_calendar import closed_at
 from gcfi.mmf import STATS as MMF_REPORT
 from gcfi.names import THEMES
+from gcfi.tpex_flows import ASSETS as TPEX_ASSETS
 
 FILE = 'world-markets.json'
 PRIMARY = 'https://global-capital-flow-intelligence.pages.dev/'
@@ -81,6 +84,8 @@ GDP_SERIES = 'NY.GDP.MKTP.CD'
 HK_DATA = 'https://www.censtatd.gov.hk/api/get.php?id=315-37004&lang=en&full_series=1'
 HK_PAGE = 'https://www.censtatd.gov.hk/en/web_table.html?id=315-37004'
 HK_TERMS = 'https://www.censtatd.gov.hk/en/page_31.html'
+CBC_DATA = 'https://www.cbc.gov.tw/public/data/EBOOKXLS/169_BP02_A4L.pdf'
+CBC_TERMS = 'https://www.cbc.gov.tw/en/cp-958-40419-F8209-2.html'
 HKD_FX = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXHKUS&cosd=2016-01-01'
 ECB_HKD_FX = 'https://data-api.ecb.europa.eu/service/data/EXR/D.HKD+USD.EUR.SP00.A?format=csvdata&startPeriod=2016-01-01'
 HK_MEASURES = {'PIA':('portfolio','outbound'),'PIL':('portfolio','inbound'),
@@ -171,6 +176,70 @@ def oecd_portfolio(body, retrieved, today):
     return [series(market,'portfolio','monthly' if frequency=='M' else 'quarterly','USD',direction,
                    'OECD Balance of Payments',OECD_TERMS,[points[day] for day in sorted(points)],population='oecd_bpm6')
             for (market,frequency,direction),points in groups.items()]
+
+
+def cbc_quarters(text, retrieved, today):
+    """Parse the English BPM6 directions and check the component sums in published USD millions."""
+    for page in text.split('\f'):
+        if 'Millions of U.S. dollars' not in page or 'PAYMENTS (By Quarter)' not in page:
+            continue
+        lines=page.splitlines()
+        headers=[i for i,line in enumerate(lines) if re.fullmatch(r'\s*(?:Q[1-4]\s*){4,16}',line)]
+        if len(headers)!=1:
+            continue
+        i=headers[0]
+        quarters=[int(q) for q in re.findall(r'Q([1-4])',lines[i])]
+        marked=lines[i-1].split()
+        flags=marked if len(marked)==len(quarters) and set(marked)<={'r','p'} else ['']*len(quarters)
+        year_line=next((line for line in reversed(lines[max(0,i-3):i]) if re.fullmatch(r'\s*(?:20\d{2}\s*){1,5}',line)),None)
+        if not year_line:
+            continue
+        years={int(year) for year in year_line.split()}
+        final=max(years)*4+quarters[-1]-1
+        periods=[divmod(value,4) for value in range(final-len(quarters)+1,final+1)]
+        if {year for year,_ in periods}!=years or [q+1 for _,q in periods]!=quarters:
+            raise ValueError('Unexpected CBC table periods')
+        dates=[period(f'{year}-{(quarter+1)*3:02d}') for year,quarter in periods]
+        rows=[]
+        for direction,category in [('outbound','assets'),('inbound','liabilities')]:
+            for j,line in enumerate(lines[:-2]):
+                label=re.search(r'Portfolio investment\s*[:：]?\s*'+category+r'\.{3,}',line,re.IGNORECASE)
+                if not label:
+                    continue
+                total=line[:label.start()].split()
+                equity=lines[j+1].split('Equity and investment fund shares',1)
+                debt=lines[j+2].split('Debt securities',1)
+                if len(equity)!=2 or len(debt)!=2:
+                    raise ValueError('Unexpected CBC portfolio breakdown')
+                columns=[[number(value) for value in values] for values in (total,equity[0].split(),debt[0].split())]
+                if any(len(vals)!=len(dates) for vals in columns):
+                    raise ValueError('Invalid CBC column count')
+                for net,stock,bond in zip(*columns):
+                    if None not in (net,stock,bond) and abs(net-stock-bond)>2:
+                        raise ValueError('CBC portfolio does not reconcile')
+                for kind,values in zip(('portfolio','portfolio_equity','portfolio_debt'),columns):
+                    points=[{**point(day,value*1_000_000 if value is not None else None,retrieved,CBC_DATA),
+                             'provisional':flag=='p','revised':flag=='r'} for day,value,flag in zip(dates,values,flags)
+                            if day<=today.isoformat()]
+                    rows.append(series('TW',kind,'quarterly','USD',direction,'Central Bank of the Republic of China (Taiwan)',
+                                       CBC_TERMS,points,population='cbc_bpm6'))
+                break
+        if len(rows)==6 and all(row['points'] for row in rows):
+            return rows
+    raise ValueError('CBC portfolio data not found')
+
+
+def cbc(body, retrieved, today):
+    if not body.startswith(b'%PDF'):
+        raise ValueError('Invalid CBC file format')
+    with NamedTemporaryFile(suffix='.pdf') as handle:
+        handle.write(body)
+        handle.flush()
+        try:
+            result=run(['pdftotext','-layout',handle.name,'-'],capture_output=True,check=True,timeout=12)
+        except SubprocessError as error:
+            raise ValueError('Unable to read CBC portfolio table') from error
+    return cbc_quarters(result.stdout.decode('utf-8'),retrieved,today)
 
 
 def ecb(body, retrieved, today):
@@ -601,6 +670,7 @@ def release_changed(today, only_australia=False):
 
     feeds=[('ecb',ECB_DATA,ecb),('ecb_partners',ECB_PARTNER_DATA,ecb_partners),('ecb_debt',ECB_DEBT_DATA,ecb),('hk',HK_DATA,hong_kong),
            ('oecd',OECD_DATA,oecd_portfolio),
+           ('cbc',CBC_DATA,cbc),
            ('ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom),('jp_bop',JP_BOP.format(1),japan_portfolio),
            ('abs',ABS_DATA,australia),('ca_q',CA_QUARTER,canada_quarter)]
     feeds.extend((f'bcb_{code}',BR_API.format(code,today.year-5),
@@ -630,6 +700,11 @@ def collect_official(today, prior=None):
                 rows = parser(body,retrieved,today)
             if not rows:
                 raise ValueError('No eligible official series')
+            if key=='cbc':
+                saved={(row['kind'],row['direction']):row['points'] for row in prior.get(key,{}).get('series',[])}
+                for row in rows:
+                    points={p['observed_on']:p for p in (*saved.get((row['kind'],row['direction']),()),*row['points'])}
+                    row['points']=[points[day] for day in sorted(points)[-40:]]
             return key, {'status':outcome,'series':rows}
         except (OSError, BadZipFile, ValueError, KeyError, TypeError, xml.ParseError, IndexError, StopIteration) as error:
             print(f'World markets {key}: {error}', flush=True)
@@ -640,6 +715,7 @@ def collect_official(today, prior=None):
         tasks = [pool.submit(collect,'ecb',ECB_DATA,ecb,43200), pool.submit(collect,'ca',CA_DATA,canada,43200),
                  pool.submit(collect,'ecb_partners',ECB_PARTNER_DATA,ecb_partners,43200),
                  pool.submit(collect,'oecd',OECD_DATA,oecd_portfolio,43200),
+                 pool.submit(collect,'cbc',CBC_DATA,cbc,43200),
                  pool.submit(collect,'abs',ABS_DATA,australia,14400),
                  pool.submit(collect,'ca_q',CA_QUARTER,canada_quarter,43200),
                  pool.submit(collect,'ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom,43200),
@@ -707,7 +783,7 @@ def existing(items, stage, priority):
                            [point(estimate['date'],row['twd'],max(x for x in (estimate['nav_received_at'],
                             estimate['date_received_at'],estimate['prior_received_at']) if x),estimate['nav'])],
                            instrument=row['ticker'], status='estimated', method=estimate['method'],
-                           asset='equity' if row['ticker'] in ('00877','00888','00928') else None,
+                           asset=TPEX_ASSETS.get(row['ticker']),
                            sources=[estimate['quote'],estimate['archive'],estimate['nav']]))
     secondary = priority['exchange']
     for row in secondary['rows']:

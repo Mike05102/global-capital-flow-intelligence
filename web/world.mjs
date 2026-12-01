@@ -611,7 +611,10 @@ function marketBoard(publicData,session) {
       return tile;
     }));
     if (!matching.length) target.append(element('p',text.no,'caption'));
-    if (matching.length>marketLimit) target.append(button(t('さらに表示','Show more'),()=>{marketLimit+=36;paint();}));
+    if (matching.length>marketLimit) {
+      const more=button(t('さらに表示','Show more'),()=>{marketLimit+=36;paint();});
+      more.classList.add('market-grid-more');target.append(more);
+    }
   }
   function choose(key, selectedDirection, selectedInstrument) {
     previousScope=key;marketLimit=36;direction.value='';instrument.value='';

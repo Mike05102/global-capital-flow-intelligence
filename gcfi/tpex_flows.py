@@ -14,6 +14,8 @@ WATCH = {
     '00888': '永豊・台湾ESG株ETF', '00928': '中信・台湾店頭ESG株ETF',
     '00955': '中信・日本商社株ETF', '00987B': '野村・豪州10年超国債ETF',
 }
+ASSETS = {'00679B':'government','00687B':'government','00720B':'corporate','00751B':'corporate','00987B':'government',
+          '00877':'equity','00887':'equity','00888':'equity','00928':'equity','00955':'equity'}
 ARCHIVE = 'https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?'
 ARCHIVE_TERMS = 'https://data.gov.tw/dataset/11370'
 

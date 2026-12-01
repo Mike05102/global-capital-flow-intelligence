@@ -4,7 +4,7 @@ from io import StringIO
 import json
 from unittest import TestCase
 
-from gcfi.world_markets import brazil, ecb, ecb_funds, ecb_partners, frames, hong_kong, japan_portfolio, wdi, with_gdp, GDP_SERIES, WDI_SERIES
+from gcfi.world_markets import brazil, cbc_quarters, ecb, ecb_funds, ecb_partners, frames, hong_kong, japan_portfolio, wdi, with_gdp, GDP_SERIES, WDI_SERIES
 from gcfi.world_site import alternates, home
 
 TODAY=date(2026,11,30)
@@ -12,6 +12,29 @@ RETRIEVED='2026-11-30T00:30:00+00:00'
 
 
 class WorldMarketTests(TestCase):
+    def test_cbc_portfolio_directions_check_sums_and_provisional_flags(self):
+        report='''PAYMENTS (By Quarter)
+        Millions of U.S. dollars
+        2025     2026
+        r r r p
+        Q4 Q1 Q2 Q3
+        8 9 3 7 Portfolio investment：assets........
+        6 8 2 5 Equity and investment fund shares........
+        2 1 1 2 Debt securities........
+        25 -6 10 -2 Portfolio investment liabilities........
+        24 -4 10 1 Equity and investment fund shares........
+        1 -2 0 -3 Debt securities........
+        '''
+        rows=cbc_quarters(report,RETRIEVED,TODAY)
+        self.assertEqual(len(rows),6)
+        inbound=next(row for row in rows if row['direction']=='inbound' and row['kind']=='portfolio')
+        self.assertEqual([p['observed_on'] for p in inbound['points']],['2025-12-31','2026-03-31','2026-06-30','2026-09-30'])
+        self.assertEqual(inbound['points'][-1]['value'],-2_000_000)
+        self.assertTrue(inbound['points'][-1]['provisional'])
+        self.assertFalse(inbound['points'][0]['provisional'])
+        with self.assertRaisesRegex(ValueError,'does not reconcile'):
+            cbc_quarters(report.replace('1 -2 0 -3','1 -2 0 -300'),RETRIEVED,TODAY)
+
     def test_ecb_bilateral_transactions_and_holdings_are_separate(self):
         base={'FREQ':'Q','ADJUSTMENT':'N','REF_AREA':'I10','COUNTERPART_AREA':'JP','REF_SECTOR':'S1',
               'COUNTERPART_SECTOR':'S1','FLOW_STOCK_ENTRY':'T','ACCOUNTING_ENTRY':'L','INT_ACC_ITEM':'FA',

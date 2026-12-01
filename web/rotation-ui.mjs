@@ -276,6 +276,9 @@ function assetPanel(section,board) {
     if (!frame) {target.textContent=noData;return;}
     target.append(node('p',`${caption(frame)} · ${scopes(frame)}`,'motion-date'),
       node('p',assetText(frame),'motion-takeaway'));
+    if(frame.market_day&&frame.day<frame.market_day) target.append(node('p',t(
+      `取引データは ${date(frame.market_day)} まで収録。純設定は基準価額と口数が揃った ${date(frame.day)} の推定額を表示。`,
+      `Trading data extend through ${date(frame.market_day)}. Net subscriptions use ${date(frame.day)}, when NAV and units were available.`),'motion-help'));
     const chart=node('div',undefined,'motion-bars');
     const scale=Math.max(1,...frame.rows.map((r)=>Math.abs(r.value)));
     for (const row of frame.rows) assetBar(chart,row,frame,scale,true);
