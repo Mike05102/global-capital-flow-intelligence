@@ -36,6 +36,8 @@ Git連携ビルドは同一コミットのGitHub Pages公開まで待ち、そ�
 
 同期用の圧縮ファイルには小さい資産をまとめる。大きい動画やJSONは同じ公開版のGitHub Pagesから直接取得してSHA-256で照合し、保管の重複を減らす。Cloudflare専用の収益化コードと台帳・手順だけが変更された場合は、既存の検証済みデータ版を使う。
 
+無料保存枠の都合で同期用ファイルが公開されないときは、公開済みのGitHub Pages成果物を `python -m gcfi.cloudflare pack` で検証・再梱包し、同じリポジトリの `pages-mirror-transfer` ブランチの `cloudflare-export/` 配下へ配置する。既存の公開検証と同期を `published_revision` を指定して手動実行する。CloudflareはGitHub Pagesの公開リビジョンと生成日時に一致するパッケージを使用する。通常の同期用ファイルが利用できるときはGitHub Pagesから取得する。
+
 上の設定で `main` のpushによる公開が動く。Gitコミットを伴わないデータ更新もCloudflareに反映する場合は、当該Cloudflareプロジェクトの `main` 用Deploy Hookを発行し、このGCFIリポジトリのActionsシークレット `GCFI_CLOUDFLARE_DEPLOY_HOOK` にだけ登録する。GitHub Pagesの公開検証が通ったpush・日次保全実行・手動更新から再ビルドを要求する。日中の各ソース確認ではフックを呼ばず、GitHub Pages側は従来の更新頻度を使う。
 
 [Cloudflareのビルド設定](https://developers.cloudflare.com/pages/configuration/build-configuration/) [Deploy Hookの設定](https://developers.cloudflare.com/pages/configuration/deploy-hooks/)
