@@ -158,6 +158,10 @@ jobs:
       - name: Publish the dated media share catalogue
         if: steps.release.outputs.ready == 'true'
         run: python -m gcfi.distribution dist --media-only
+      - name: Generate the bilingual flow overview videos
+        if: steps.release.outputs.ready == 'true'
+        timeout-minutes: 5
+        run: python -m gcfi.rotation_video dist
       - name: iPhone WebKit smoke test
         if: steps.release.outputs.ready == 'true' && github.event_name != 'schedule'
         run: |

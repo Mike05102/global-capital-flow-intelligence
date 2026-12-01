@@ -734,6 +734,13 @@ async function loadMain() {
       if (!rows.length) section.append(element('p',text.no));
       return section;
     }));
+    const themes=record.groups.theme.filter((row)=>row[2]>0).sort((a,b)=>b[2]-a[2]).slice(0,5);
+    if (themes.length) {
+      const card=element('article',undefined,'rank-card');
+      card.append(element('h3',t('お金が集まったテーマ TOP 5','Top five investment themes by inflow')));
+      for (const row of themes) card.append(lineRow(groupName(row,'theme'),row[2],themes[0][2]));
+      ranking.append(card);
+    }
     const shifts=$('shift-list');
     const changed=Math.max(1,...record.change.map((r)=>Math.abs(r[3])));
     shifts.replaceChildren(...record.change.map((r)=>lineRow(identity(r),r[3],changed,()=>{

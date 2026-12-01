@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as xml
 
-from gcfi import distribution as dist, world_markets
+from gcfi import distribution as dist, rotation, rotation_site, world_markets
 
 PRIMARY = world_markets.PRIMARY
 HOME = {'ja':('世界のお金は、いまどこへ？','ETFと公的統計から、資金の動きを毎日確認。'),
@@ -28,6 +28,8 @@ def html(lang, path, title, desc, body, *, alternate=None, image=None, meta='', 
     if alternate:
         head+=alternates(*alternate)
     script= f'<script type="module" src="{root}world.mjs"></script>' if interactive else ''
+    if 'data-flow-panel=' in body or 'data-flow-overview' in body:
+        script+=f'<script type="module" src="{root}rotation-ui.mjs"></script>'
     if distribution:
         script+=f'<script type="module" src="{root}distribution.mjs"></script>'
     return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
@@ -53,7 +55,7 @@ def footer(root, lang):
     return '<footer class="world-footer"><b>GCFI</b>' + ''.join(f'<a href="{root+path}">{label}</a>' for path,label in links) + '</footer>'
 
 
-def home(lang,path,overview,image,meta):
+def home(lang,path,overview,image,meta,board=None):
     ja=lang=='ja'
     root='./' if ja else '../'
     t=lambda j,e: j if ja else e
@@ -71,15 +73,24 @@ def home(lang,path,overview,image,meta):
             ('theme',t('投資テーマ','Themes')),('fund',t('個別ファンド','Funds'))]
     buttons=''.join(f'<button type="button" data-stage="{key}" aria-pressed="{str(i==0).lower()}">{name}</button>'
                     for i,(key,name) in enumerate(stages))
+    motion=rotation_site.hero(board,ja,root) if board else ''
+    panels=''.join(rotation_site.panel(kind,root+('' if ja else 'en/')+route,ja,home=True)
+                   for kind,(route,_,_) in rotation_site.ROUTES.items()) if board else ''
+    locale='' if ja else 'en/'
     body=header(root,lang,('./en/' if ja else '../'))+f'''<main class="world-main" id="overview">
-<section class="hero" aria-labelledby="home-title"><div class="hero-top"><div><h1 id="home-title">{title}</h1><p>{desc}</p></div>{preview}</div>
+<section class="hero" aria-labelledby="home-title"><div class="hero-top"><div><h1 id="home-title">{title}</h1></div></div>{motion}</section>
+<div class="motion-panel-grid">{panels}</div>
+<section class="world-section" id="top-five"><div class="section-title"><h2>{t('資金ランキング','Flow rankings')}</h2><span id="rank-date"></span></div><div id="top-rank" class="rank-pair"></div></section>
+<nav class="detail-links motion-jump" aria-label="{t('さらに調べる','Explore more')}">
+<a href="#markets">{t('国別比較','Compare markets')}</a><a href="{root}{locale}asset-rotation/">{t('資産別比較','Compare assets')}</a>
+<a href="{root}{locale}analysis/">{t('分析ターミナル','Analysis terminal')}</a><a href="{root}{locale}market-data/">{t('出典と制約','Sources and coverage')}</a></nav>
+<details class="world-section world-glossary" id="archive-film"><summary>{t('ETFの過去データをアニメーションで見る','Replay historical ETF flows')}</summary>{preview}
 <div class="film" id="world-film"><canvas id="flow-film" aria-hidden="true"></canvas>
 <div class="film-direction"><div><span></span>{t('流出', 'Outflow')}</div><div><span></span>{t('流入', 'Inflow')}</div></div>
 <div class="film-lists" id="film-lists"></div></div>
 <div class="film-player"><div id="film-stages" role="group" aria-label="{t('場面', 'Scenes')}">{buttons}</div>
 <div class="film-controls"><button type="button" id="film-play" aria-pressed="false">{t('再生', 'Play')}</button><label>{t('観測日', 'Observation')} <select id="film-date" disabled></select></label></div></div>
-<div class="film-progress" aria-hidden="true"><span id="film-progress"></span></div><p class="caption">{cap}</p></section>
-<section class="world-section" id="top-five"><div class="section-title"><h2>{t('資金の流入・流出 TOP 5', 'Top five inflows and outflows')}</h2><span id="rank-date"></span></div><div id="top-rank" class="rank-pair"></div></section>
+<div class="film-progress" aria-hidden="true"><span id="film-progress"></span></div><p class="caption">{cap}</p></details>
 <section class="world-section" id="shift"><div class="section-title"><h2>{t('前回から何が変わった？', 'What changed since the previous session?')}</h2><span id="shift-date"></span></div><div id="shift-list" class="world-rank"></div></section>
 <section class="world-section" id="markets"><div class="section-title"><h2>{t('世界各国の資金フロー','Capital flows by market')}</h2><span id="market-coverage"></span></div>
 <div class="world-tabs" id="market-tabs" role="group" aria-label="{t('データの種類','Data type')}"></div>
@@ -353,10 +364,21 @@ def export(output, etfs, markets):
     original=re.sub(r'<link rel="canonical" href="[^"<>]+">','<meta name="robots" content="noindex,follow">',original,count=1)
     dist.write(output/'analysis.html',original)
     catalogue=json.loads((output/'discovery.json').read_bytes())
+    board=rotation.document(etfs,markets)
+    board['leaders']=overview[-1]['leaders']
+    dist.write_json(output/rotation.FILE,board)
+    new_routes={}
     for lang,path in [('ja',''),('en','en/')]:
-        dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else ''))
+        dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else '',board))
+        for kind,(route,ja,en) in rotation_site.ROUTES.items():
+            target=path+route
+            title=ja if lang=='ja' else en
+            root='../'*target.count('/')
+            source=root+path+'market-data/'
+            write_page(output,lang,target,title+' | GCFI',title,rotation_site.panel(kind,source,lang=='ja'),(route,'en/'+route))
+            new_routes[target]=None
     analytical_pages(output)
-    routes=official_pages(output,markets) | english_topics(output,etfs,catalogue)
+    routes=official_pages(output,markets) | english_topics(output,etfs,catalogue) | new_routes
     english_feeds(output,overview)
     english_watch(output)
     for entry in catalogue['pages']:
@@ -417,6 +439,8 @@ def verify(output):
         if f'<html lang="{lang}">' not in page or f'href="{PRIMARY+route}"' not in page or 'flow-film' not in page:
             raise ValueError('Bilingual world market home is incomplete')
     relation=json.loads((output/'flow-price.json').read_bytes())
+    rotation_board=json.loads((output/rotation.FILE).read_bytes())
+    rotation.verify(rotation_board,funds['as_of'])
     if relation['as_of']!=funds['as_of'] or any(
         points['latest']!=points['points'][-1]['date'] or points['matched']<len(points['points'])
         for points in relation['series'].values()

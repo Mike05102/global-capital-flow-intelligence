@@ -1,5 +1,6 @@
 """Check that the revision and data assets are served by GitHub Pages."""
 import json
+from hashlib import sha256
 import os
 import time
 import re
@@ -7,7 +8,7 @@ from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from gcfi import distribution, priority_etf
+from gcfi import distribution, priority_etf, rotation
 
 
 def verify_world_home(home, fetch, etfs):
@@ -15,7 +16,8 @@ def verify_world_home(home, fetch, etfs):
     markets = json.loads(fetch('world-markets.json'))
     funds = json.loads(fetch('world-funds.json'))
     edition = etfs['sessions'][-1]['date']
-    sections = [home.find(f'id="{name}"'.encode()) for name in ('world-film','top-five','shift','markets','sectors','funds','details')]
+    names=('motion-screen','regional-flows','asset-rotation','top-five','world-film') if b'id="motion-screen"' in home else ('world-film','top-five')
+    sections = [home.find(f'id="{name}"'.encode()) for name in (*names,'shift','markets','sectors','funds','details')]
     english = fetch('en/')
     if (sections[0]<0 or sections!=sorted(set(sections))
             or briefing['sessions'][-1]['date']!=edition or funds['as_of']!=edition
@@ -36,6 +38,19 @@ def verify_world_home(home, fetch, etfs):
                 or not {'EUR','JPY'}.issubset(rates)
                 or any(b'id="flow-price-panel"' not in fetch(path) for path in ('analysis/','en/analysis/'))):
             raise ValueError('Comparable markets, exchange rates, or ETF relationship study missing from the release')
+    if b'id="motion-screen"' in home:
+        rotation.verify(json.loads(fetch(rotation.FILE)),edition)
+        for root in ('','en/'):
+            for route,kind in [('regional-flows/','regional'),('asset-rotation/','assets')]:
+                if f'data-flow-panel="{kind}"'.encode() not in fetch(root+route):
+                    raise ValueError('Missing bilingual flow detail route')
+        media=json.loads(fetch('media/flow-overview.json'))
+        if (media['duration'],media['fps'],media['width'],media['height'],set(media['files']))!=(24,30,1920,1080,{'ja','en'}):
+            raise ValueError('Bilingual flow overview media metadata is incomplete')
+        for record in media['files'].values():
+            data=fetch(record['path'])
+            if b'ftyp' not in data[:64] or sha256(data).hexdigest()!=record['sha256']:
+                raise ValueError('Bilingual flow overview media hash mismatch')
 
 
 def verify_live(base, revision):

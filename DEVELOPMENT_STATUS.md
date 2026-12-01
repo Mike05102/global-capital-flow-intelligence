@@ -335,3 +335,18 @@ ECB BPSの四半期は月次を積み上げず公式Q系列を取得した。香
 - 両公開先のブラウザー表示で月次2026-09-30は19市場、四半期2026-06-30は26市場。各市場の最新と共通観測日のカード件数を公開JSONと照合した。サイト全体では621系列。ETFと総収益指数の照合は24本、7,337ファンド営業日、SOXXは401日。
 - Python 106件・JavaScript 10件、Mac/iPhoneのSafariエンジンに相当するWebKitのiPhone 13縦横、成果物検証、公開試験に合格。両公開先で観測・分析・字幕等11資産と縦型MP4の完全一致を確認。CloudflareのGA4 ID、同意設定、AdSense所有権タグ・ads.txt、GitHub PagesのSearch Console確認ファイルを照合。GAの同意試験は送信先をテスト内で置換し、公開の集計に算入していない。 [Actions](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46573814855) [Cloudflare観測JSON](https://global-capital-flow-intelligence.pages.dev/world-markets.json) [分析画面](https://global-capital-flow-intelligence.pages.dev/analysis/#flow-price-panel)
 - Cloudflareの元のGit連携は公開に成功した。同じ版でDeploy HookがHTTP 304を返した場合のみ、両公開先のコミットと版の生成時刻で再デプロイ不要を確認する。新設の公的統計確認枠で新規リリースがある場合は無料枠内でCloudflareも同期対象にする。新しいcron枠の初回自動起動は未観測。
+
+## G14 初見利用者向けの地域・資産フロー
+
+| ID | 実装状況 | 実装対象ファイル | データソース | 実データ取得結果 | 検証結果 | 本番稼働状況 | 未解決課題 | 完了判定の根拠 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G14-01 | 一部 | `gcfi/rotation_site.py` `web/rotation-ui.mjs` | ETFIQ、財務省・日本銀行、カナダ統計局 | 2026-11-27までの5営業日で国債ETFの推定純流入27.87億米ドル、暗号資産ETFの推定純流出25.35億米ドル | 3場面、再生、停止、軽減設定を検査 | 日英トップを公開対象化 | 5秒理解の初見利用者評価 | 初期HTMLだけで日本語・英語の主な方向が読める |
+| G14-02 | 一部 | `gcfi/rotation.py` `web/rotation-ui.mjs` | 財務省の速報表VI・VII、カナダ統計局36-10-0472 | 日本の2026年9月速報に基づく相手地域14件、相手国52件。カナダ2026年7〜9月の6件 | 買い越し・売り越し、相手不明の分岐を検査 | 日英の地域画面を公開対象化 | 週次やETFの相手先は収録外、最終保有者・送金経路も不明 | 公表上の相手先と純取引を表示 |
+| G14-03 | 一部 | `gcfi/rotation.py` `web/rotation-ui.mjs` | ETFIQ、日銀・財務省、ECB、SEC Form N-MFP | ETF8区分、日欧各2区分、米国MMF3分類 | 5取引日の各日が存在し同じ銘柄で前週差を計算 | 日英の資産画面を公開対象化 | 同じ取引主体の資産間移動と米欧日統一分類は未確認 | 日次・5営業日・月次を独立表示し欠測は空欄 |
+| G14-04 | 一部 | `gcfi/world_site.py` `web/world.css` `web/rotation-ui.mjs` | 既存のETF検索、公的市場、分類 | 日英の本編と専用画面を生成 | iPhone相当の新しい操作を追加 | 本番導線を監視対象化 | 人による理解度・読みやすさの評価 | ランキング、出典、既存詳細が操作できる |
+| G14-05 | 一部 | `gcfi/rotation.py` `gcfi/world_markets.py` | 日本・カナダ公的相手国統計、ECBファンド発行 | 日本の月次速報をPDFから取得し、有効な相手区分のみ採用 | 年月、単位、12列、対象方向を照合 | 既存ビルドの定期更新で反映 | 一部市場の現地上場ETF、相手国の履歴・頻度 | 別地域と通貨を合計せず個別の出典に接続 |
+| G14-06 | 一部 | `gcfi/world_site.py` `gcfi/live_check.py` `tests/browser_check.py` | 公開成果物と更新ワークフロー | 既存版と新規JSONを照合対象化 | 固定要件・単体とiPhone相当を確認 | 既存2サイトの公開と照合を実行 | 新版の両公開先を確認 | 同一のコミットとデータ・操作を検査 |
+
+[財務省の相手国速報](https://www.mof.go.jp/policy/international_policy/reference/balance_of_payments/preliminary/bppi202609.pdf) [カナダ統計局の四半期金融勘定](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610047201)
+
+日英のダイジェストは、同じ実データから24秒・1920×1080・30fpsのMP4も生成する。表示に使う観測日・金額・銘柄が一致する版はハッシュを照合してメディアを再利用する。トップでは軽量な無音のアニメーションが自動再生し、動画ファイルは利用者が展開して再生・保存できる。
