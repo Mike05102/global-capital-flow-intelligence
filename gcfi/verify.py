@@ -13,7 +13,7 @@ from gcfi.reports import FILES
 from gcfi.flow_dashboard import market_edition, QUARTERLY, FRED_PAGE
 from gcfi.long_history import FILENAME as LONG, LIMIT, accepted
 from gcfi.starter import FILENAME as STARTER, overview
-from gcfi.fresh_sources import FILENAME as FRESHNESS, ECB_TERMS, TREASURY_TERMS
+from gcfi.fresh_sources import FILENAME as FRESHNESS, independent_sources
 
 
 def verify(output):
@@ -103,10 +103,10 @@ def verify(output):
         raise ValueError('Starter briefing does not reconcile to the daily archive')
     health=json.loads((output/FRESHNESS).read_text())
     observed={entry['key']:entry for entry in health['series']}
+    sources=independent_sources(now)
     if (len(observed)!=len(health['series']) or observed['etfiq']['date']!=(days[-1] if days else None)
-            or set(health['references'])!={'ecb','treasury'}
-            or health['references']['ecb']['terms']!=ECB_TERMS
-            or health['references']['treasury']['terms']!=TREASURY_TERMS
+            or set(health['references'])!=set(sources)
+            or any(health['references'][key]['terms']!=spec[2] for key,spec in sources.items())
             or context['ecb_fx']!={day:rates['JPY']/rates['USD']
                                   for day,rates in health['references']['ecb']['rows'].items()}):
         raise ValueError('Source freshness references do not match public values')
@@ -137,8 +137,10 @@ def verify(output):
                 or date.fromisoformat(filing['as_of'])>datetime.fromisoformat(filing['accepted']).date()):
             raise ValueError('Invalid reported net asset provenance')
     for ticker, chart in charts.items():
+        retrieved=chart.get('retrieved_at')
         if (ticker not in labels or chart['source'] != f'https://etfiq.com/funds/{ticker.lower()}'
-                or set(chart) != {'points','source'}
+                or set(chart) != {'points','source','retrieved_at'}
+                or retrieved and datetime.fromisoformat(retrieved).tzinfo is None
                 or any(not days[0] <= day <= now.isoformat() or not math.isfinite(value) or value <= 0
                        for day,value in chart['points'].items())):
             raise ValueError('Invalid public total-return chart')

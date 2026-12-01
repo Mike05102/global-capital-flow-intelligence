@@ -8,7 +8,7 @@ from subprocess import SubprocessError, run
 from gcfi.data import download, utc_now
 from gcfi.distribution import PUBLIC
 from gcfi import priority_etf, tpex_flows, world_markets
-from gcfi.etf_source import LIVE, published_editions
+from gcfi.etf_source import LIVE, priority_prices, published_editions
 from gcfi.fresh_sources import independent
 from gcfi.source_health import CACHE, polling, previous, local
 from gcfi.starter import FILENAME, fingerprint
@@ -47,9 +47,6 @@ def unpublished_application():
     return diff.returncode==1
 
 
-PRIORITY_WINDOWS={'12 22,23 * * 1-5','12 0-4 * * 2-6'}
-
-
 def collect_probes(today):
     saved=local('probes.json')
     prior_priority=priority_etf.previous()
@@ -60,12 +57,17 @@ def collect_probes(today):
     for key, feed in priority.items():
         print(f'CryptoKeyhole {key}: {feed["status"]} through {max(feed["days"], default=None)}')
     print(f'Priority ETF publication changed: {changed}')
-    CACHE.mkdir(parents=True,exist_ok=True)
-    recorded={**saved,'priority':priority,'priority_checked_at':checked}
-    if os.environ.get('RELEASE_WINDOW') in PRIORITY_WINDOWS and not changed:
-        (CACHE/'probes.json').write_text(json.dumps(recorded,allow_nan=False,separators=(',',':')))
-        return False
     old=previous()
+    prices=priority_prices(today,saved.get('priority_prices',{}))
+    prior_indices=old.get('indices',{})
+    price_changed=False
+    for key,series in prices.items():
+        day=series['as_of']
+        served=prior_indices.get(key,{})
+        prior_date=served.get('date') or ''
+        price_changed |= day>prior_date or day==prior_date and series['points'][day]!=served.get('value')
+    print(f'Priority ETF indices: { {key:row["as_of"] for key,row in prices.items()} }; changed={price_changed}')
+    recorded={**saved,'priority':priority,'priority_checked_at':checked,'priority_prices':prices}
     past=saved.get('polls',old.get('polls',{}))
     refs=independent(today,saved.get('references') or old.get('references',{}))
     current,_,_,checks=published_editions(today)
@@ -89,7 +91,7 @@ def collect_probes(today):
                          for key,ref in refs.items())
     for key,ref in refs.items():
         print(f'{key} probe {ref["status"]}: {ref["date"]} ({len(ref["rows"])} observations)')
-    windows={'17 6 * * 1-5':'taiwan','57 23 * * 3,4':'mof','37 19,20 * * 1,5':'cftc'}
+    windows={'17 6,7 * * 1-5':'taiwan','57 23 * * 3,4':'mof','37 19,20 * * 1,5':'cftc'}
     window=windows.get(os.environ.get('RELEASE_WINDOW'))
     regional=official_change(window,old,today) if window else False
     if os.environ.get('RELEASE_WINDOW')=='17 9 * * 1-5':
@@ -101,7 +103,7 @@ def collect_probes(today):
         regional=world_markets.release_changed(today,only_australia=True)
     if window:
         print(f'{window} official release comparison: changed={regional}')
-    return changed or etf_changed or state_changed or reference_change or regional
+    return changed or price_changed or etf_changed or state_changed or reference_change or regional
 
 
 if __name__=='__main__':

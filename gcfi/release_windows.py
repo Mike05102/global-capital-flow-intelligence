@@ -4,10 +4,9 @@ import json
 from urllib.parse import urlencode
 
 from gcfi.data import MOF, download, parse_mof
+from gcfi.taiwan import INSTITUTION, TPEX, TWSE, local_date
 
 CFTC_DATA='https://publicreporting.cftc.gov/resource/gpe5-46if.json'
-TWSE='https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'
-TPEX='https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes'
 
 
 def official_change(window, prior, today):
@@ -28,16 +27,14 @@ def official_change(window, prior, today):
             return latest<=today and latest.isoformat()>(records.get('position',{}).get('date') or '')
         if window=='taiwan':
             changed=False
-            for key,url in (('twse',TWSE),('tpex',TPEX)):
+            for key,url in (('twse',TWSE),('tpex',TPEX),('institution',INSTITUTION)):
                 try:
                     body,_=download(url,0,timeout=8,max_attempts=1)
                     rows=json.loads(body)
                     candidates={r['Date'] for r in rows}
                     if not len(rows)>100 or len(candidates)!=1:
                         raise ValueError('Truncated or ambiguous Taiwan trading day')
-                    raw=candidates.pop()
-                    year=int(raw[:-4])+(1911 if len(raw)==7 else 0)
-                    latest=date(year,int(raw[-4:-2]),int(raw[-2:]))
+                    latest=date.fromisoformat(local_date(candidates.pop()))
                     changed=changed or latest<=today and latest.isoformat()>(records.get(key,{}).get('date') or '')
                 except (OSError,ValueError,KeyError,TypeError) as error:
                     print(f'{key} scheduled check: {error}')

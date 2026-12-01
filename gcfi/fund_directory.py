@@ -38,13 +38,16 @@ def export_prices(output, returns, as_of):
     """Export only ETFIQ's permitted calculated total-return index, with its attribution."""
     from gcfi.flow_price import session_dates
 
-    dates = session_dates(returns.get('SPY',{}).get('points',{}),as_of)[-HISTORY-1:] if as_of else []
+    price_as_of = max((max(feed['points']) for feed in returns.values() if feed['points']), default=None)
+    end = max(filter(None, (price_as_of, as_of)), default=None)
+    dates = session_dates(returns.get('SPY',{}).get('points',{}), end)[-HISTORY-1:] if end else []
     rows = {}
     for ticker, feed in returns.items():
         values = pack(dates,feed['points'])
         if values:
-            rows[f'US:ETF:{ticker}']={'kind':'index','values':values,'source':feed['source'],'terms':LICENSE}
-    write(output/PRICES,{'as_of':as_of,'dates':dates,'rows':rows})
+            rows[f'US:ETF:{ticker}']={'kind':'index','values':values,'source':feed['source'],'terms':LICENSE,
+                                    'retrieved_at':feed.get('retrieved_at')}
+    write(output/PRICES,{'as_of':as_of,'price_as_of':price_as_of,'dates':dates,'rows':rows})
 
 
 def facets(meta):
@@ -91,7 +94,8 @@ def us_data(etfs, supplement, prices):
                      'facets':facets(meta),'flow':pack(dates,flows),'rate':pack(dates,rates),
                      'price':key in prices['rows'],'assets':sorted(assets[code].values()),
                      'profile_source':profile.get('source') or long.get('source')})
-    return {'currency':'USD','dates':dates,'latest':end,'calendar':bool(prices['dates']),
+    return {'currency':'USD','dates':dates,'latest':end,'price_latest':prices.get('price_as_of') or end,
+            'calendar':bool(prices['dates']),
             'state':etfs['source_state'],'publications':publications,'credit':CREDIT},rows
 
 
@@ -157,6 +161,9 @@ def verify(doc, prices, etfs, taiwan):
         raise ValueError('Fund directory coverage or observation date mismatch')
     if prices['dates'] and prices['dates']!=doc['venues']['US']['dates']:
         raise ValueError('Fund directory calendars disagree')
+    if prices.get('price_as_of') and (prices['price_as_of'] not in prices['dates']
+            or doc['venues']['US'].get('price_latest')!=prices['price_as_of']):
+        raise ValueError('Fund directory index observation date disagrees')
     current=etfs['sessions'][-1]['funds']
     for row in doc['rows']:
         dates=doc['venues'][row['venue']]['dates']

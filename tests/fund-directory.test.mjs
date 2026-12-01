@@ -32,6 +32,21 @@ test('partial Taiwan calendars do not imply five trading sessions or a stale clo
   assert.equal(measure(row,partial,windowFor(partial,'5d')).total,null);
 });
 
+test('a newer licensed return index advances the price window only',()=>{
+  const market={...venue,latest:'2026-11-27',price_latest:'2026-11-30'};
+  const flow=windowFor(market,'1d');
+  const latestPrice=windowFor(market,'1d',null,null,market.price_latest);
+  const current=measure(fund,market,flow,prices,latestPrice);
+  assert.equal(current.total,0);
+  assert.equal(current.flowDay,'2026-11-27');
+  assert.equal(current.priceDay,'2026-11-30');
+  assert.ok(Math.abs(current.change-5)<1e-12);
+  const chosen=windowFor(market,'custom','2026-11-30','2026-11-30');
+  const chosenPrice=windowFor(market,'custom','2026-11-30','2026-11-30',market.price_latest);
+  assert.equal(measure(fund,market,chosen,prices,chosenPrice).total,null);
+  assert.equal(measure(fund,market,chosen,prices,chosenPrice).priceDay,'2026-11-30');
+});
+
 test('amount sorting keeps currencies separate and puts missing observations last within each currency',()=>{
   const rows=[['A','USD',null],['B','TWD',10000],['C','USD',0],['D','USD',5]].map(([ticker,currency,total])=>({row:{ticker,id:ticker},currency,info:{total}}));
   assert.deepEqual(orderRows(rows,'in',new Intl.Collator()).map(({row})=>row.ticker),['D','C','A','B']);

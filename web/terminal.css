@@ -291,3 +291,15 @@ body { background: radial-gradient(ellipse at 64% -12%,#132639,transparent 36rem
   .quick-fund-columns { font-size: .66rem; }
   .quick-rank li a, .quick-fund-line { font-size: .78rem; }
 }
+.market-timing { margin:.65rem 0; padding:.75rem .9rem; background:#0b1827; border:1px solid #234355; border-radius:.7rem; color:#d6e6ef; }
+.market-timing h2 { margin:0 0 .25rem; font-size:.95rem; }
+.market-timing p { margin:.2rem 0; font-size:.82rem; }
+.market-timing-delay { color:#f5bf72; }
+.market-timing-delay:empty { display:none; }
+.market-timing summary { padding:.38rem 0; color:#70d9ed; cursor:pointer; font-size:.85rem; }
+.market-timing-scroll { max-width:100%; overflow-x:auto; }
+.market-timing table { width:100%; border-collapse:collapse; font-size:.8rem; }
+.market-timing :is(th,td) { padding:.45rem; border-bottom:1px solid #254152; text-align:left; vertical-align:top; }
+.market-timing time { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.market-timing small { display:block; margin-top:.15rem; color:#a9c0cf; }
+.market-timing ul { margin:.55rem 0 0; padding-left:1.2rem; font-size:.82rem; }

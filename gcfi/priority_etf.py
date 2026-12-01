@@ -29,6 +29,7 @@ GROUPS = {
     'chainlink': ('チェーンリンク', 'chainlink/'),
 }
 WATCH = {
+    'IHI': '米国医療機器株ETF', 'IBIT': 'ビットコイン現物ETF',
     'SPY': '米国S&P500 ETF', 'VOO': '米国S&P500 ETF', 'VTI': '米国株式市場全体ETF',
     'QQQ': 'NASDAQ100 ETF', 'EFA': '先進国株ETF（米国・カナダ除く）',
     'EEM': '新興国株ETF', 'SOXX': '米国半導体株ETF', 'SMH': '半導体株ETF',
@@ -182,11 +183,14 @@ def publication_changed(feeds, old):
     return False
 
 
-def summarize(feeds, funds, now):
+def summarize(feeds, funds, now, *, legacy=False):
     latest = expected('nyse', now, None)['latest_expected']
     etfiq = {}
     refs = {}
     descriptions = dict(WATCH)
+    if legacy:
+        for ticker in ('IHI', 'IBIT'):
+            descriptions.pop(ticker)
     for group, feed in feeds.items():
         for ticker in feed['tickers']:
             descriptions[ticker] = f'{GROUPS[group][0]}現物ETF'
@@ -209,12 +213,15 @@ def summarize(feeds, funds, now):
             'date': matched, 'etfiq_usd': estimates[matched]['usd'], 'reference_usd': history[matched]['usd'],
             'difference': history[matched]['usd'] - estimates[matched]['usd'],
         }
-        rows.append({'ticker': ticker, 'name': description, 'group': group,
+        row = {'ticker': ticker, 'name': description, 'group': group,
                      'in_detail': ticker in funds.get('labels', {}),
                      'estimate': estimates.get(a), 'reference': history.get(b), 'comparison': compare,
                      'state': 'current_estimate' if a == latest and a is not None else
                      'current_reference' if b == latest and b is not None and feeds[group]['status'] in SUCCESS else
-                     'delayed' if a or b else 'missing'})
+                     'delayed' if a or b else 'missing'}
+        if not legacy:
+            row['formal_name'] = funds.get('labels', {}).get(ticker, {}).get('name')
+        rows.append(row)
     counts = {key: sum(row['state'] == key for row in rows)
               for key in ('current_estimate', 'current_reference', 'delayed', 'missing')}
     return {'latest_session': latest, 'rows': rows, 'counts': counts,
@@ -255,7 +262,8 @@ def verify(doc, funds, regional):
     checked = datetime.fromisoformat(doc['checked_at'])
     if checked.tzinfo is None:
         raise ValueError('Priority ETF check has no time zone')
-    summary = summarize(doc['feeds'], funds, checked)
+    legacy = not any('formal_name' in row for row in doc['rows'])
+    summary = summarize(doc['feeds'], funds, checked, legacy=legacy)
     if any(doc[key] != value for key, value in summary.items()) or doc['exchange'] != exchange(regional):
         raise ValueError('Published priority ETF sources or classifications disagree')
     tpex_flows.verify(doc['tpex_estimate'], regional)

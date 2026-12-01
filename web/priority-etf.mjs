@@ -112,8 +112,16 @@ function render(doc) {
     '同じ日付の基準価額と、連続した営業日の発行口数がそろった銘柄はありません。');
   if (tpex.status==='stale') estimate.append(' · 取得障害・保存版');
   const twd = (value) => `${value>0 ? '+' : ''}${integers.format(value/10000)}万台湾ドル`;
-  for (const row of tpex.rows) estimate.append(node('span',
+  const show = (row,parent) => parent.append(node('span',
     `${fullname(row)}  ${twd(row.twd)}（発行口数差 ${integers.format(row.net_units)}口）`,tone(row.twd)));
+  for (const row of tpex.rows) show(row,estimate);
+  if (tpex.backfill?.rows.length) {
+    const archive=node('details');
+    archive.append(node('summary',`基準価額の遅延分を補完 · 対象 ${tpex.backfill.date} · ${tpex.backfill.rows.length}本`));
+    for (const row of tpex.backfill.rows) show(row,archive);
+    archive.append(link(tpex.backfill.archive,'比較日の公式データ'));
+    estimate.append(archive);
+  }
   estimate.append(node('span','発行口数の前回差に当日の基準価額を掛けた概算です。分割や権利調整の可能性がある日、日付のそろわない日を除外します。'),
     link(tpex.quote_terms,'TPEx発行口数・利用条件'),' · ',link(tpex.nav_terms,'SITCA基準価額・利用条件'));
   if (tpex.archive) estimate.append(' · ',link(tpex.archive,'前営業日の公式データ'));

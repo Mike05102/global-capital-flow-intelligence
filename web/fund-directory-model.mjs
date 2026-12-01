@@ -3,9 +3,9 @@ import {flowAssetRange, rangeStart} from './market-measure.mjs';
 const finite = Number.isFinite;
 export const at = (series, index) => series?.[1]?.[index-series[0]] ?? null;
 
-export function windowFor(venue, period, from, to) {
+export function windowFor(venue, period, from, to, latest=venue.latest) {
   const dates=venue.dates;
-  const end=period==='custom'?to:venue.latest;
+  const end=period==='custom'?to:latest;
   const right=dates.findLastIndex((day)=>day<=end);
   let left=right, covered=right>=0;
   if (period==='5d') {
@@ -14,7 +14,7 @@ export function windowFor(venue, period, from, to) {
   } else if (period!=='1d') {
     const start=period==='custom'?from:period==='ytd'?end.slice(0,4)+'-01-01':rangeStart(end,period);
     left=dates.findIndex((day)=>day>=start);
-    covered=left>=0&&right>=left&&dates[0]<=start&&end<=venue.latest&&(venue.calendar||start===end&&dates[right]===end);
+    covered=left>=0&&right>=left&&dates[0]<=start&&end<=latest&&(venue.calendar||start===end&&dates[right]===end);
   }
   return {left:Math.max(0,left),right,covered};
 }
@@ -52,7 +52,7 @@ function priorWeekday(day) {
   return value.toISOString().slice(0,10);
 }
 
-export function measure(row, venue, window, index) {
+export function measure(row, venue, window, index, priceWindow=window) {
   const {left,right,covered}=window;
   const timeline=venue.dates;
   const last=lastPoint(row.flow,right);
@@ -77,14 +77,17 @@ export function measure(row, venue, window, index) {
     }
   }
   const prices=row.quotes||index?.values;
-  const leftPrice=at(prices,left-1),rightPrice=at(prices,right);
-  const quotePair=venue.calendar||right===left&&right>=1&&priorWeekday(timeline[right])===timeline[right-1];
-  const change=(quotePair&&covered&&leftPrice>0&&rightPrice>0) ? 100*(rightPrice/leftPrice-1) : null;
-  const quote=lastPoint(row.quotes,right);
+  const {left:priceLeft,right:priceRight,covered:priceCovered}=priceWindow;
+  const leftPrice=at(prices,priceLeft-1),rightPrice=at(prices,priceRight);
+  const quotePair=venue.calendar||priceRight===priceLeft&&priceRight>=1&&priorWeekday(timeline[priceRight])===timeline[priceRight-1];
+  const change=(quotePair&&priceCovered&&leftPrice>0&&rightPrice>0) ? 100*(rightPrice/leftPrice-1) : null;
+  const quote=lastPoint(row.quotes,priceRight);
+  const latestPrice=lastPoint(prices,priceRight);
   const nav=row.nav&&row.nav[0]<=timeline[right]?row.nav:null;
   return {total,rate,count,streak,lowerBound,anomaly:finite(current)&&typical?Math.abs(current)/typical:null,
           assets:netAssets(row,venue,right),flowDay:last?timeline[last.index]:null,flowValue:last?.value??null,change,
-          quote:quote?{day:timeline[quote.index],value:quote.value}:null,nav,index,prices,window};
+          quote:quote?{day:timeline[quote.index],value:quote.value}:null,nav,index,prices,window,priceWindow,
+          priceDay:latestPrice?timeline[latestPrice.index]:null};
 }
 
 const sortable={volume:(m)=>m.total===null?null:Math.abs(m.total),in:(m)=>m.total,out:(m)=>m.total===null?null:-m.total,

@@ -24,7 +24,7 @@ on:
   schedule:
     # Local Asia market close and bounded daily maintenance of long histories.
     - cron: '17 2 * * *'
-    - cron: '17 6 * * 1-5'
+    - cron: '17 6,7 * * 1-5'
     - cron: '17 9 * * 1-5'
     # Compare official series after the European morning releases.
     - cron: '17 11 * * 1-5'

@@ -31,7 +31,7 @@ def source_url(day):
     return ARCHIVE + urlencode({'date': day.replace('-', '/'), 'response': 'json', 'type': 'DailyClose'})
 
 
-def past_units(payload, day):
+def past_units(payload, day, codes=WATCH):
     if payload.get('date') != day.replace('-', '') or payload.get('stat') != 'ok':
         raise ValueError('No exact official prior TPEx trading-day snapshot')
     tables = [table for table in payload['tables'] if table['title'] == '上櫃股票行情']
@@ -43,7 +43,7 @@ def past_units(payload, day):
     result = {}
     for raw in table['data']:
         code, units, price, next_price = (raw[pos] for pos in positions)
-        if code not in WATCH:
+        if code not in codes:
             continue
         u, p, next_p = number(units), number(price), number(next_price)
         if code in result:
@@ -55,24 +55,35 @@ def past_units(payload, day):
     return result
 
 
-def marks(rows):
-    return {code: list(nav) for code in WATCH if (nav := rows.get(code)) is not None}
+def marks(rows, codes=WATCH):
+    return {code: list(nav) for code in codes if (nav := rows.get(code)) is not None}
+
+
+def traded_etfs(rows):
+    return {code for code, row in rows.items() if row.get('type') == 'ETF' or code in WATCH}
 
 
 def nav_changed(today, prior):
     try:
         body, _ = download(NAV, 0, timeout=8, max_attempts=1)
-        fresh = marks(nav_rows(body, today))
+        fresh = marks(nav_rows(body, today), prior or WATCH)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f'TPEx flow NAV probe: {error}')
         return False
     return bool(fresh) and fresh != prior
 
 
+def archived_quotes(day, snapshot, names, nav_marks):
+    return {code: {'type':'ETF', 'name':names[code]['name'], 'units_observed':units, 'close':close,
+                   'nav':nav_marks.get(code)}
+            for code, (units,close,_) in snapshot.items() if code in names and nav_marks.get(code,[None])[0]==day}
+
+
 def calculate(day, current, previous):
     output = []
-    for code, name in WATCH.items():
-        info = current.get(code, {})
+    for code in sorted(traded_etfs(current)):
+        info = current[code]
+        name = WATCH.get(code) or info.get('name') or code
         nav = info.get('nav')
         units = info.get('units_observed')
         close = info.get('close')
@@ -95,7 +106,7 @@ def collect(regional, old):
     market = regional.get('markets', {}).get('tpex', {})
     day = market.get('date')
     raw = market.get('rows', {})
-    nav_marks = marks({code: row.get('nav') for code, row in raw.items()})
+    nav_marks = marks({code: row.get('nav') for code, row in raw.items()}, sorted(traded_etfs(raw)))
     source_status = regional.get('source_status', {})
     quote, nav = (source_status.get(key, {}) for key in ('tpex', 'nav'))
     previous = earlier_weekday(day) if day else None
@@ -104,20 +115,37 @@ def collect(regional, old):
               'nav_marks': nav_marks, 'prior_units': {}, 'date_received_at': quote.get('received_at'),
               'nav_received_at': nav.get('received_at'), 'prior_received_at': None,
               'archive': url, 'archive_terms': ARCHIVE_TERMS, 'quote': CREDIT['tpex'][3],
-              'quote_terms': CREDIT['tpex'][2], 'nav': NAV, 'nav_terms': CREDIT['nav'][2], 'status': 'missing'}
-    if not url or not any(row[0] == day for row in nav_marks.values()):
+              'quote_terms': CREDIT['tpex'][2], 'nav': NAV, 'nav_terms': CREDIT['nav'][2], 'status': 'missing',
+              'backfill': None}
+    if not url or not any(mark[0] in {day,previous} for mark in nav_marks.values()):
         return result
     try:
         if market.get('stale') or nav.get('status') == 'stale':
             raise ValueError('Official quote or NAV is currently unavailable')
         body, retrieved = download(url, 12*3600, timeout=12, max_attempts=1)
-        old_units = past_units(json.loads(body), previous)
+        old_units = past_units(json.loads(body), previous, nav_marks)
         result.update(prior_units=old_units, prior_received_at=retrieved,
                       rows=calculate(day, raw, old_units), status='fetched')
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         print(f'TPEx daily-flow estimates: {error}')
         if old.get('rows') and old.get('date') == day:
             return {**old, 'status': 'stale'}
+        return result
+    # Bond and international funds often publish NAV a day after domestic
+    # funds. Complete that older session using two exact official snapshots.
+    older_quotes = archived_quotes(previous, old_units, raw, nav_marks)
+    if not older_quotes:
+        return result
+    start = earlier_weekday(previous)
+    archive = source_url(start)
+    try:
+        body, received = download(archive, 12*3600, timeout=12, max_attempts=1)
+        beginning = past_units(json.loads(body), start, older_quotes)
+        result['backfill'] = {'date':previous, 'prior_date':start, 'archive':archive,
+                              'prior_received_at':received, 'prior_units':beginning,
+                              'rows':calculate(previous, older_quotes, beginning)}
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+        print(f'TPEx delayed NAV backfill: {error}')
     return result
 
 
@@ -136,8 +164,16 @@ def verify(doc, regional):
             raise ValueError('Published TPEx shares and NAV do not reproduce ETF estimates')
     elif doc['status'] == 'stale':
         for row in doc['rows']:
-            if (row['ticker'] not in WATCH or row['units']-row['units_prior'] != row['net_units']
+            if (row['ticker'] not in traded_etfs(market['rows']) or row['units']-row['units_prior'] != row['net_units']
                     or float(round(Decimal(str(row['nav'])) * row['net_units'], 2)) != row['twd']):
                 raise ValueError('Invalid archived TPEx estimate')
     elif doc['status'] != 'missing' or doc['rows']:
         raise ValueError('Missing observations produced TPEx estimates')
+    if backfill := doc.get('backfill'):
+        older = backfill['date']
+        reconstructed = archived_quotes(older, doc['prior_units'], market['rows'], doc['nav_marks'])
+        start = earlier_weekday(older)
+        if (older!=doc['prior_date'] or backfill['prior_date']!=start or backfill['archive']!=source_url(start)
+                or not backfill['prior_received_at']
+                or backfill['rows']!=calculate(older,reconstructed,backfill['prior_units'])):
+            raise ValueError('TPEx delayed NAV estimate is not reproducible')

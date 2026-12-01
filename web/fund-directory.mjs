@@ -116,8 +116,9 @@ function line(row, market, info, chartMode, saved, toggle) {
   const chart=make('span',undefined,`directory-spark ${chartMode==='price'?tone(info.change):''}`);
   chart.append(make('small',caption));
   const start=info.window.left,end=info.window.right;
-  const chartStart=start===end?Math.max(0,end-19):start;
-  chart.append(miniChart(seriesWindow(chartMode==='flow'?row.flow:info.prices,chartStart,end),chartMode,caption,market.dates.slice(chartStart,end+1)));
+  const {left:chartLeft,right:chartEnd}=chartMode==='flow'?info.window:info.priceWindow;
+  const chartStart=chartLeft===chartEnd?Math.max(0,chartEnd-19):chartLeft;
+  chart.append(miniChart(seriesWindow(chartMode==='flow'?row.flow:info.prices,chartStart,chartEnd),chartMode,caption,market.dates.slice(chartStart,chartEnd+1)));
   const amount=info.quote?.value??info.nav?.[1];
   summary.append(name,metric(t('純フロー','Net flow'),cash(info.total,market.currency,true,true,false),info.total,'directory-flow',market.currency),
     metric(t('純資産','Net assets'),cash(info.assets?.value,market.currency,true,false),info.assets?.value,'directory-assets'),
@@ -138,6 +139,8 @@ function line(row, market, info, chartMode, saved, toggle) {
     row.facets.forEach((facet,i)=>set(Object.values(labels)[i],facet?.[ja?1:2]));
     set(t('期間の観測日','Period observations'),`${info.count}/${Math.max(0,end-start+1)}`);
     set(t('最後に収録されたフロー','Last recorded flow'),info.flowDay?`${cash(info.flowValue,market.currency)} · ${info.flowDay}`:null);
+    set(t('最後に収録された価格・指数の日付','Last recorded price or index date'),info.priceDay);
+    if(info.index) set(t('指数の取得日時','Index retrieved at'),info.index.retrieved_at);
     const qualified=info.lowerBound?'≥ ':'';
     set(t('連続流入・流出','Inflow / outflow streak'),info.streak===null?null:info.streak===0?t('0日','0 sessions'):
         `${info.streak>0?t('流入','Inflow'):t('流出','Outflow')} · ${qualified}${Math.abs(info.streak)} ${t('日','sessions')}`);
@@ -205,8 +208,11 @@ async function mount() {
   $('stamps').replaceChildren(...marketKeys.map((key)=>{
     const market=data.venues[key];
     const flowDate=market.flow_latest&&market.flow_latest!==market.latest?` · ${t('フロー','Flow')} ${market.flow_latest}`:'';
+    const indexDate=market.price_latest&&market.price_latest!==market.latest
+      ? ` · ${t('指数','Index')} ${market.price_latest}`:'';
     const stale=market.state==='stale'?t(' · 保存済み',' · Archived'):'';
-    return make('span',`${venues[key]} · ${market.latest}${flowDate}${stale}`);
+    const scope=indexDate?t('フロー ','Flow '):'';
+    return make('span',`${venues[key]} · ${scope}${market.latest}${flowDate}${indexDate}${stale}`);
   }));
   const favoriteKey=(row)=>row.venue==='US'?row.ticker:row.id;
   const isSaved=(row)=>saved.has(favoriteKey(row))||row.venue==='US'&&other.has(`fund/${row.ticker.toLowerCase()}`);
@@ -236,7 +242,14 @@ async function mount() {
     const key=[range,from.value,to.value,loading].join('|');
     if(cacheKey!==key) {
       const windows=Object.fromEntries(marketKeys.map((name)=>[name,windowFor(data.venues[name],range,from.value,to.value)]));
-      cached=entries.map((entry)=>({...entry,info:measure(entry.row,data.venues[entry.row.venue],windows[entry.row.venue],indicators[entry.row.id])}));
+      const priceWindows=Object.fromEntries(marketKeys.map((name)=>{
+        const venue=data.venues[name];
+        return [name,windowFor(venue,range,from.value,to.value,venue.price_latest||venue.latest)];
+      }));
+      cached=entries.map((entry)=>{
+        const name=entry.row.venue;
+        return {...entry,info:measure(entry.row,data.venues[name],windows[name],indicators[entry.row.id],priceWindows[name])};
+      });
       cacheKey=key;
     }
     const query=folded(search.value.trim()).split(/\s+/).filter(Boolean);

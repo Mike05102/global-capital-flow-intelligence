@@ -1,11 +1,16 @@
 """Validate the licensed daily ETFIQ input before archival or release polling."""
-from datetime import date, datetime
+from concurrent.futures import ThreadPoolExecutor
+import csv
+from datetime import date, datetime, timezone
+import io
 import json
 import math
+from pathlib import Path
 import re
 
 from gcfi.starter import source_publication
-from gcfi.data import download
+from gcfi.data import download, number
+from gcfi.market_calendar import expected
 
 ORIGIN = 'https://etfiq.com'
 LICENSE = ORIGIN + '/license/'
@@ -15,6 +20,7 @@ LIVE = ('https://mike05102.github.io/global-capital-flow-intelligence/'
         'etf-open.json')
 CREDIT = {'name': 'ETFIQ', 'page': ORIGIN + '/flows/', 'license': LICENSE, 'method': METHOD}
 TICKER = re.compile(r'[A-Z0-9][A-Z0-9.-]{0,11}')
+PRIORITY = ('SPY', 'QQQ', 'SOXX', 'SMH', 'IHI', 'GLD', 'TLT', 'IBIT')
 
 COUNTRIES = {
     'EWJ': '日本', 'DXJ': '日本', 'FLJP': '日本', 'BBJP': '日本',
@@ -47,6 +53,45 @@ def finite(value):
     if type(value) not in (int, float) or not math.isfinite(value):
         return None
     return value
+
+
+def index_url(ticker):
+    return f'{ORIGIN}/data/series/{ticker.lower()}.json'
+
+
+def parse_index(doc, ticker, today):
+    citation = doc['cite']
+    if (citation['publisher'] != 'ETFIQ' or citation['class'] != 'mixed'
+            or citation['license'] != LICENSE or 'tri' not in citation.get('etfiq_fields', [])):
+        raise ValueError(f'No licence for the calculated TRI of {ticker}')
+    if doc['ticker'] != ticker or citation['page'] != f'{ORIGIN}/funds/{ticker.lower()}':
+        raise ValueError('ETF total return attribution mismatch')
+    days, values = doc['dates'], doc['tri']
+    if (len(days) != len(values) or len(days) < 30 or len(days) != len(set(days))
+            or days != sorted(days) or date.fromisoformat(days[-1]) > today
+            or any(finite(value) is None or value <= 0 for value in values)):
+        raise ValueError('Invalid calculated ETF total return series')
+    depth = len(days) if ticker == 'SOXX' else 520
+    return {'source': citation['page'], 'as_of': days[-1], 'points': dict(zip(days[-depth:], values[-depth:]))}
+
+
+def priority_prices(today, prior):
+    """Poll the licensed index separately from the headline ETF flow release."""
+    def fetch(ticker):
+        old = prior.get(ticker)
+        try:
+            body, received = download(index_url(ticker), 1800, cache=Path('.cache/source-health/indices'),
+                                      timeout=8, max_attempts=1)
+            index = parse_index(json.loads(body), ticker, today)
+            if old and old['as_of'] > index['as_of']:
+                raise ValueError('Index observation moved backwards')
+            return ticker, {**index, 'retrieved_at': received}
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f'ETFIQ priority index {ticker}: {error}')
+            return ticker, old
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        return {ticker: data for ticker, data in pool.map(fetch, PRIORITY) if data is not None}
 
 
 def catalogue(doc, today):
@@ -100,7 +145,32 @@ def daily_snapshot(doc, source, retrieved, today):
             'funds': output}, labels
 
 
-def published_editions(today, ttl=0):
+def csv_snapshot(payload, source, retrieved, today):
+    rows=csv.DictReader(io.StringIO(payload.decode('utf-8-sig')))
+    required={'date','ticker','name','issuer','category','theme','flow_usd','round_trip_usd',
+              'flow_pct_of_start_net_assets','basis','held','status','credit','licence'}
+    if not required.issubset(rows.fieldnames or ()):
+        raise ValueError('ETFIQ daily CSV header changed')
+    funds=[]
+    dates=set()
+    for row in rows:
+        if (row['credit']!='Data: ETFIQ (https://etfiq.com/flows/)' or row['licence']!=LICENSE
+                or row['held'] not in {'true','false'}):
+            raise ValueError('Unexpected ETFIQ daily CSV attribution')
+        dates.add(row['date'])
+        funds.append({'ticker':row['ticker'],'name':row['name'],'issuer':row['issuer'],
+                      'category':row['category'],'theme':row['theme'],'basis':row['basis'],
+                      'flowUsd':number(row['flow_usd']),'roundTripUsd':number(row['round_trip_usd']),
+                      'flowPctOfStartNetAssets':number(row['flow_pct_of_start_net_assets']),
+                      'held':row['held']=='true','status':row['status']})
+    if len(dates)!=1:
+        raise ValueError('No single observation date in ETFIQ daily CSV')
+    doc={'cite':{'publisher':'ETFIQ','class':'ETFIQ-computed','license':LICENSE},
+         'asOf':dates.pop(),'basis':'daily','window':{'days':1},'funds':funds}
+    return daily_snapshot(doc,source,retrieved,today)
+
+
+def published_editions(today, ttl=0, *, now=None):
     latest_url=ARCHIVE+'latest.json'
     selected=alias=None
     dates={}
@@ -130,4 +200,36 @@ def published_editions(today, ttl=0):
         except (OSError,ValueError,KeyError,TypeError) as error:
             print(f'ETFIQ dated edition {newest}: {error}')
             checks['newer_unread']=newest
+    # Check the one latest completed session directly. The public dated file can
+    # be available before the separately cached latest alias or index.
+    latest=expected('nyse',now or datetime.now(timezone.utc),None)['latest_expected']
+    if latest and latest<=today.isoformat() and latest not in dates and (not selected or latest>selected[0]['date']):
+        url=ARCHIVE+latest+'.json'
+        try:
+            body,received,outcome=download(url,ttl,timeout=8,max_attempts=1,with_outcome=True)
+            row,labels=daily_snapshot(json.loads(body),url,received,today)
+            if row['date']!=latest:
+                raise ValueError('Direct ETFIQ response is for a different observation date')
+            selected=(row,labels,outcome)
+            dates[latest]=url
+            checks['direct']={'status':outcome,'date':latest}
+        except OSError as error:
+            checks['direct']={'status':'not_published' if getattr(error,'code',None)==404 else 'unavailable',
+                              'date':latest}
+        except (ValueError,KeyError,TypeError) as error:
+            print(f'ETFIQ direct edition {latest}: {error}')
+            checks['direct']={'status':'invalid','date':latest}
+    if not selected or latest and latest>selected[0]['date']:
+        url=ARCHIVE+'latest.csv'
+        try:
+            body,received,outcome=download(url,ttl,timeout=8,max_attempts=1,with_outcome=True)
+            row,labels=csv_snapshot(body,url,received,today)
+            checks['csv']={'status':outcome,'date':row['date']}
+            if not selected or row['date']>selected[0]['date']:
+                selected=(row,labels,outcome)
+        except (OSError,ValueError,KeyError,TypeError,csv.Error) as error:
+            print(f'ETFIQ daily alternative CSV: {error}')
+            checks['csv']={'status':'unavailable','date':None}
+    if selected and checks.get('newer_unread','') <= selected[0]['date']:
+        checks.pop('newer_unread',None)
     return selected,alias,dates,checks

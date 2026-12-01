@@ -1,10 +1,13 @@
-"""Independent ECB and U.S. Treasury observations with publication provenance."""
+"""Independent daily observations with publication provenance."""
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import io
 import json
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
+from urllib.parse import urlencode
 from xml.etree import ElementTree
+from zoneinfo import ZoneInfo
 
 from gcfi.data import download, number, utc_now
 
@@ -12,10 +15,17 @@ FILENAME='market-freshness.json'
 ECB_DATA='https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'
 ECB_PAGE='https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'
 ECB_TERMS='https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html'
-TREASURY_PAGE='https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics/'
-TREASURY_CSV=('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/'
-              'daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv')
+TREASURY_PAGE=('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/'
+               'TextView?type=daily_treasury_yield_curve')
+TREASURY_DATA='https://home.treasury.gov/api/rates/daily_treasury_yield_curve/current.json'
 TREASURY_TERMS='https://www.govinfo.gov/link/uscode/17/105'
+BCB_PAGE='https://opendata.bcb.gov.br/dataset/american-dollar-bid-and-offer-daily-rates'
+BCB_TERMS='https://opendatacommons.org/licenses/odbl/1-0/'
+BCB_DATA=('https://olinda.bcb.gov.br/olinda/service/PTAX/version/v1/odata/'
+          'DollarRatePeriod(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?')
+ETHER_PAGE='https://cryptokeyhole.com/ethereum-price-history/'
+ETHER_TERMS='https://creativecommons.org/licenses/by/4.0/'
+ETHER_DATA='https://cryptokeyhole.com/api/v1/series?metric=eth.PriceUSD&interval=24h&limit=14'
 ECB_CODES=('USD','JPY','GBP','CHF','CNY','KRW','CAD','AUD','INR')
 YIELD_FIELDS=('3 Mo','2 Yr','5 Yr','10 Yr','30 Yr')
 
@@ -56,9 +66,72 @@ def parse_treasury(body,today):
     return result
 
 
+def parse_treasury_current(body,today):
+    doc=json.loads(body)
+    if doc.get('complete') is not True or doc.get('rate_type')!='par_yield_curve':
+        raise ValueError('Incomplete Treasury release')
+    day=doc['effective_date']
+    published=datetime.fromisoformat(doc['published_at'])
+    if (published.tzinfo is None or not date.fromisoformat(day)<=published.date()<=today
+            or datetime.strptime(doc['current']['Date'],'%m/%d/%Y').date().isoformat()!=day):
+        raise ValueError('Treasury effective date or publication time disagrees')
+    values={key:val for key in YIELD_FIELDS if (val:=number(doc['current'].get(key))) is not None}
+    if '10 Yr' not in values:
+        raise ValueError('Missing 10-year U.S. Treasury yield')
+    return {day:values}, published.isoformat()
+
+
+def parse_ptax(body,today):
+    document=json.loads(body,parse_float=str,parse_int=str)
+    if not document.get('@odata.context','').endswith('#_DollarRatePeriod'):
+        raise ValueError('Unexpected Banco Central do Brasil series')
+    result={}
+    for row in document['value']:
+        quote=datetime.fromisoformat(row['dataHoraCotacao']).replace(tzinfo=ZoneInfo('America/Sao_Paulo'))
+        day=quote.date().isoformat()
+        bid,ask=number(row['cotacaoCompra']),number(row['cotacaoVenda'])
+        if day in result or quote.date()>today or not bid or not ask or not 0<bid<=ask:
+            raise ValueError('Invalid PTAX end-of-day rates')
+        result[day]={'bid':bid,'ask':ask,'quoted_at':quote.isoformat()}
+    if not result:
+        raise ValueError('Missing PTAX end-of-day rates')
+    return result
+
+
+def parse_ether(body,today):
+    document=json.loads(body)
+    metric=document['metric']
+    method=metric['method']
+    if (document['interval']!='24h' or metric['id']!='eth.PriceUSD' or metric['unit']!='USD/ETH'
+            or method['sourceName']!='CryptoKeyhole price index'
+            or method['timestampConvention']!='utc_period_start_exclusive_end'):
+        raise ValueError('Unverified Ether price index')
+    result={}
+    for point in document['points']:
+        stamp=point['t']
+        if type(stamp) is not int or stamp%86400:
+            raise ValueError('Invalid Ether 24h timestamp')
+        day=datetime.fromtimestamp(stamp,timezone.utc).date()
+        # The observation date is the UTC candle's starting date. A date on or
+        # after today's UTC calendar date has yet to finish.
+        if point.get('finality')!='final' or day>=today or today-day>timedelta(days=14):
+            continue
+        value=number(point['v'])
+        if not value or value<=0 or day.isoformat() in result:
+            raise ValueError('Invalid final Ether price')
+        result[day.isoformat()]={'USD':value}
+    if not result:
+        raise ValueError('No completed UTC day in the Ether index')
+    return result
+
+
 def independent_sources(today):
+    args=urlencode({'@dataInicial':(today-timedelta(days=12)).strftime("'%m-%d-%Y'"),
+                    '@dataFinalCotacao':today.strftime("'%m-%d-%Y'"),'$format':'json'},safe="@'$")
     return {'ecb':(ECB_DATA,ECB_PAGE,ECB_TERMS,parse_ecb),
-            'treasury':(TREASURY_CSV.format(year=today.year),TREASURY_PAGE,TREASURY_TERMS,parse_treasury)}
+            'treasury':(TREASURY_DATA,TREASURY_PAGE,TREASURY_TERMS,parse_treasury_current),
+            'bcb-ptax':(BCB_DATA+args,BCB_PAGE,BCB_TERMS,parse_ptax),
+            'ether-index':(ETHER_DATA,ETHER_PAGE,ETHER_TERMS,parse_ether)}
 
 
 def observed_source(key,spec,today,saved=None):
@@ -71,20 +144,27 @@ def observed_source(key,spec,today,saved=None):
     outcome='unavailable'
     observations=prior.get('rows',{})
     retrieved=prior.get('retrieved_at')
+    released=prior.get('published_at')
     try:
         payload,stamp,outcome=download(url,0,timeout=9,max_attempts=1,with_outcome=True)
         loaded=parse(payload,today)
+        published=None
+        if isinstance(loaded,tuple):
+            loaded,published=loaded
+        if published and datetime.fromisoformat(published)>datetime.fromisoformat(stamp):
+            raise ValueError('Publication time is later than retrieval')
         if observations and max(loaded)<max(observations):
             raise ValueError('Latest observation moved backwards')
         observations=observations | loaded
         retrieved=stamp
+        released=published
     except (OSError, ValueError, KeyError, TypeError, ElementTree.ParseError) as error:
         print(f'{key} release: {error}')
         outcome='stale' if observations else 'unavailable'
     observations={day:value for day,value in sorted(observations.items())[-90:]}
     latest=max(observations,default=None)
     version=identity(observations) if observations else None
-    return {'source':url,'page':page,'terms':terms,'status':outcome,'date':latest,'published_at':None,
+    return {'source':url,'page':page,'terms':terms,'status':outcome,'date':latest,'published_at':released,
             'retrieved_at':retrieved,'checked_at':utc_now(),'rows':observations,'signature':version}
 
 
@@ -103,4 +183,7 @@ def currency_reference(day,ecb,fed):
 
 
 def independent(today,previous):
-    return {key:observed_source(key,spec,today,previous.get(key)) for key,spec in independent_sources(today).items()}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs={key:pool.submit(observed_source,key,spec,today,previous.get(key))
+              for key,spec in independent_sources(today).items()}
+        return {key:job.result() for key,job in jobs.items()}

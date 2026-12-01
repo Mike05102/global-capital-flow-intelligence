@@ -364,9 +364,13 @@ def structure_profiles(etfs, featured):
     return profiles
 
 
-def build_reports(output, today, market, references=None):
+def build_reports(output, today, market, references=None, priority_quotes=None):
+    from gcfi.etf_source import priority_prices
+
     etfs = json.loads((output / 'etf-open.json').read_text())
-    returns = indices(today, tuple(dict.fromkeys(TICKERS + discovery.FUNDS + structure.FUNDS)))
+    returns = priority_quotes if priority_quotes is not None else priority_prices(today,{})
+    base=tuple(ticker for ticker in dict.fromkeys(TICKERS + discovery.FUNDS + structure.FUNDS) if ticker not in returns)
+    returns = returns | indices(today,base)
     signals = pattern_report(etfs['profiles'], returns)
     try:
         body, _ = download(urljoin(MARKET_LINK, 'reports/index.json'), 0, timeout=10, max_attempts=2)
@@ -413,7 +417,7 @@ def build_reports(output, today, market, references=None):
                                           ticker in etfs['labels'])[:8]))
     # Reuse the licensed calculated indices. Never export the provider's vendor close.
     expanded_returns=returns|broader_indices(today,etfs,returns)
-    charts = {ticker: {'source': feed['source'],
+    charts = {ticker: {'source': feed['source'], 'retrieved_at': feed.get('retrieved_at'),
                        'points': {day: value for day, value in feed['points'].items()
                                   if etfs['sessions'][0]['date'] <= day <= today.isoformat()}}
               for ticker, feed in expanded_returns.items() if last and ticker in etfs['labels']}

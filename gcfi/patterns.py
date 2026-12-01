@@ -4,7 +4,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from hashlib import sha256
-from math import isfinite, sqrt
+from math import sqrt
 from pathlib import Path
 from statistics import mean, stdev
 from threading import Lock
@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 from scipy.stats import binomtest
 
 from gcfi.data import download
-from gcfi.etf_source import LICENSE, ORIGIN
+from gcfi.etf_source import LICENSE, index_url, parse_index
 
 HOLD = 5
 LAG = 2
@@ -35,31 +35,13 @@ FORWARD_RULES = RULES + (
 )
 
 
-def parse_index(doc, ticker, today):
-    citation = doc['cite']
-    if (citation['publisher'] != 'ETFIQ' or citation['class'] != 'mixed'
-            or citation['license'] != LICENSE or 'tri' not in citation.get('etfiq_fields', [])):
-        raise ValueError(f'No licence for the calculated TRI of {ticker}')
-    if doc['ticker'] != ticker or citation['page'] != f'{ORIGIN}/funds/{ticker.lower()}':
-        raise ValueError('ETF total return attribution mismatch')
-    days, values = doc['dates'], doc['tri']
-    if (len(days) != len(values) or len(days) < 30 or len(days) != len(set(days))
-            or days != sorted(days) or date.fromisoformat(days[-1]) > today
-            or any(type(v) not in (int, float) or not isfinite(v) or v <= 0 for v in values)):
-        raise ValueError('Invalid calculated ETF total return series')
-    # No vendor close or distribution amount survives normalization.
-    depth = len(days) if ticker == 'SOXX' else 520
-    return {'source': citation['page'], 'as_of': days[-1],
-            'points': dict(zip(days[-depth:], values[-depth:]))}
-
-
 def indices(today, tickers=TICKERS):
     result = {}
     for ticker in tickers:
-        source = f'{ORIGIN}/data/series/{ticker.lower()}.json'
+        source = index_url(ticker)
         try:
-            body, _ = download(source, 6*3600, cache=Path('.cache/etfiq-series'), timeout=12, max_attempts=2)
-            result[ticker] = parse_index(json.loads(body), ticker, today)
+            body, stamp = download(source, 6*3600, cache=Path('.cache/etfiq-series'), timeout=12, max_attempts=2)
+            result[ticker] = {**parse_index(json.loads(body), ticker, today), 'retrieved_at': stamp}
         except (OSError, ValueError, KeyError) as error:
             print(f'ETFIQ calculated TRI {ticker}: {error}')
     return result
@@ -85,19 +67,19 @@ def broader_indices(today, etfs, initial, target=510, budget=570):
     last_start=0.
     deadline=time.monotonic()+235
     cache=Path('.cache/http/tri')
-    ttl=86400*2
+    ttl=18*3600
 
     def fetch(ticker):
         nonlocal last_start
-        source=f'{ORIGIN}/data/series/{ticker.lower()}.json'
+        source=index_url(ticker)
         cached=cache/sha256(source.encode()).hexdigest()
         if not cached.is_file() or time.time()-cached.stat().st_mtime>=ttl:
             with lock:
                 time.sleep(max(0.,last_start+.23-time.monotonic()))
                 last_start=time.monotonic()
         try:
-            body,_=download(source,ttl,cache=cache,timeout=7,max_attempts=1,stale_on_error=86400*14)
-            return ticker,parse_index(json.loads(body),ticker,today),False
+            body,stamp=download(source,ttl,cache=cache,timeout=7,max_attempts=1,stale_on_error=86400*14)
+            return ticker,{**parse_index(json.loads(body),ticker,today),'retrieved_at':stamp},False
         except (OSError,ValueError,KeyError) as error:
             return ticker,None,isinstance(error,HTTPError) and error.code==429
 

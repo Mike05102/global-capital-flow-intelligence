@@ -5,7 +5,7 @@ from pathlib import Path
 
 from gcfi.data import download, utc_now, MOF_COLUMNS, MOF_LICENSE
 from gcfi.etf_source import ARCHIVE, LICENSE, LIVE, ORIGIN, computed, finite
-from gcfi.fresh_sources import FILENAME, currency_reference, independent
+from gcfi.fresh_sources import FILENAME, currency_reference, independent, independent_sources
 from gcfi.market_calendar import expected
 
 CACHE=Path('.cache/source-health')
@@ -66,6 +66,13 @@ def source_table(now,etfs,market,regions,references):
                        **expected(market_id,now,row['date']),'key':key,'name':name,'frequency':'営業日','normal':normal,
                        'alternative':{'label':alternate,'url':('https://www.federalreserve.gov/releases/h10/' if key=='ecb' else
                                                               'https://www.federalreserve.gov/releases/h15/')}})
+    for key,name,frequency,normal in (
+        ('bcb-ptax','ブラジル中銀 PTAX 米ドル／レアル','ブラジル営業日','現地営業日の終値を公表。時刻は指標の算出時点。'),
+        ('ether-index','CryptoKeyhole イーサリアム価格指数','毎日（UTC）','確定したUTC日次終値。観測対象の次の日の0時以降。'),
+    ):
+        if (row:=references.get(key)) is not None:
+            series.append({**{field:value for field,value in row.items() if field not in {'rows','signature'}},
+                           'key':key,'name':name,'frequency':frequency,'normal':normal})
     for key,name,freq,normal,page in (
         ('out-equity','日本の対外証券投資','週次','対象週の翌週に公表。祝日は公表日程を確認。',MOF_SCHEDULE),
         ('DEXJPUS','FRB 米ドル／円','日次観測を週次公表','通常は月曜日に前週分を公表。','https://www.federalreserve.gov/releases/h10/'),
@@ -102,9 +109,13 @@ def source_table(now,etfs,market,regions,references):
     ):
         meta=regions['source_status'].get(key,{})
         detail=regions['credit'][key]
-        series.append({'key':key,'name':name,'date':meta.get('date') if key!='units' else None,
+        saved_day=regions['markets'].get(key,{}).get('date')
+        saved_quote=regions.get('archive',{}).get(key,{}).get(saved_day,{})
+        observation_date=meta.get('date') or saved_day
+        series.append({'key':key,'name':name,'date':observation_date if key!='units' else None,
                        'report_date':meta.get('date') if key=='units' else None,
-                       'retrieved_at':meta.get('received_at'),'checked_at':regions.get('checked_at'),
+                       'retrieved_at':meta.get('received_at') or saved_quote.get('quotes_received_at'),
+                       'checked_at':regions.get('checked_at'),
                        'status':meta.get('status','unavailable'),'published_at':None,'source':detail[3],
                        'terms':detail[2],'frequency':published,'normal':normal,'coverage':meta.get('coverage')})
     return series
@@ -114,8 +125,10 @@ def current_references(today,old):
     stamp=datetime.now(timezone.utc)
     submitted=local('probes.json')
     checked=submitted.get('checked_at')
-    if checked and timedelta(0)<=stamp-datetime.fromisoformat(checked)<=timedelta(minutes=30) and submitted.get('references'):
-        return submitted['references']
+    recent=submitted.get('references',{})
+    if (checked and recent.keys()==independent_sources(today).keys()
+            and timedelta(0)<=stamp-datetime.fromisoformat(checked)<=timedelta(minutes=30)):
+        return recent
     return independent(today,old.get('references',{}))
 
 
@@ -162,6 +175,8 @@ def export(output,today,market,regions,old,used,reconciliation):
         lag=row.get('session_lag')
         if row['status'] in {'stale','unavailable'}:
             row['health']='取得障害' if row['date'] else '欠測・取得未確認'
+        elif row.get('over_24h'):
+            row['health']='24時間目標超過'
         elif lag is not None and lag>0:
             row['health']='公表待ち・遅延' if not row.get('checks',{}).get('newer_unread') else '公表済み版の取得待ち'
         elif row.get('closed_today'):
@@ -172,7 +187,8 @@ def export(output,today,market,regions,old,used,reconciliation):
             row['health']='観測日未確認'
     charts=json.loads((output/'etf-chart.json').read_text()).get('series',{})
     latest_charts={ticker:{'date':max(row['points']),'value':row['points'][max(row['points'])],
-                           'name':etfs['labels'][ticker]['ja'],'source':row['source']}
+                           'name':etfs['labels'].get(ticker,{}).get('ja',ticker),'source':row['source'],
+                           'retrieved_at':row.get('retrieved_at')}
                    for ticker,row in charts.items() if row['points']}
     fx=currency_reference(today.isoformat(),used['ecb']['rows'],context['fx'])
     mof_latest={key:[record['period_end'],record['net_flow']] for key,_,_ in MOF_COLUMNS

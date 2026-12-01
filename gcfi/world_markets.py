@@ -778,13 +778,21 @@ def existing(items, stage, priority):
                                'https://www.federalreserve.gov/disclaimer.htm',points, instrument=data['id'],
                                name_ja=data['name'], status='archived' if data.get('archived') else 'official'))
     estimate = priority['tpex_estimate']
-    for row in estimate['rows']:
+    editions = [estimate]
+    if backfill := estimate.get('backfill'):
+        editions.append({**estimate, **backfill, 'quote':estimate['archive'],
+                         'date_received_at':estimate['prior_received_at']})
+    tickers = sorted({row['ticker'] for edition in editions for row in edition['rows']})
+    for ticker in tickers:
+        findings = [(edition,row) for edition in editions for row in edition['rows'] if row['ticker']==ticker]
+        findings.sort(key=lambda entry: entry[0]['date'])
+        points = [point(e['date'],row['twd'],max(x for x in (e['nav_received_at'],
+                         e['date_received_at'],e['prior_received_at']) if x),e['nav']) for e,row in findings]
+        sources = list(dict.fromkeys(url for e,_ in findings for url in (e['quote'],e['archive'],e['nav'])))
         rows.append(series('TW','etf_subscriptions','daily','TWD','net','TPEx / SITCA',estimate['nav_terms'],
-                           [point(estimate['date'],row['twd'],max(x for x in (estimate['nav_received_at'],
-                            estimate['date_received_at'],estimate['prior_received_at']) if x),estimate['nav'])],
-                           instrument=row['ticker'], status='estimated', method=estimate['method'],
-                           asset=TPEX_ASSETS.get(row['ticker']),
-                           sources=[estimate['quote'],estimate['archive'],estimate['nav']]))
+                           points, instrument=ticker, status='estimated', method=estimate['method'],
+                           asset=TPEX_ASSETS.get(ticker), name_ja=findings[-1][1]['name'],
+                           name_en=f'TPEx ETF {ticker}',sources=sources))
     secondary = priority['exchange']
     for row in secondary['rows']:
         rows.append(series('TW','institutional_trades','daily','UNITS','net','Taipei Exchange',secondary['terms'],

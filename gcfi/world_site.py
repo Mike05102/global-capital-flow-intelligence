@@ -1,13 +1,16 @@
 """Shared Japanese and English entry points and source-attributed discovery pages."""
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from email.utils import format_datetime
 from html import escape as h
 import json
 from pathlib import Path
 import re
 import xml.etree.ElementTree as xml
+from zoneinfo import ZoneInfo
 
 from gcfi import atlas_site, distribution as dist, fund_directory, rotation, rotation_site, terminal_site, world_markets
+from gcfi.etf_source import PRIORITY
+from gcfi.fresh_sources import FILENAME as FRESHNESS
 
 PRIMARY = world_markets.PRIMARY
 HOME_ORDER = ('motion-screen','flow-atlas','regional-flows','asset-rotation','top-five','shift','atlas-history',
@@ -63,7 +66,92 @@ def footer(root, lang):
     return '<footer class="world-footer"><b>GCFI</b>' + ''.join(f'<a href="{root+path}">{label}</a>' for path,label in links) + '</footer>'
 
 
-def home(lang,path,overview,image,meta,board=None,*,prices=None,status=None):
+def freshness_panel(lang,root,health,priority):
+    if not health:
+        return ''
+    ja=lang=='ja'
+    t=lambda j,e: j if ja else e
+    source=next(row for row in health['series'] if row['key']=='etfiq')
+    unsettled=source.get('first_missing_hours')
+    delay=''
+    if unsettled is not None:
+        missing=source['first_missing_session_closed_at'][:10]
+        delay=t(f'{missing}取引分の公表待ち・遅延（取引終了から{unsettled:.1f}時間）',
+                f'{missing} edition pending ({unsettled:.1f} hours since market close)')
+        if source.get('over_24h'):
+            delay+=t(' · 24時間目標超過',' · Beyond the 24-hour target')
+    if source.get('checks',{}).get('newer_unread'):
+        delay=t('公表一覧に新しい日次版があり、データを取得中です。','A newer edition is listed. Its data is pending retrieval.')
+    if source.get('status') in {'stale','unavailable'}:
+        delay=t('取得障害・保存版を表示しています。','The source is unavailable. Displaying the archived edition.')+' '+delay
+    by_code={row['ticker']:row for row in priority.get('rows',[])}
+    indices=health.get('indices',{})
+    def stamp(value):
+        if not value:
+            return t('未確認','Unknown')
+        zone=ZoneInfo('Asia/Tokyo') if ja else timezone.utc
+        return datetime.fromisoformat(value).astimezone(zone).strftime('%Y-%m-%d %H:%M %Z')
+    def when(feed):
+        if not feed:
+            return t('欠測','Unavailable')
+        detail=t('取得','Retrieved')+' '+stamp(feed.get('retrieved_at'))
+        return f'<time datetime="{h(feed["date"])}">{h(feed["date"])}</time><small>{h(detail)}</small>'
+    history=[]
+    url=root+('' if ja else 'en/')+'funds/'
+    for ticker in PRIORITY:
+        row=by_code.get(ticker,{})
+        data=row.get('reference')
+        origin=priority.get('feeds',{}).get(row.get('group'),{})
+        estimate=row.get('estimate')
+        name=(row.get('name') if ja else row.get('formal_name')) or ticker
+        index=indices.get(ticker)
+        source_credit=(f'<a href="{h(index["source"])}">ETFIQ</a>' if index else '')
+        estimate_date=when(estimate)
+        if estimate and estimate.get('published_at'):
+            estimate_date+=f'<small>{t("公表","Published")} {h(stamp(estimate["published_at"]))}</small>'
+        reference=when(data)
+        if data and origin.get('source'):
+            reference+=f' <a href="{h(origin["source"])}">CryptoKeyhole</a>'
+            if origin['status']=='stale':
+                reference+=f'<small>{t("保存版","Archived")}</small>'
+        history.append(f'<tr><th scope="row"><a href="{url}">{h(ticker)}</a><small>{h(name) if name!=ticker else ""}</small></th>'
+                       f'<td>{estimate_date}</td><td>{when(index)} {source_credit}</td>'
+                       f'<td>{reference}</td></tr>')
+    external=[]
+    for key,ja_label,en_label,field,unit in (
+        ('ecb','ECB 米ドル／円参考値','ECB USD/JPY reference','JPY','JPY/USD'),
+        ('treasury','米国債10年利回り','U.S. Treasury 10-year yield','10 Yr','%'),
+        ('bcb-ptax','ブラジル中銀 米ドル売値','Banco Central do Brasil USD ask','ask','BRL/USD'),
+        ('ether-index','イーサリアム価格指数','Ether price index','USD','USD/ETH'),
+    ):
+        feed=health['references'].get(key,{})
+        values=feed.get('rows',{}).get(feed.get('date'),{})
+        if field not in values:
+            continue
+        value=values[field]/values['USD'] if key=='ecb' else values[field]
+        saved=t(' · 保存版',' · Archived') if feed['status']=='stale' else ''
+        publisher='CryptoKeyhole · ' if key=='ether-index' else ''
+        external.append(f'<li><a href="{h(feed["page"])}">{publisher}{t(ja_label,en_label)}</a> '
+                        f'<b>{value:,.4f}'.rstrip('0').rstrip('.')+f' {unit}</b> · {h(feed["date"]+saved)}</li>')
+    fund_records=''.join(history)
+    official=''.join(external)
+    return f'''<section class="market-timing" id="source-timing" aria-labelledby="source-timing-title">
+<h2 id="source-timing-title">{t('データの鮮度','Data freshness')}</h2>
+<p>{t('ETFの資金フロー対象日','ETF flow observation')} <strong>{h(source['date'] or '—')}</strong>
+<span> · {t('米国の最新取引終了日','Latest U.S. session closed')} <strong>{h(source['latest_expected'] or '—')}</strong></span></p>
+<p class="market-timing-delay">{h(delay)}</p>
+<details><summary>{t('主要8ファンド・価格・為替の更新状況','Priority ETFs, prices and FX')}</summary>
+<p>{t('日次フローは純設定・解約の推定です。総収益指数には分配金を含みます。フロー・指数は別々に更新します。',
+       'Daily flows are estimates of subscriptions and redemptions. Total-return indices include distributions and update separately.')}</p>
+<div class="market-timing-scroll" tabindex="0" aria-label="{t('主要ETFの鮮度表','Priority ETF freshness table')}">
+<table><thead><tr><th>{t('ファンド','Fund')}</th><th>{t('推定フロー','Estimated flow')}</th>
+<th>{t('総収益指数','Total-return index')}</th><th>{t('保有変化の参考値','Holdings-based estimate')}</th></tr></thead><tbody>{fund_records}</tbody></table></div>
+<p>{t('ETFIQの日次版の公表','ETFIQ daily edition posted')} {h(stamp(source.get('published_at')))} · {t('取得','Retrieved')} {h(stamp(source.get('retrieved_at')))} · {t('サイト集計時点','As of the site build')} {h(stamp(health.get('built_at')))}</p>
+<ul>{official}</ul>
+</details></section>'''
+
+
+def home(lang,path,overview,image,meta,board=None,*,prices=None,status=None,health=None,priority=None):
     ja=lang=='ja'
     root='./' if ja else '../'
     t=lambda j,e: j if ja else e
@@ -88,11 +176,12 @@ def home(lang,path,overview,image,meta,board=None,*,prices=None,status=None):
     atlas=atlas_site.atlas(ja)
     trends=atlas_site.trends(ja)
     dashboard=terminal_site.dashboard(overview,root+locale,prices or {},ja,status)
+    freshness=freshness_panel(lang,root,health,priority or {})
     body=header(root,lang,('./en/' if ja else '../'),path)+f'''<main class="world-main terminal-home" id="overview">
 <section class="hero" aria-labelledby="home-title"><div class="hero-top"><div>
 <h1 id="home-title">{t('世界の資金フロー','Global capital flows')}</h1>
 <p class="terminal-intro">{t('米国上場ETFの直近データから、お金の集まる先を把握。','See where money is moving in the latest U.S.-listed ETF data.')}</p></div></div>
-{dashboard}{motion}</section>
+{dashboard}{freshness}{motion}</section>
 {atlas}
 <div class="motion-panel-grid">{panels}</div>
 <section class="world-section" id="top-five"><div class="section-title"><h2>{t('資金ランキング','Flow rankings')}</h2><span id="rank-date"></span></div><div id="top-rank" class="rank-pair"></div></section>
@@ -406,6 +495,10 @@ def export(output, etfs, markets):
     dist.write_json(output/'world-funds.json',{'as_of':overview[-1]['date'],'rows':funds})
     fund_directory.export(output,etfs,markets)
     prices=json.loads((output/fund_directory.PRICES).read_bytes())
+    health_path=output/FRESHNESS
+    health=json.loads(health_path.read_bytes()) if health_path.exists() else None
+    priority_path=output/'priority-etf.json'
+    priority=json.loads(priority_path.read_bytes()) if priority_path.exists() else {}
     original=(output/'index.html').read_text(encoding='utf-8')
     meta=''.join(re.findall(r'<meta name="(?:google-site-verification|msvalidate\.01)" content="[^"<>]+">',original))
     original=re.sub(r'<link rel="canonical" href="[^"<>]+">','<meta name="robots" content="noindex,follow">',original,count=1)
@@ -419,7 +512,7 @@ def export(output, etfs, markets):
     new_routes={}
     for lang,path in [('ja',''),('en','en/')]:
         dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else '',board,
-                                           prices=prices,status=etfs['source_state']))
+                                           prices=prices,status=etfs['source_state'],health=health,priority=priority))
         new_routes[directory_page(output,lang)]=overview[-1]['retrieved_at']
         for kind,(route,ja,en) in rotation_site.ROUTES.items():
             target=path+route

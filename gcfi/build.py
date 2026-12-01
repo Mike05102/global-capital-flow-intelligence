@@ -80,13 +80,13 @@ def build(output):
     collect_open(today, stage, sec_client)
     previous_health=source_health.previous()
     references=source_health.current_references(today,previous_health)
-    build_reports(stage, today, items,references)
-    taiwan_report = taiwan.collect(today, items.get('DEXJPUS', {}).get('rows', []), stage)
-    etfs=json.loads((stage/'etf-open.json').read_text())
     priority_probe=source_health.local('probes.json')
     checked=priority_probe.get('priority_checked_at')
-    priority=priority_probe.get('priority') if checked and (
-        timedelta(0) <= datetime.now(timezone.utc)-datetime.fromisoformat(checked) <= timedelta(minutes=30)) else None
+    recent=checked and timedelta(0) <= datetime.now(timezone.utc)-datetime.fromisoformat(checked) <= timedelta(minutes=30)
+    build_reports(stage,today,items,references,priority_probe.get('priority_prices') if recent else None)
+    taiwan_report = taiwan.collect(today, items.get('DEXJPUS', {}).get('rows', []), stage)
+    etfs=json.loads((stage/'etf-open.json').read_text())
+    priority=priority_probe.get('priority') if recent else None
     priority_report=priority_etf.export(stage,today,etfs,taiwan_report,priority)
     markets=world_markets.export(stage,today,items,priority_report)
     reconciliation=collect_reconciliation(etfs)

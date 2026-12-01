@@ -28,3 +28,14 @@ class TPExFlowTests(unittest.TestCase):
         for old in ([10000, 24, 24], [19000, 27, 26], [19000, 52, 52]):
             with self.subTest(old=old):
                 self.assertEqual(tpex.calculate('2026-11-27', current, {'00888': old}), [])
+
+    def test_delayed_nav_backfill_uses_exact_historical_date_for_other_listed_etfs(self):
+        day='2026-11-30'
+        snapshot={'00682U':[9000,11,11], '00940':[20000,20,20], '00608':[8000,8,8]}
+        traded={'00682U':{'name':'ETF A'}, '00940':{'name':'ETF B'}, '00608':{'name':'ETF C'}}
+        nav={'00682U':[day,10.5], '00940':['2026-12-01',20], '00608':[day,8.1]}
+        quotes=tpex.archived_quotes(day,snapshot,traded,nav)
+        self.assertEqual(set(quotes),{'00682U','00608'})
+        prior={'00682U':[10000,11,11], '00608':[8000,8,8]}
+        rows=tpex.calculate(day,quotes,prior)
+        self.assertEqual({row['ticker']:row['twd'] for row in rows},{'00608':0.0,'00682U':-10500.0})

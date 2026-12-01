@@ -51,6 +51,12 @@ function render(document) {
       [treas.date,failed(treas) ? labels[treas.status] : null,'公表利回り'].filter(Boolean).join(' · '),treas.page,failed(treas)),
   ];
   const preferred=document.preferred_fx;
+  const ptax=references['bcb-ptax'], ask=ptax?.rows[ptax.date]?.ask;
+  if(ask!=null) cards.push(card('米ドル／レアル · ブラジル中銀',ask.toFixed(4)+' BRL/USD',
+    ptax.date+' · PTAX終値・売値 · 取得 '+stamp(ptax.retrieved_at),ptax.page,failed(ptax)));
+  const ether=references['ether-index'], eth=ether?.rows[ether.date]?.USD;
+  if(eth!=null) cards.push(card('イーサリアム · CryptoKeyhole価格指数',fmt.format(eth)+' USD/ETH',
+    ether.date+' · UTC日次終値 · 取得 '+stamp(ether.retrieved_at),ether.page,failed(ether)));
   if(preferred?.kind==='fred') cards.push(card('米ドル／円 · FRB直接参考値',
     fmt.format(preferred.rate)+' 円',preferred.date+' · ECBと同日またはより新しい観測',
     'https://www.federalreserve.gov/releases/h10/',false));
@@ -60,6 +66,7 @@ function render(document) {
   const state=[provider.health,provider.date ? `米国ETF推定  ${provider.date} 観測` : '米国ETF推定 欠測'];
   if(provider.latest_expected) state.push(`直近の取引終了日 ${provider.latest_expected}`);
   if(lag>0) state.push(`${lag}営業日分の新しい日次版を未収録`);
+  if(provider.first_missing_hours!=null) state.push('最初の未収録日の取引終了から '+fmt.format(provider.first_missing_hours)+'時間');
   if(provider.checks?.index?.date) state.push(`公表一覧の最終版 ${provider.checks.index.date}`);
   if(provider.checks?.newer_unread) state.push(`取得待ち ${provider.checks.newer_unread}`);
   $('fresh-state').textContent=state.join(' · ');

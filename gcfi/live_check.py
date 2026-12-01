@@ -90,6 +90,14 @@ def verify_live(base, revision):
             world = b'id="world-film"' in home
             if world:
                 verify_world_home(home,fetch,etfs)
+                gauge=next(row for row in fresh['series'] if row['key']=='etfiq')
+                if 'over_24h' in gauge:
+                    for localized in (home,fetch('en/')):
+                        timing=localized.partition(b'id="source-timing"')[2].split(b'</section>',1)[0]
+                        if (not timing or timing.count(b'<tr><th scope="row">')!=8
+                                or any(day and day.encode() not in timing
+                                       for day in (gauge['date'],gauge['latest_expected']))):
+                            raise ValueError('Published priority ETF timing panel disagrees with the snapshot')
             page = fetch('analysis.html') if world else home
             sections = [page.find(f'id="{name}"'.encode()) for name in (
                 'market-start', 'fund-map', 'flow-summary', 'flow-ranking', 'flow-trends', 'flow-heatmap', 'detail-analysis')]
@@ -97,7 +105,7 @@ def verify_live(base, revision):
                     or not context['calendar'] or context['date'] != etfs['sessions'][-1]['date']
                     or beginner['date']!=context['date'] or histories['as_of']!=context['date']
                     or next(row['date'] for row in fresh['series'] if row['key']=='etfiq')!=context['date']
-                    or set(fresh['references'])!={'ecb','treasury'} or b'id="market-freshness"' not in page
+                    or not {'ecb','treasury'} <= fresh['references'].keys() or b'id="market-freshness"' not in page
                     or b'id="priority-etfs"' not in page or b'priority-etf.json' not in fetch('priority-etf.mjs')
                     or set(beginner['fund_ranks'])!={'in','out'}
                     or len(beginner['comparison'])!=3 or not histories['history']

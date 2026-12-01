@@ -198,7 +198,8 @@ def collect(today, jpy_reference, output):
     }
     for key, (url, parse) in loaders.items():
         try:
-            body, received, outcome = download(url, 5400, stale_on_error=3*86400, timeout=12, max_attempts=2,
+            ttl = 5400 if key == 'units' else 0
+            body, received, outcome = download(url, ttl, stale_on_error=3*86400, timeout=12, max_attempts=2,
                                                with_outcome=True)
             data[key] = parse(body)
             observed=data[key].get('date')

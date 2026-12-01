@@ -38,13 +38,25 @@ def expected(market, now, observed):
     closed=[stamp for offset in range(15) if (stamp:=closed_at(local-timedelta(days=offset),market)) and stamp<=now]
     following=next((stamp for offset in range(10) if (stamp:=closed_at(local+timedelta(days=offset),market)) and stamp>now),None)
     lag=None
+    first_missing=None
+    observed_close=None
     if observed and closed:
         day=date.fromisoformat(observed)
+        observed_close=closed_at(day,market)
         last=closed[0].date()
         if 0<=(last-day).days<=366 and day.year in NYSE_HOLIDAYS and last.year in NYSE_HOLIDAYS:
-            lag=sum(bool(closed_at(day+timedelta(days=offset),market)) for offset in range(1,(last-day).days+1))
+            missing=[stamp for offset in range(1,(last-day).days+1)
+                     if (stamp:=closed_at(day+timedelta(days=offset),market))]
+            lag=len(missing)
+            first_missing=next(iter(missing),None)
         elif day>last:
             lag=0
+    pending_hours=(now-first_missing).total_seconds()/3600 if first_missing else None
     return {'latest_expected':closed[0].date().isoformat() if closed else None,
+            'latest_session_closed_at':closed[0].isoformat() if closed else None,
+            'observed_session_closed_at':observed_close.isoformat() if observed_close else None,
+            'first_missing_session_closed_at':first_missing.isoformat() if first_missing else None,
+            'first_missing_hours':round(pending_hours,2) if pending_hours is not None else None,
+            'over_24h':pending_hours>24 if pending_hours is not None else (False if lag==0 else None),
             'next_session':following.date().isoformat() if following else None,
             'session_lag':lag,'closed_today':local.year in NYSE_HOLIDAYS and closed_at(local,market) is None}
