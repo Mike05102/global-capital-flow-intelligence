@@ -322,3 +322,16 @@ ECB BPSの四半期は月次を積み上げず公式Q系列を取得した。香
 - カナダ統計局の四半期金融勘定を照合。全相手国の対内・対外、株式と債券の6系列と、米国・英国・日本の相手国別6系列を追加した。2026年7–9月の対内全体は239億7,300万カナダドル。相手国別は別タブで表示する。 [カナダ統計局表36-10-0472-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3610047201)
 - 豪ABSの2026年7–9月版は2026-12-01 00:30 UTC公表。配信目録を更新し、対内436億4,200万豪ドルを原表で確認した。豪州の四半期公表月にはシドニー11:30の直後をカバーする追加照合を行い、未更新なら再集計を要求しない。 [ABS観測版](https://www.abs.gov.au/statistics/economy/international-trade/balance-payments-and-international-investment-position-australia/sep-2026)
 - iPhone WebKitで観測・比較操作を追加した際、HTTPのローカル検査環境で画面遷移とService Worker再登録が競合した。配信ページのオフライン登録をHTTPSの読込完了後に行い、登録済みの場合は再利用する。データのネットワーク取得と端末のお気に入りは従来どおり。 [再現ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46572916354)
+
+### 公開後の実測（df57616、2026-12-01 04:14:47 UTC）
+
+対内証券投資総額のみを対象とし、ユーロ圏集計と米国TICの長期証券など別指標を除外した。発行・公表版が異なる市場を最新順の一日だけで除外する問題を修正し、共通観測日も選べる。
+
+| 頻度 | 比較可能市場・系列 | 有効観測 | 最新観測日 | 初期画面の市場数 |
+| --- | --- | --- | --- | --- |
+| 月次 | 20・20 → 21・21 | 735 → 1,998 | 2026-10-31 → 2026-10-31 | 1 → 21 |
+| 四半期 | 1・1 → 26・26 | 42 → 1,055 | 2026-06-30 → 2026-09-30 | 1 → 26 |
+
+- 両公開先のブラウザー表示で月次2026-09-30は19市場、四半期2026-06-30は26市場。各市場の最新と共通観測日のカード件数を公開JSONと照合した。サイト全体では621系列。ETFと総収益指数の照合は24本、7,337ファンド営業日、SOXXは401日。
+- Python 106件・JavaScript 10件、Mac/iPhoneのSafariエンジンに相当するWebKitのiPhone 13縦横、成果物検証、公開試験に合格。両公開先で観測・分析・字幕等11資産と縦型MP4の完全一致を確認。CloudflareのGA4 ID、同意設定、AdSense所有権タグ・ads.txt、GitHub PagesのSearch Console確認ファイルを照合。GAの同意試験は送信先をテスト内で置換し、公開の集計に算入していない。 [Actions](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46573814855) [Cloudflare観測JSON](https://global-capital-flow-intelligence.pages.dev/world-markets.json) [分析画面](https://global-capital-flow-intelligence.pages.dev/analysis/#flow-price-panel)
+- Cloudflareの元のGit連携は公開に成功した。同じ版でDeploy HookがHTTP 304を返した場合のみ、両公開先のコミットと版の生成時刻で再デプロイ不要を確認する。新設の公的統計確認枠で新規リリースがある場合は無料枠内でCloudflareも同期対象にする。新しいcron枠の初回自動起動は未観測。

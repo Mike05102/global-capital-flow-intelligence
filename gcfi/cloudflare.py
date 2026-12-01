@@ -268,10 +268,31 @@ def trigger():
             if result.status not in (200,201,202):
                 raise ValueError('The hook did not accept the build')
     except HTTPError as err:
+        if err.code==304 and equivalent_publications():
+            print('Cloudflare Pages already serves the verified GitHub Pages data edition.')
+            return
         raise SystemExit(f'Cloudflare Pages deploy hook returned HTTP {err.code}') from None
     except (OSError, ValueError):
         raise SystemExit('Cloudflare Pages deploy hook was not accepted') from None
     print('Cloudflare Pages accepted a data-only build.')
+
+
+def equivalent_publications():
+    identities=[]
+    edition=os.getenv('GCFI_PUBLIC_REVISION') or os.getenv('GITHUB_SHA') or ''
+    freshness=edition if SHA.fullmatch(edition) else str(int(time.time()))
+    try:
+        for base in (PUBLIC,CLOUDFLARE):
+            request=Request(base+f'snapshot.json?revision={freshness}',
+                            headers={'Cache-Control':'no-cache','User-Agent':'GCFI publication check'})
+            with urlopen(request,timeout=12) as result:
+                release=json.load(result)
+                identities.append((release['revision'],release['built_at']))
+        revision,built_at=identities[0]
+        return (identities[0]==identities[1] and bool(SHA.fullmatch(revision)) and bool(built_at)
+                and (not SHA.fullmatch(edition) or revision==edition))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def main():
