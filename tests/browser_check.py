@@ -74,6 +74,25 @@ def check_world(browser, options, base):
             expect(page.locator('#film-date')).to_have_value(old)
         page.locator('#market-grid').scroll_into_view_if_needed()
         expect(page.locator('#market-coverage')).not_to_be_empty(timeout=20000)
+        monthly=page.locator('#market-counts')
+        expect(page.locator('#market-period')).to_have_value('latest')
+        assert int(monthly.get_attribute('data-shown'))>=20, locale
+        page.get_by_role('button',name='証券投資 · 四半期' if locale=='ja-JP' else 'Portfolio · quarterly',exact=True).tap()
+        expect(page.locator('#market-period')).to_have_value('latest')
+        assert int(monthly.get_attribute('data-shown'))>=20, locale
+        current=context.request.get(base+'world-markets.json').json()
+        partner_dates={row['market']:{p['observed_on'] for p in row['points'] if p['value'] is not None}
+                       for feed in current['feeds'].values() for row in feed['series']
+                       if row['market'] in ('DE','HK') and (row['kind'],row['frequency'],row['direction'])==('portfolio','quarterly','inbound')}
+        day=max(partner_dates['DE'] & partner_dates['HK'])
+        page.locator('#market-period').select_option(day)
+        assert set(page.locator('#market-grid [data-observed]').evaluate_all('(rows) => rows.map((row) => row.dataset.observed)'))=={day}
+        for code in ('DE','HK'):
+            page.locator(f'#market-grid [data-market="{code}"]').tap()
+            page.get_by_role('button',name='比較に追加' if locale=='ja-JP' else 'Add to comparison').tap()
+        expect(page.locator('#market-compare h4')).to_have_count(2)
+        page.locator('#market-compare select').nth(2).select_option('USD')
+        expect(page.locator('#market-compare h4').last).to_contain_text('USD')
         page.locator('#market-tabs button').last.tap()
         page.locator('#market-search').fill('TW')
         expect(page.locator('#market-grid button').first).to_be_visible()
@@ -87,6 +106,13 @@ def check_world(browser, options, base):
             page.get_by_role('button',name='Add to watchlist').tap()
             page.goto(base+'en/watch/')
             expect(page.locator('[data-watch]')).to_contain_text('Japan')
+        page.goto(base+('analysis/' if locale=='ja-JP' else 'en/analysis/')+'?ticker=SOXX')
+        expect(page.locator('#flow-price-panel .quadrant-count')).to_have_count(4)
+        expect(page.locator('#flow-price-panel canvas')).to_have_attribute('role','img')
+        expect(page.locator('#flow-price-panel h3')).to_contain_text('SOXX')
+        page.locator('#flow-price-panel select').nth(2).select_option('4')
+        expect(page.locator('#flow-price-panel table').nth(1).locator('tbody tr')).to_have_count(6)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), locale
         assert not errors, (locale,errors)
         context.close()
 

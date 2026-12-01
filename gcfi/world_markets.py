@@ -13,13 +13,15 @@ from zipfile import BadZipFile, ZipFile
 
 from gcfi.data import MOF_LICENSE, MOF_RELEASE, TIC_RELEASE, download, number, utc_now
 from gcfi.flow_dashboard import valid_flow
+from gcfi.mmf import STATS as MMF_REPORT
 from gcfi.names import THEMES
 
 FILE = 'world-markets.json'
 PRIMARY = 'https://global-capital-flow-intelligence.pages.dev/'
 ECB_AREAS = 'U2 DE FR IT ES NL BE AT PT FI GR IE LU SK SI HR LT LV EE CY MT BG'.split()
-ECB_KEY = 'M.N.' + '+'.join(ECB_AREAS) + '.W1.S1.S1.T.L+A.FA.P.F._Z.EUR._T.M.N.ALL'
-ECB_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/' + ECB_KEY + '?format=csvdata&lastNObservations=30'
+ECB_KEY = 'M+Q.N.' + '+'.join(ECB_AREAS) + '.W1.S1.S1.T.L+A.FA.P.F+F5._Z.EUR._T.M.N.ALL'
+ECB_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/' + ECB_KEY + '?format=csvdata&startPeriod=2020-01'
+ECB_DEBT_DATA = 'https://data-api.ecb.europa.eu/service/data/BPS/M+Q.N.' + '+'.join(ECB_AREAS) + '.W1.S1.S1.T.L+A.FA.P.F3.T.EUR._T.M.N.ALL?format=csvdata&startPeriod=2020-01'
 ECB_PAGE = 'https://data.ecb.europa.eu/data/datasets/BPS'
 ECB_TERMS = 'https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html'
 IVF_AREAS = 'U2 DE FR IE LU NL AT ES IT FI BE'.split()
@@ -43,12 +45,35 @@ WDI_SERIES = 'BX.PEF.TOTL.CD.WD'
 WDI_PAGE = 'https://data.worldbank.org/indicator/' + WDI_SERIES
 WDI_API = 'https://api.worldbank.org/v2/'
 WDI_TERMS = 'https://creativecommons.org/licenses/by/4.0/'
+GDP_SERIES = 'NY.GDP.MKTP.CD'
+HK_DATA = 'https://www.censtatd.gov.hk/api/get.php?id=315-37004&lang=en&full_series=1'
+HK_PAGE = 'https://www.censtatd.gov.hk/en/web_table.html?id=315-37004'
+HK_TERMS = 'https://www.censtatd.gov.hk/en/page_31.html'
+HK_MEASURES = {'PIA':('portfolio','outbound'),'PIL':('portfolio','inbound'),
+               'PIAE':('portfolio_equity','outbound'),'PILE':('portfolio_equity','inbound'),
+               'PIAD':('portfolio_debt','outbound'),'PILD':('portfolio_debt','inbound')}
+TIC_PARTNERS = {'10804':'FR','11002':'DE','12688':'CH','13005':'GB','29998':'CA','30309':'BR',
+                '41408':'CN','42005':'HK','42102':'IN','42609':'JP','43001':'KR','45608':'SA',
+                '46019':'SG','46302':'TW','46604':'AE','60089':'AU'}
+MMF_NAMES = {'total':('米国MMF全体','All U.S. money market funds'), 'government':('政府系','Government'),
+             'prime':('プライム','Prime'), 'exempt':('非課税','Tax-exempt'),
+             'government-agency':('政府系・政府機関債等','Government / agency'),
+             'government-treasury':('政府系・財務省証券','Government / Treasury'),
+             'prime-institutional':('プライム・機関','Prime / institutional'), 'prime-retail':('プライム・個人','Prime / retail'),
+             'exempt-institutional':('非課税・機関','Tax-exempt / institutional'), 'exempt-retail':('非課税・個人','Tax-exempt / retail')}
 REQUIRED = 'US JP CN HK TW KR IN SG GB DE FR CH CA AU BR AE SA IL QA'.split()
 
 
 def period(month):
     year, month = map(int, month.split('-'))
     return date(year, month, calendar.monthrange(year, month)[1]).isoformat()
+
+
+def quarter_end(value):
+    year, quarter = value.replace(' Q', '-Q').split('-Q')
+    if quarter not in ('1','2','3','4'):
+        raise ValueError('Invalid observation quarter')
+    return period(f'{year}-{int(quarter)*3:02d}')
 
 
 def point(end, value, retrieved, source, published=None):
@@ -63,26 +88,29 @@ def series(market, kind, frequency, currency, direction, source, terms, points, 
 
 def ecb(body, retrieved, today):
     batches = defaultdict(dict)
-    fixed = {'FREQ':'M', 'ADJUSTMENT':'N', 'COUNTERPART_AREA':'W1', 'REF_SECTOR':'S1', 'COUNTERPART_SECTOR':'S1',
-             'FLOW_STOCK_ENTRY':'T', 'INT_ACC_ITEM':'FA', 'FUNCTIONAL_CAT':'P', 'INSTR_ASSET':'F',
+    fixed = {'ADJUSTMENT':'N', 'COUNTERPART_AREA':'W1', 'REF_SECTOR':'S1', 'COUNTERPART_SECTOR':'S1',
+             'FLOW_STOCK_ENTRY':'T', 'INT_ACC_ITEM':'FA', 'FUNCTIONAL_CAT':'P',
              'UNIT_MEASURE':'EUR', 'UNIT_MULT':'6', 'CONF_STATUS':'F'}
     for row in csv.DictReader(StringIO(body.decode('utf-8-sig'))):
         if any(row.get(key) != expected for key, expected in fixed.items()):
             continue
-        market, entry = row['REF_AREA'], row['ACCOUNTING_ENTRY']
-        if market not in ECB_AREAS or entry not in ('A', 'L'):
+        market, entry, frequency, instrument = (row[k] for k in ('REF_AREA','ACCOUNTING_ENTRY','FREQ','INSTR_ASSET'))
+        kind = {'F':'portfolio','F5':'portfolio_equity','F3':'portfolio_debt'}.get(instrument)
+        maturity = 'T' if instrument=='F3' else '_Z'
+        if (market not in ECB_AREAS or entry not in ('A','L') or frequency not in ('M','Q')
+                or not kind or row.get('MATURITY',maturity)!=maturity):
             continue
         value = number(row['OBS_VALUE'])
-        end = period(row['TIME_PERIOD'])
-        key = market, entry
+        end = quarter_end(row['TIME_PERIOD']) if frequency=='Q' else period(row['TIME_PERIOD'])
+        key = market, entry, 'quarterly' if frequency=='Q' else 'monthly', kind
         if end in batches[key]:
             raise ValueError('Duplicate ECB observation')
         if end <= today.isoformat():
             batches[key][end] = point(end, round(value * 1_000_000) if value is not None else None,
                                       retrieved, ECB_PAGE + '/' + row['KEY'])
-    return [series(market, 'portfolio', 'monthly', 'EUR', 'inbound' if entry=='L' else 'outbound',
+    return [series(market, kind, frequency, 'EUR', 'inbound' if entry=='L' else 'outbound',
                    'ECB', ECB_TERMS, [rows[end] for end in sorted(rows)], aggregate=market=='U2')
-            for (market, entry), rows in batches.items() if any(row['value'] is not None for row in rows.values())]
+            for (market, entry, frequency, kind), rows in batches.items() if any(row['value'] is not None for row in rows.values())]
 
 
 def canada(body, retrieved, today):
@@ -163,6 +191,49 @@ def wdi(body, countries, retrieved, today):
             for country,rows in out.items() if any(row['value'] is not None for row in rows.values())]
 
 
+def hong_kong(body, retrieved, today):
+    payload=json.loads(body)
+    if payload['header']['status']['code']!=0 or payload['header']['title']!='BoP: financial account':
+        raise ValueError('Unexpected Hong Kong balance-of-payments table')
+    batches=defaultdict(dict)
+    for row in payload['dataSet']:
+        code, freq, observed = row['BOP_COMPONENT'],row['freq'],row['period']
+        if code not in HK_MEASURES or freq not in ('Q','Y') or row['sv']!='BOP' or row['svDesc']!='HK$ million':
+            continue
+        end=period(f'{observed[:4]}-{observed[4:]}' if freq=='Q' else f'{observed}-12')
+        if (freq=='Q' and observed[4:] not in ('03','06','09','12')) or end>today.isoformat() or int(observed[:4])<today.year-10:
+            continue
+        kind,direction=HK_MEASURES[code]
+        batch=batches[kind,direction,'quarterly' if freq=='Q' else 'annual']
+        if end in batch:
+            raise ValueError('Duplicate Hong Kong portfolio observation')
+        figure=number(str(row.get('figure')))
+        batch[end]={**point(end,round(figure*1e6) if figure is not None else None,retrieved,HK_PAGE),
+                    'provisional':row.get('sd_value')=='@'}
+    return [series('HK',kind,freq,'HKD',direction,'Hong Kong Census and Statistics Department',HK_TERMS,
+                   [rows[day] for day in sorted(rows)]) for (kind,direction,freq),rows in batches.items()
+            if any(row['value'] is not None for row in rows.values())]
+
+
+def wdi_endpoint(indicator, today):
+    return WDI_API+f'country/all/indicator/{indicator}?format=json&date={today.year-6}%3A{today.year}&per_page=5000'
+
+
+def with_gdp(rows, body, retrieved):
+    meta, data=json.loads(body)
+    if meta['pages']!=1 or meta['sourceid']!='2':
+        raise ValueError('Unverified World Bank GDP response')
+    values={(item['country']['id'],item['date']):item['value'] for item in data
+            if item['indicator']['id']==GDP_SERIES and type(item['value']) in (int,float) and item['value']>0}
+    for row in rows:
+        for item in row['points']:
+            gdp=values.get((row['market'],item['observed_on'][:4]))
+            if gdp and item['value'] is not None:
+                item['gdp_ratio']=item['value']/gdp
+    source={'source_url':'https://data.worldbank.org/indicator/'+GDP_SERIES,'retrieved_at':retrieved,'terms':WDI_TERMS}
+    return [{**row,'ratio_source':source} if any('gdp_ratio' in item for item in row['points']) else row for row in rows]
+
+
 def brazil(body, retrieved, today, code):
     direction,source=BR_SERIES[code]
     result={}
@@ -239,6 +310,37 @@ def previous_feeds():
         return {}
 
 
+def recent_marks(rows):
+    return {tuple(row.get(k) for k in ('market','kind','frequency','direction')):
+            [(p['observed_on'],p['value'],p.get('provisional')) for p in row['points'] if p['value'] is not None][-4:]
+            for row in rows}
+
+
+def release_changed(today):
+    previous=previous_feeds()
+    if not previous:
+        return False
+
+    def check(spec):
+        key,source,parse=spec
+        try:
+            payload,retrieved=download(source,0,timeout=12,max_attempts=1)
+            current=recent_marks(parse(payload,retrieved,today))
+            prior=recent_marks(previous.get(key,{}).get('series',[]))
+            changed=bool(current) and current!=prior
+            print(f'Official release {key}: {len(current)} series, new or revised={changed}',flush=True)
+            return changed
+        except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+            print(f'Official release {key}: {error}',flush=True)
+            return False
+
+    feeds=[('ecb',ECB_DATA,ecb),('ecb_debt',ECB_DEBT_DATA,ecb),('hk',HK_DATA,hong_kong)]
+    feeds.extend((f'bcb_{code}',BR_API.format(code,today.year-5),
+                  lambda body,stamp,day,code=code:brazil(body,stamp,day,code)) for code in BR_SERIES)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        return any(list(pool.map(check,feeds)))
+
+
 def collect_official(today, prior=None):
     prior=previous_feeds() if prior is None else prior
 
@@ -249,6 +351,11 @@ def collect_official(today, prior=None):
             if key == 'wdi':
                 countries, _ = download(WDI_API+'country?format=json&per_page=500', 86400*14, timeout=15, max_attempts=1)
                 rows = parser(body,countries,retrieved,today)
+                try:
+                    gdp, stamp = download(wdi_endpoint(GDP_SERIES,today), 86400*6, timeout=15, max_attempts=1)
+                    rows=with_gdp(rows,gdp,stamp)
+                except (OSError,ValueError,KeyError,TypeError) as error:
+                    print(f'World Bank GDP comparison unavailable: {error}',flush=True)
             else:
                 rows = parser(body,retrieved,today)
             if not rows:
@@ -262,8 +369,10 @@ def collect_official(today, prior=None):
     with ThreadPoolExecutor(max_workers=5) as pool:
         tasks = [pool.submit(collect,'ecb',ECB_DATA,ecb,43200), pool.submit(collect,'ca',CA_DATA,canada,43200),
                  pool.submit(collect,'abs',ABS_DATA,australia,43200),
+                 pool.submit(collect,'hk',HK_DATA,hong_kong,43200),
+                 pool.submit(collect,'ecb_debt',ECB_DEBT_DATA,ecb,43200),
                  pool.submit(collect,'ivf',IVF_DATA,ecb_funds,43200),
-                 pool.submit(collect,'wdi',WDI_API+f'country/all/indicator/{WDI_SERIES}?format=json&date={today.year-6}%3A{today.year}&per_page=5000',wdi,86400*6)]
+                 pool.submit(collect,'wdi',wdi_endpoint(WDI_SERIES,today),wdi,86400*6)]
         for code in BR_SERIES:
             tasks.append(pool.submit(collect,f'bcb_{code}',BR_API.format(code,today.year-5),
                                      lambda body,stamp,day,code=code:brazil(body,stamp,day,code),43200))
@@ -277,15 +386,37 @@ def archive(time_series):
 
 def existing(items, stage, priority):
     rows = []
-    for key,direction in [('in-equity','inbound'),('out-equity','outbound')]:
-        if key in items:
-            rows.append(series('JP','portfolio_equity','weekly','JPY',direction,'Japan Ministry of Finance',MOF_LICENSE,
-                               archive(items[key]['rows']), population='designated_reporters', page=MOF_RELEASE))
-    for key,direction in [('tic-1-99996-total','inbound'),('tic-2-99996-total','outbound')]:
-        item=items.get(key)
+    for prefix,direction in [('in','inbound'),('out','outbound')]:
+        for instrument,ja,en in [('equity','株式・ファンド持分','Equity and fund shares'),
+                                 ('long','中長期債','Long-term debt'),('short','短期債','Short-term debt')]:
+            item=items.get(f'{prefix}-{instrument}')
+            if item:
+                rows.append(series('JP','portfolio_equity' if instrument=='equity' else 'portfolio_debt',
+                                   'weekly','JPY',direction,'Japan Ministry of Finance',MOF_LICENSE,archive(item['rows']),
+                                   population='designated_reporters',page=MOF_RELEASE,instrument=instrument,name_ja=ja,name_en=en))
+    for table,direction in [('1','inbound'),('2','outbound')]:
+        item=items.get(f'tic-{table}-99996-total')
         if item and item['name']=='Grand Total':
             rows.append(series('US','long_term_portfolio','monthly','USD',direction,'U.S. Treasury TIC',TIC_RELEASE,
                                archive(item['rows'])))
+        for code,market in TIC_PARTNERS.items():
+            partner=items.get(f'tic-{table}-{code}-total')
+            if partner and partner['geography']=='country':
+                points=archive(partner['rows'])
+                if any(p['value'] is not None for p in points):
+                    rows.append(series('US','portfolio_partner','monthly','USD',direction,'U.S. Treasury TIC',TIC_RELEASE,
+                                       points,counterparty=market,population='tic_slt',method='reported_tic_geography'))
+    for category,(ja,en) in MMF_NAMES.items():
+        item=items.get('mmf-'+category)
+        if not item:
+            continue
+        flows=archive(item['rows'])
+        balances=[point(r['period_end'],r['aum'],r['retrieved_at'],r['source_url'],r.get('published_date')) for r in item['rows'][-78:]]
+        for kind,points in [('mmf_flow',flows),('mmf_assets',balances)]:
+            if any(p['value'] is not None for p in points):
+                rows.append(series('US',kind,'monthly','USD','net' if kind=='mmf_flow' else 'balance','SEC Form N-MFP',MMF_REPORT,
+                                   points,instrument=category,name_ja=ja,name_en=en,
+                                   status='archived' if item.get('archived') else 'official'))
     for data in json.loads((stage/'flow-context.json').read_bytes()).get('references',[]):
         if data.get('source','').startswith('https://fred.stlouisfed.org/series/BOGZ1FU'):
             points = [point(end,val,data['retrieved_at'],data['source']) for end,val in data['values'][-20:]]
@@ -315,6 +446,17 @@ def export(stage, today, items, priority):
     markets = sorted(set(REQUIRED) | {row['market'] for f in feeds.values() for row in f['series'] if not row.get('aggregate')})
     public = {'schema':'gcfi-world-markets-v1','checked_at':utc_now(),'markets':markets,'feeds':feeds}
     (stage/FILE).write_text(json.dumps(public, ensure_ascii=False, allow_nan=False, separators=(',',':')))
+    exchange_rates={}
+    for currency,(key,invert) in {'EUR':('DEXUSEU',False),'GBP':('DEXUSUK',False),'AUD':('DEXUSAL',False),
+                                  'JPY':('DEXJPUS',True),'CAD':('DEXCAUS',True),'CHF':('DEXSZUS',True),
+                                  'CNY':('DEXCHUS',True),'HKD':('DEXHKUS',True)}.items():
+        item=items.get(key)
+        if item:
+            rows=[[row['period_end'],1/row['price'] if invert else row['price']] for row in item['rows']
+                  if row.get('price') and row['price']>0]
+            if rows:
+                exchange_rates[currency]={'source':item['source_page'],'usd_per_unit':rows}
+    (stage/'world-fx.json').write_text(json.dumps({'rates':exchange_rates},allow_nan=False,separators=(',',':')))
     print(f'World market statistics: {len(markets)} economies tracked, '
           f'{sum(len(feed["series"]) for feed in feeds.values())} series',flush=True)
     return public

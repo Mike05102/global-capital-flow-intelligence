@@ -277,3 +277,36 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 - 日英トップ、地理図、分析・ウォッチリスト、日英RSS・Atomを本番確認。Cloudflareを正規URLとする151件のサイトマップ、埋め込みの帰属表示、GitHub PagesのSearch Console確認ファイルを照合した。CloudflareのAdSense確認タグと `ads.txt` を保持し、広告配信タグの不在を確認した。
 - Python 100件、JavaScript 2スイート、iPhone 13相当のWebKit縦横に合格した。公開済みの縦型MP4を `ffprobe` で1080×1920・30fps・29秒・音声付きと確認。英語字幕の時刻、最後の案内、日英配信ページと照合した。公開後の旧トップ用検査を日英トップと既存分析の両方に対応させ、成果物を再生成せず再検証・再同期できる手動入口を追加した。[ビルド・端末試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46532088720)
 - 韓国KRX・インドNSE・シンガポールSGXは商用再配布に適用されるデータ提供条件を確認。スイスSNBの統計サイトは一般の利用案内が非商用を対象とする。中国SSEの設定・解約様式、香港統計局の国際収支API、サウジ中銀月報も調査し、既存WDIと重複しない対象、再配布条件、機械読取での単位の確認を継続する。[KRX](https://openapi.krx.co.kr/contents/OPP/DATA/OPPDATA003.jsp) [NSE](https://www.nseindia.com/static/market-data/nse-data-policy) [SGX](https://www.datadirect.sgx.com/Market-Data-Policy) [SNB](https://data.snb.ch/en) [SSE](https://www.sse.com.cn/market/publicdata/) [香港統計局](https://www.censtatd.gov.hk/en/API.html) [サウジ中銀](https://www.sama.gov.sa/en-US/Statistics/Pages/MonthlyStatistics.aspx)
+
+## G13 世界資金フロー情報基盤
+
+| ID | 実装状況 | 実装対象ファイル | データソース | 実データ取得結果 | 検証結果 | 本番稼働状況 | 未解決課題 | 完了判定の根拠 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G13-01 | 一部 | `gcfi/world_markets.py` | ECB BPS、香港統計局、豪ABS、カナダ統計局、ブラジル中銀、世界銀行 | ECB総額・持分160系列、債務80系列、香港12系列を実取得 | 頻度、符号、単位、原典を照合 | 両公開先の照合対象 | 世界同一定義の日次現地統計・投信・投資主体・相手国の未取得分 | 頻度・定義単位で範囲を表示し欠測を保持 |
+| G13-02 | 一部 | `web/world.mjs` `web/market-measure.mjs` | world-markets.json | 変更前の月次は収録20市場で表示1、四半期は収録・表示とも1 | 各系列の最新、同日、画面の件数を回帰対象化 | 本番JSONと画面の一致を検証対象化 | 各本番で同じ版の確認 | 同一範囲で市場・系列・観測・最新日・表示数を照合 |
+| G13-03 | 一部 | `gcfi/world_markets.py` `web/world.mjs` | ECB BPS、券種別ETF推定、世界銀行同年GDP | 年次株式投資と名目GDPを同年・同じ米ドル建てで接合 | 加算せず方向・券種・集計範囲を分離 | 比較パネルを公開対象化 | 相手国経路、市場時価総額比、全市場の資産別カバー | 比率の出典と各統計の集計単位を照合 |
+| G13-04 | 一部 | `gcfi/flow_price.py` `web/world.mjs` | ETFIQ許諾済みフロー推定と総収益指数 | 同一ファンド・同一営業日の一致分を採用 | 象限、ゼロ・欠測、継続、先行方向を検証対象化 | 分析ターミナルを公開対象化 | 国・産業・個別株の同時系列拡張 | 同日接合と前20日の基準を再計算できる |
+| G13-05 | 一部 | `gcfi/flow_price.py` `gcfi/reports.py` | ETFIQ、SPY総収益指数 | 逆方向の事例と同じ保有窓のSPYを接合 | 翌営業日、重複排除、欠測、低標本を検証対象化 | 各地の分析ターミナルを公開対象化 | 公表時刻、約定価格、費用、独立期間を含む有効性判定は別系統 | 記述統計として標本と限界を表示 |
+| G13-06 | 一部 | `web/market-measure.mjs` `web/world.mjs` | 公式系列、FRB H.10、世界銀行 | 観測日近傍の公開FXを使用 | 未来のレート・単位差・欠測・期間穴を検証対象化 | 世界各国のパネルを公開対象化 | 日次ETFと個別株、価格の複数系列比較 | 同定義内で比較しFX不在は空欄 |
+| G13-07 | 一部 | `gcfi/world_site.py` `web/world.mjs` `web/world.css` | 実測公的系列、ETF推定・総収益指数 | 既存地図とアニメーションに4象限散布図を統合 | iPhone相当の既存試験対象を拡張 | 日英両画面を公開対象化 | 初見ユーザー調査、追加図の操作と独自視点 | 既存導線の退行とモバイル操作を確認 |
+| G13-08 | 一部 | `gcfi/world_markets.py` `gcfi/cloudflare.py` | 公的統計、既存収集、配信成果物 | 最新観測とAPI取得時刻を分離 | 失敗時の保存済み系列と無料容量制御を維持 | 自動更新経路を維持 | 原典が露出しない公表時刻と改定、全情報源別監視 | 不明な公表日を補完せず、制約を監査可能 |
+| G13-09 | 一部 | `gcfi/video.py` `gcfi/world_site.py` | 実データの既存SNS版 | 既存動画と英語字幕を継承 | 既存動画検査を維持 | 既存導線を保持 | 市場・国・産業・資産別及び英語音声の完全自動生成 | 実データ変更を確認して映像を公開 |
+| G13-10 | 一部 | `gcfi/world_site.py` `web/world.mjs` | 日英共通の公的系列と分析JSON | 新規比較・象限パネルは同一ソース | 日英表示を対照対象化 | 日英トップ・分析を公開対象化 | 旧詳細、字幕以外の英語音声とすべての配信 | 同じ操作と観測を双方で検証 |
+| G13-11 | 一部 | `gcfi/audit.py` `gcfi/live_check.py` `.github/workflows/update.yml` | GitHub Pages、Cloudflare Pages | 署名付き公開コミット、同一成果物を照合対象化 | G13固定IDと既存台帳を監査 | 既存の認証・同意・広告設定に変更なし | 両公開先の版照合と全G13受入 | 実行ログ、画面、公開版を相互に照合 |
+
+### 調査した代替の利用範囲
+
+ECB BPSの四半期は月次を積み上げず公式Q系列を取得した。香港は統計局国際収支表315-37004の再利用条件とHKD単位を確認した。UK ONSのHHZDは資産と負債の差のため対内一覧には混ぜない。試行したIMF公開経路は404、Eurostatの無絞り込み経路は413だった。Censtatd・ECBの公表日を各観測のAPIが返さない場合、取得日時と別に欠測で示す。 [ECB BPS](https://data.ecb.europa.eu/data/datasets/BPS) [香港国際収支](https://www.censtatd.gov.hk/en/web_table.html?id=315-37004) [香港統計局の利用条件](https://www.censtatd.gov.hk/en/page_31.html) [ONS HHZD](https://www.ons.gov.uk/economy/nationalaccounts/balanceofpayments/timeseries/hhzd/pnbp) [世界銀行GDP](https://data.worldbank.org/indicator/NY.GDP.MKTP.CD) [FRB H.10](https://www.federalreserve.gov/releases/h10/)
+
+### 実データによる公開前の照合
+
+対象は対内の証券投資総額で、ユーロ圏集計と米国長期証券の別定義を除く。表示件数は新仕様の「各市場の最新」で数えた。同一日を指定した場合、月次2026-09-30は18市場、四半期2026-06-30は23市場だった。
+
+| 頻度 | 収録市場・系列 | 有効観測 | 最新観測日 | 初期表示の対象市場 |
+| --- | --- | --- | --- | --- |
+| 月次 | 20 → 20 | 735 → 1,629 | 2026-10-31 → 2026-10-31 | 1 → 20 |
+| 四半期 | 1 → 23 | 42 → 630 | 2026-06-30 → 2026-06-30 | 1 → 23 |
+
+- 国際収支・ファンド・投資主体を含む世界市場カタログはローカル実データで572系列。米国TICの相手地域は米国の報告系列に保持し、相手地域自身の市場全体データとは数えない。日本の中長期債・短期債を週次の別系列で追加し、米国MMFは純設定と月末純資産を別タブにした。
+- ETFIQの2026-11-27版では24本・7,337ファンド営業日を総収益指数と照合した。SOXXの一致は401日。流入かつ下落の後の5営業日標本は40件、流出かつ上昇の後は45件。翌取引日の終値相当を比較起点とする記述統計で、約定成績・売買推奨には使用しない。
+- ECB・香港・ブラジルは平日11:17 UTCに直近4観測の公開版との差を確認する。更新の有無は取得日時を除いた値・観測日・暫定フラグで判定する。既存の市場・ETF・定期公開の動作を引き継ぐ。

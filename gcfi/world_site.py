@@ -83,7 +83,7 @@ def home(lang,path,overview,image,meta):
 <section class="world-section" id="shift"><div class="section-title"><h2>{t('前回から何が変わった？', 'What changed since the previous session?')}</h2><span id="shift-date"></span></div><div id="shift-list" class="world-rank"></div></section>
 <section class="world-section" id="markets"><div class="section-title"><h2>{t('世界各国の資金フロー','Capital flows by market')}</h2><span id="market-coverage"></span></div>
 <div class="world-tabs" id="market-tabs" role="group" aria-label="{t('データの種類','Data type')}"></div>
-<p class="caption" id="market-scope">{shortcut}</p><div class="world-controls"><label>{t('国・地域・銘柄','Market or fund')} <input id="market-search" type="search"></label><label>{t('期間','Period')} <select id="market-period"></select></label><label id="market-direction-label">{t('方向','Direction')} <select id="market-direction"></select></label><label id="market-instrument-label">{t('ファンドの種類','Fund type')} <select id="market-instrument"></select></label></div><div class="global-map"><canvas id="geo-market" aria-hidden="true"></canvas><p class="caption">{t('円は統計の対象市場と金額の大きさを表します。','Circles mark the reporting market and the size of its figure.')} · <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a></p></div><div id="market-grid" class="market-grid"></div><div id="market-detail" class="market-detail" aria-live="polite"></div></section>
+<p class="caption" id="market-scope">{shortcut}</p><div class="world-controls"><label>{t('国・地域・銘柄','Market or fund')} <input id="market-search" type="search"></label><label>{t('期間','Period')} <select id="market-period"></select></label><label id="market-direction-label">{t('方向','Direction')} <select id="market-direction"></select></label><label id="market-instrument-label">{t('ファンドの種類','Fund type')} <select id="market-instrument"></select></label></div><p id="market-counts" class="caption" role="status"></p><div class="global-map"><canvas id="geo-market" aria-hidden="true"></canvas><p class="caption">{t('円は統計の対象市場と金額の大きさを表します。','Circles mark the reporting market and the size of its figure.')} · <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a></p></div><div id="market-grid" class="market-grid"></div><div id="market-detail" class="market-detail" aria-live="polite"></div><section id="market-compare" class="market-compare" hidden></section></section>
 <section class="world-section" id="sectors"><div class="section-title"><h2>{t('産業・テーマへの資金集中','Capital by industry and theme')}</h2><span>{t('米国上場ETFの推定','U.S.-listed ETF estimates')}</span></div><div id="group-tabs" class="world-tabs" role="group" aria-label="{t('分類軸','Classification')}"></div><div id="group-map" class="market-grid"></div><p id="group-note" class="caption"></p></section>
 <section class="world-section" id="funds"><div class="section-title"><h2>{t('ファンド別の資金フロー','Capital flows by fund')}</h2><span id="fund-count"></span></div><div class="world-controls"><label>{t('銘柄コード・名称','Ticker or fund name')} <input id="fund-search" type="search" placeholder="SOXX"></label><label>{t('並べ替え','Sort')} <select id="fund-order"><option value="absolute">{t('金額の大きさ','Flow magnitude')}</option><option value="in">{t('流入順','Inflows')}</option><option value="out">{t('流出順','Outflows')}</option><option value="rate">{t('流入率順','Flow rate')}</option></select></label></div><div id="fund-list" class="world-rank"></div><button id="fund-more" type="button" hidden>{t('さらに表示','Show more')}</button><div id="fund-detail" class="market-detail" aria-live="polite"></div></section>
 <section class="world-section" id="details"><div class="section-title"><h2>{t('詳細分析','Detailed analysis')}</h2></div><div class="detail-links">
@@ -129,11 +129,14 @@ def series_table(points, currency, lang):
 
 NAMES={'monthly':('月次','Monthly'),'annual':('年次','Annual'),'weekly':('週次','Weekly'), 'daily':('日次','Daily'),
        'quarterly':('四半期','Quarterly'), 'portfolio':('証券投資','Portfolio investment'),
-       'portfolio_equity':('株式・ファンド持分','Portfolio equity'), 'long_term_portfolio':('長期証券投資','Long-term securities'),
+       'portfolio_equity':('株式・ファンド持分','Portfolio equity'), 'portfolio_debt':('債券・債務証券','Portfolio debt'),
+       'long_term_portfolio':('長期証券投資','Long-term securities'),
        'institutional_trades':('投資主体の純売買','Institutional net trades'), 'etf_subscriptions':('ETF純設定推定','Estimated ETF subscriptions'),
        'etf_issuance':('ETFの純発行','ETF net issuance'),'fund_issuance':('投資ファンドの純発行','Investment fund net issuance'),
        'fund_asset_transactions':('ファンドの金融資産取引','Fund asset transactions'),
-       'inbound':('対内','Inbound'),'outbound':('対外','Outbound'),'net':('純取引','Net')}
+       'portfolio_partner':('米国長期証券の報告地域別取引','U.S. long-term transactions by reported geography'),
+       'mmf_flow':('MMF純設定','MMF net subscriptions'),'mmf_assets':('MMF純資産','MMF net assets'),
+       'inbound':('対内','Inbound'),'outbound':('対外','Outbound'),'net':('純取引','Net'),'balance':('残高','Balance')}
 MARKET_NAMES={'US':('米国','United States'),'JP':('日本','Japan'),'CN':('中国','China'),'HK':('香港','Hong Kong'),
               'TW':('台湾','Taiwan'),'KR':('韓国','South Korea'),'IN':('インド','India'),'SG':('シンガポール','Singapore'),
               'GB':('英国','United Kingdom'),'DE':('ドイツ','Germany'),'FR':('フランス','France'),'CH':('スイス','Switzerland'),
@@ -166,6 +169,7 @@ def official_pages(output, market_doc):
             body=[f'<h1>{title}</h1><p>{scope}</p>']
             for row,state in groups:
                 labels=' · '.join([*(NAMES[k][i] for k in (row['kind'],row['frequency'],row['direction'])),
+                                   *([MARKET_NAMES[row['counterparty']][i]] if row.get('counterparty') else []),
                                    *([row['name_ja'] if ja else row['name_en']] if row.get('name_en') else [])])
                 newest=next(x for x in reversed(row['points']) if x['value'] is not None)
                 provenance='出典 · 利用条件' if ja else 'Source · licence'
@@ -264,6 +268,7 @@ def analytical_pages(output):
         desc=('Explore ETF flows, fund returns, and estimated stock exposure.' if en else 'ETF、価格指数と株式への推定配分を比較できます。')
         legacy='Advanced legacy tools (Japanese)' if en else '高度な分析・統計検証'
         body=f'''<h1>{title}</h1><p>{desc}</p>
+<section id="flow-price-panel"><h2>{'Fund flows and returns' if en else '資金フローと価格の4象限'}</h2><div id="flow-price-result" aria-live="polite"></div></section>
 <section><h2>{'Fund history and returns' if en else 'ファンドのフロー履歴と価格指数'}</h2>
 <div class="world-controls"><label>{'Ticker' if en else '銘柄コード'} <input id="analysis-ticker" type="search" value="SOXX"></label><button type="button" id="analysis-go">{'Show fund' if en else '表示'}</button></div><div id="analysis-result" class="market-detail" aria-live="polite"></div></section>
 <section><h2>{'Estimated stock exposure' if en else '個別株への推定配分'}</h2><div id="analysis-equity" class="world-rank"></div></section>
@@ -394,7 +399,7 @@ def verify(output):
     for feed in markets['feeds'].values():
         keys=set()
         for row in feed['series']:
-            key=tuple(row.get(k) for k in ('market','kind','frequency','direction','instrument','source'))
+            key=tuple(row.get(k) for k in ('market','kind','frequency','direction','instrument','counterparty','source'))
             if key in keys or not row['terms'].startswith('https://'):
                 raise ValueError('Duplicate or unlicensed world market series')
             keys.add(key)
@@ -407,3 +412,9 @@ def verify(output):
         page=(output/route/'index.html').read_text(encoding='utf-8')
         if f'<html lang="{lang}">' not in page or f'href="{PRIMARY+route}"' not in page or 'flow-film' not in page:
             raise ValueError('Bilingual world market home is incomplete')
+    relation=json.loads((output/'flow-price.json').read_bytes())
+    if relation['as_of']!=funds['as_of'] or any(
+        points['latest']!=points['points'][-1]['date'] or points['matched']<len(points['points'])
+        for points in relation['series'].values()
+    ):
+        raise ValueError('Flow and return observations disagree with the published edition')

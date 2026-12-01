@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 from PIL import Image, ImageDraw, ImageFont
 
 from gcfi.data import download, utc_now
-from gcfi import discovery, flow_history, structure, video_evidence
+from gcfi import discovery, flow_history, flow_price, structure, video_evidence
 from gcfi.open_etf import fund_profile, profile_url
 from gcfi.names import INDICES, fund_label, equity_label
 from gcfi.patterns import TICKERS, forward_report, indices, pattern_report
@@ -417,6 +417,7 @@ def build_reports(output, today, market, references=None):
                                   if etfs['sessions'][0]['date'] <= day <= today.isoformat()}}
               for ticker, feed in returns.items() if last and ticker in etfs['labels']}
     (output / 'etf-chart.json').write_text(json.dumps({'series': charts}, allow_nan=False, separators=(',',':')))
+    flow_price.export(output,etfs,returns,profiles,last)
     calendar = write_flow_context(output,market,etfs,returns,today,profiles,references)
     supplemental = write_long(output,etfs,today)
     histories = supplemental | {ticker:{'daily':[[day,flow] for day,flow in record['daily'] if day in calendar]}

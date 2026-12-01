@@ -4,7 +4,7 @@ from io import StringIO
 import json
 from unittest import TestCase
 
-from gcfi.world_markets import brazil, ecb, ecb_funds, frames, wdi, WDI_SERIES
+from gcfi.world_markets import brazil, ecb, ecb_funds, frames, hong_kong, wdi, with_gdp, GDP_SERIES, WDI_SERIES
 from gcfi.world_site import alternates, home
 
 TODAY=date(2026,11,30)
@@ -22,13 +22,29 @@ class WorldMarketTests(TestCase):
         output.writeheader()
         output.writerows([base,{**base,'ACCOUNTING_ENTRY':'A','OBS_VALUE':'3.5'},
                           {**base,'REF_AREA':'DE','CONF_STATUS':'C'},
-                          {**base,'TIME_PERIOD':'2026-10','OBS_VALUE':''}])
-        inbound,outbound=ecb(stream.getvalue().encode(),RETRIEVED,TODAY)
+                          {**base,'TIME_PERIOD':'2026-10','OBS_VALUE':''},
+                          {**base,'FREQ':'Q','TIME_PERIOD':'2026-Q2','INSTR_ASSET':'F3','OBS_VALUE':'12'}])
+        inbound,outbound,debt=ecb(stream.getvalue().encode(),RETRIEVED,TODAY)
         self.assertEqual((inbound['market'],inbound['currency'],inbound['direction']),('FR','EUR','inbound'))
         self.assertEqual((outbound['direction'],outbound['points'][0]['value']),('outbound',3_500_000))
         self.assertEqual(inbound['points'][0]['value'],-20_500_000)
         self.assertIsNone(inbound['points'][0]['published_on'])
         self.assertIsNone(inbound['points'][-1]['value'])
+        self.assertEqual((debt['kind'],debt['frequency'],debt['points'][0]['observed_on'],debt['points'][0]['value']),
+                         ('portfolio_debt','quarterly','2026-06-30',12_000_000))
+
+    def test_hong_kong_uses_independent_frequency_direction_and_instrument(self):
+        base={'BOP_COMPONENT':'PIL','freq':'Q','period':'202606','sv':'BOP','svDesc':'HK$ million','figure':154368.635,'sd_value':'@'}
+        observations=[base,{**base,'BOP_COMPONENT':'PIAE','figure':-2},
+                      {**base,'freq':'Y','period':'2025','figure':0},
+                      {**base,'period':'202612','figure':100},{**base,'svDesc':'Percent','figure':100}]
+        body=json.dumps({'header':{'status':{'code':0},'title':'BoP: financial account'},'dataSet':observations})
+        q,e,y=hong_kong(body,RETRIEVED,TODAY)
+        self.assertEqual((q['market'],q['currency'],q['direction']),('HK','HKD','inbound'))
+        self.assertEqual([(p['observed_on'],p['value'],p['provisional']) for p in q['points']],
+                         [('2026-06-30',154_368_635_000,True)])
+        self.assertEqual((e['kind'],e['direction'],e['points'][0]['value']),('portfolio_equity','outbound',-2_000_000))
+        self.assertEqual((y['frequency'],y['points'][0]['value']),('annual',0))
 
     def test_world_bank_excludes_aggregates_without_filling_missing(self):
         def economy(iso3,iso2,region):
@@ -43,6 +59,10 @@ class WorldMarketTests(TestCase):
         self.assertEqual([p['value'] for p in result[0]['points']],[None,0])
         self.assertEqual(result[0]['dataset_updated_on'],'2026-06-01')
         self.assertIsNone(result[0]['points'][-1]['published_on'])
+        gdp=[{'pages':1,'sourceid':'2'},[{'country':{'id':'DE'},'date':'2025','indicator':{'id':GDP_SERIES},'value':50}]]
+        paired=with_gdp(result,json.dumps(gdp),RETRIEVED)[0]
+        self.assertEqual(paired['points'][-1]['gdp_ratio'],0)
+        self.assertNotIn('gdp_ratio',paired['points'][0])
 
     def test_european_fund_domicile_and_issuance_are_separate_measures(self):
         base={'ADJUSTMENT':'N','IVF_ITEM':'L30','MATURITY_ORIG':'A','DATA_TYPE':'0','COUNT_AREA':'Z5',

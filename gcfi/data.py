@@ -36,6 +36,7 @@ RATES = {
     'DEXCAUS': ('米ドル／カナダドル', 'CAD/USD', 'fx'),
     'DEXSZUS': ('米ドル／スイスフラン', 'CHF/USD', 'fx'),
     'DEXCHUS': ('米ドル／人民元', 'CNY/USD', 'fx'),
+    'DEXHKUS': ('米ドル／香港ドル', 'HKD/USD', 'fx'),
     'DGS2': ('米国債 2年', '%', 'rate'),
     'DGS10': ('米国債 10年', '%', 'rate'),
     'DGS30': ('米国債 30年', '%', 'rate'),

@@ -26,6 +26,16 @@ def verify_world_home(home, fetch, etfs):
             or b'hreflang="en"' not in home or b'hreflang="ja"' not in english
             or distribution.SEARCH_ORIGIN.encode()+b'en/' not in fetch('world-sitemap.xml')):
         raise ValueError('Published bilingual world market homepage is incomplete')
+    if b'id="market-counts"' in home:
+        relationship=json.loads(fetch('flow-price.json'))
+        rates=json.loads(fetch('world-fx.json'))['rates']
+        quarterly={row['market'] for feed in markets['feeds'].values() for row in feed['series']
+                   if row['kind']=='portfolio' and row['frequency']=='quarterly' and row['direction']=='inbound'
+                   and not row.get('aggregate') and any(p['value'] is not None for p in row['points'])}
+        if (len(quarterly)<20 or relationship['as_of']!=edition or 'SOXX' not in relationship['series']
+                or not {'EUR','JPY','HKD'}.issubset(rates)
+                or any(b'id="flow-price-panel"' not in fetch(path) for path in ('analysis/','en/analysis/'))):
+            raise ValueError('Comparable markets, exchange rates, or ETF relationship study missing from the release')
 
 
 def verify_live(base, revision):
