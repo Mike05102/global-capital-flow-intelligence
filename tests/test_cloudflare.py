@@ -59,6 +59,22 @@ class CloudflareTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'checksum'):
             cloudflare.fetch_bundle(REVISION)
 
+    @patch('gcfi.cloudflare.download')
+    def test_missing_pages_export_uses_the_relay_for_the_same_edition(self, download):
+        data = b'transferred release'
+        digest = hashlib.sha256(data).hexdigest()
+        manifest = json.dumps({**RELEASE,'schema':2,'parts':[{'sha256':digest,'bytes':len(data)}]}).encode()
+        missing = HTTPError('https://example.org/index.json',404,'not found',{},None)
+        download.side_effect = [missing,manifest,json.dumps(RELEASE).encode(),data]
+        index,archive = cloudflare.fetch_bundle(REVISION)
+        self.assertEqual(index['built_at'],RELEASE['built_at'])
+        self.assertEqual(archive.read(),data)
+        self.assertEqual([call.kwargs.get('origin') for call in download.call_args_list],
+                         [None,cloudflare.RELAY,None,cloudflare.RELAY])
+        download.side_effect = [missing,manifest,json.dumps({**RELEASE,'built_at':'later'}).encode()]
+        with self.assertRaisesRegex(ValueError,'rolling out'):
+            cloudflare.fetch_bundle(REVISION)
+
     def test_rejects_non_site_zip_members(self):
         payload=io.BytesIO()
         with ZipFile(payload,'w') as archive:

@@ -23,6 +23,7 @@ from gcfi.monetization import configure_preview
 
 CLOUDFLARE = 'https://global-capital-flow-intelligence.pages.dev/'
 EXPORT = 'cloudflare-export'
+RELAY = 'https://raw.githubusercontent.com/Mike05102/global-capital-flow-intelligence/refs/heads/pages-mirror-transfer/'
 PART_SIZE = 20 * 1024 * 1024
 FILE_LIMIT = 25 * 1024 * 1024
 FILE_COUNT = 20_000
@@ -32,7 +33,7 @@ SHA = re.compile(r'[0-9a-f]{40}')
 DIGEST = re.compile(r'[0-9a-f]{64}')
 HOOK = re.compile(r'https://api\.cloudflare\.com/client/v4/pages/webhooks/deploy_hooks/[A-Za-z0-9_-]+')
 OVERLAY_FILES = {'gcfi/monetization.py','tests/test_monetization.py','DEVELOPMENT_STATUS.md','DISTRIBUTION_OPERATIONS.md',
-                 'gcfi/live_check.py','gcfi/cloudflare.py','.github/workflows/update.yml'}
+                 'gcfi/live_check.py','gcfi/cloudflare.py','tests/test_cloudflare.py','.github/workflows/update.yml'}
 GITHUB_COMPARE = 'https://api.github.com/repos/Mike05102/global-capital-flow-intelligence/compare/'
 
 
@@ -76,8 +77,8 @@ def pack(source, destination):
     print(f'Packed release {revision[:7]} in {len(parts)} parts ({bundled:,} bytes) with {len(remote)} direct assets', flush=True)
 
 
-def download(path, limit):
-    request = Request(PUBLIC+path, headers={'User-Agent':'GCFI Cloudflare Pages build'})
+def download(path, limit, *, origin=PUBLIC):
+    request = Request(origin+path, headers={'User-Agent':'GCFI Cloudflare Pages build'})
     with urlopen(request, timeout=25) as reply:
         body = reply.read(limit+1)
     if not body or len(body)>limit:
@@ -100,7 +101,16 @@ def only_overlay_changes(published, checked_out):
 def fetch_bundle(expected=None):
     # Match both read-only URLs to avoid mixing data editions when a CDN refreshes.
     stamp = str(time.time_ns())
-    index = json.loads(download(f'{EXPORT}/index.json?check={stamp}',FILE_LIMIT))
+    path = f'{EXPORT}/index.json?check={stamp}'
+    relay = False
+    try:
+        index = json.loads(download(path,FILE_LIMIT))
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+        # A Pages release can omit the export when the artifact budget is full.
+        index = json.loads(download(path,FILE_LIMIT,origin=RELAY))
+        relay = True
     if (index['schema'] not in (1,2) or not SHA.fullmatch(index['revision'])
             or not 0<len(index['parts'])<=6):
         raise ValueError('Invalid Cloudflare export manifest')
@@ -115,7 +125,8 @@ def fetch_bundle(expected=None):
         digest, size = part['sha256'], part['bytes']
         if not DIGEST.fullmatch(digest) or type(size) is not int or not 0<size<=PART_SIZE:
             raise ValueError('Invalid Cloudflare bundle part')
-        data = download(f'{EXPORT}/{digest}.bin',size)
+        path = f'{EXPORT}/{digest}.bin'
+        data = download(path,size,origin=RELAY) if relay else download(path,size)
         if len(data)!=size or hashlib.sha256(data).hexdigest()!=digest:
             raise ValueError('Cloudflare bundle checksum mismatch')
         archive.write(data)
