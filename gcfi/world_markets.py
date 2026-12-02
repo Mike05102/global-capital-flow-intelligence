@@ -19,6 +19,7 @@ from gcfi.flow_dashboard import valid_flow
 from gcfi.market_calendar import closed_at
 from gcfi.mmf import STATS as MMF_REPORT
 from gcfi.names import THEMES
+from gcfi.taiwan import local_date
 from gcfi.tpex_flows import ASSETS as TPEX_ASSETS
 
 FILE = 'world-markets.json'
@@ -53,6 +54,8 @@ FED_ETF_PAGE = 'https://fred.stlouisfed.org/series/BOGZ1FU564090005Q'
 FED_ETF_TERMS = 'https://www.federalreserve.gov/disclaimer.htm'
 FED_ETF_ID = 'BOGZ1FU564090005Q'
 FED_ETF_DATA = ('https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + FED_ETF_ID + '&cosd=2016-01-01')
+TPEX_INVESTORS_DATA = 'https://www.tpex.org.tw/openapi/v1/tpex_3insti_summary'
+TPEX_INVESTORS_TERMS = 'https://data.gov.tw/dataset/11743'
 IVF_DATA = ('https://data-api.ecb.europa.eu/service/data/IVF/M+Q.' + '+'.join(IVF_AREAS)
             + '.N.T0+TE+10+20+50.L30.A.0.Z5.0000.Z01.E?format=csvdata&lastNObservations=20')
 IVF_NAMES = {'T0':('投資ファンド全体','All investment funds'), 'TE':('ETF','Exchange-traded funds'),
@@ -416,6 +419,28 @@ def fed_etf_transactions(body, retrieved, today):
                    population='financial_accounts_sector',status='official')]
 
 
+def tpex_investor_transactions(body, retrieved, today):
+    groups = {'外資及陸資合計':('foreign','外国・中国本土投資家','Foreign and mainland Chinese investors'),
+              '投信':('funds','投資信託','Investment trusts'),
+              '自營商合計':('dealers','証券会社自己取引','Securities dealers')}
+    rows = {}
+    for item in json.loads(body):
+        group = item['Investor'].strip()
+        if group not in groups:
+            continue
+        day = local_date(item['Date'])
+        buy,sell,net = (int(item[field].replace(',','')) for field in ('PurchaseAmount','SaleAmount','Net'))
+        if not day or day > today.isoformat() or min(buy,sell) < 0 or buy - sell != net or group in rows:
+            raise ValueError('Inconsistent TPEx investor turnover')
+        rows[group] = {**point(day,net,retrieved,TPEX_INVESTORS_DATA),'buy':buy,'sell':sell}
+    if rows.keys() != groups.keys() or len({p['observed_on'] for p in rows.values()}) != 1:
+        raise ValueError('Incomplete TPEx investor groups for the same session')
+    return [series('TW','investor_turnover','daily','TWD','net','Taipei Exchange',TPEX_INVESTORS_TERMS,
+                   [rows[group]],instrument=instrument,name_ja=ja,name_en=en,
+                   population='tpex_secondary_market',status='official')
+            for group,(instrument,ja,en) in groups.items()]
+
+
 def wdi(body, countries, retrieved, today):
     meta, observations = json.loads(body)
     country_meta, members = json.loads(countries)
@@ -699,7 +724,8 @@ def previous_feeds():
 
 def recent_marks(rows):
     return {tuple(row.get(k) for k in ('market','kind','frequency','direction','counterparty','instrument')):
-            [(p['observed_on'],p['value'],p.get('provisional')) for p in row['points'] if p['value'] is not None][-4:]
+            [(p['observed_on'],p['value'],p.get('provisional'),p.get('buy'),p.get('sell'))
+             for p in row['points'] if p['value'] is not None][-4:]
             for row in rows}
 
 
@@ -726,6 +752,7 @@ def release_changed(today, only_australia=False):
            ('cbc',CBC_DATA,cbc),
            ('ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom),('jp_bop',JP_BOP.format(1),japan_portfolio),
            ('ivf_etf',IVF_ETF_DATA,ecb_etf_components),('fed_etf',FED_ETF_DATA,fed_etf_transactions),
+           ('tpex_investors',TPEX_INVESTORS_DATA,tpex_investor_transactions),
            ('abs',ABS_DATA,australia),('ca_q',CA_QUARTER,canada_quarter)]
     feeds.extend((f'bcb_{code}',BR_API.format(code,today.year-5),
                   lambda body,stamp,day,code=code:brazil(body,stamp,day,code)) for code in BR_SERIES)
@@ -754,11 +781,12 @@ def collect_official(today, prior=None):
                 rows = parser(body,retrieved,today)
             if not rows:
                 raise ValueError('No eligible official series')
-            if key=='cbc':
-                saved={(row['kind'],row['direction']):row['points'] for row in prior.get(key,{}).get('series',[])}
+            if key in ('cbc','tpex_investors'):
+                identity = lambda row: (row['kind'],row['direction'],row.get('instrument'))
+                saved={identity(row):row['points'] for row in prior.get(key,{}).get('series',[])}
                 for row in rows:
-                    points={p['observed_on']:p for p in (*saved.get((row['kind'],row['direction']),()),*row['points'])}
-                    row['points']=[points[day] for day in sorted(points)[-40:]]
+                    points={p['observed_on']:p for p in (*saved.get(identity(row),()),*row['points'])}
+                    row['points']=[points[day] for day in sorted(points)[-(90 if key=='tpex_investors' else 40):]]
             return key, {'status':outcome,'series':rows}
         except (OSError, BadZipFile, ValueError, KeyError, TypeError, xml.ParseError, IndexError, StopIteration) as error:
             print(f'World markets {key}: {error}', flush=True)
@@ -780,6 +808,7 @@ def collect_official(today, prior=None):
                  pool.submit(collect,'ivf',IVF_DATA,ecb_funds,43200),
                  pool.submit(collect,'ivf_etf',IVF_ETF_DATA,ecb_etf_components,43200),
                  pool.submit(collect,'fed_etf',FED_ETF_DATA,fed_etf_transactions,43200),
+                 pool.submit(collect,'tpex_investors',TPEX_INVESTORS_DATA,tpex_investor_transactions,600),
                  pool.submit(collect,'wdi',wdi_endpoint(WDI_SERIES,today),wdi,86400*6)]
         for code in BR_SERIES:
             tasks.append(pool.submit(collect,f'bcb_{code}',BR_API.format(code,today.year-5),

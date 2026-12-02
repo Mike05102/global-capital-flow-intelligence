@@ -261,6 +261,7 @@ NAMES={'monthly':('月次','Monthly'),'annual':('年次','Annual'),'weekly':('�
        'etf_outstanding':('ETF受益証券の残高','ETF shares outstanding value'),
        'etf_transactions':('ETFの金融取引','ETF financial transactions'),
        'etf_asset_transactions':('ETF部門の資産取引','ETF sector asset transactions'),
+       'investor_turnover':('投資主体の売買額','Investor trading value'),
        'fund_asset_transactions':('ファンドの金融資産取引','Fund asset transactions'),
        'portfolio_partner':('相手国・地域別の証券投資','Portfolio investment by partner geography'),
        'portfolio_investor':('投資主体別の対外証券投資','Outbound portfolio investment by investor type'),

@@ -92,6 +92,11 @@ def document(etfs, priority, markets, taiwan):
     secondary=[{'ticker':ticker,'name':row['name'],'net_units':row['net'][0]}
                for ticker,row in venue.get('rows',{}).items() if row['type']=='ETF' and row['net'] is not None]
     secondary.sort(key=lambda row:(-abs(row['net_units']),row['ticker']))
+    turnover=[]
+    for row in feeds.get('tpex_investors',{}).get('series',[]):
+        if p:=latest_point(row):
+            turnover.append({'group':row['instrument'],'name_ja':row['name_ja'],'name_en':row['name_en'],
+                             'terms':row['terms'],**p})
     return {'schema':'gcfi-unit-flows-v1',
             'us':{'latest_session':latest_us,'rows':priority_rows,
                   'latest_etfiq':sum(latest_us is not None and r['etfiq_date']==latest_us for r in priority_rows),
@@ -104,7 +109,7 @@ def document(etfs, priority, markets, taiwan):
                     'latest_rows':sorted(history.get(day,[]),key=lambda row:(-abs(row['value']),row['ticker'])),
                     'within_24h_of_close':sum((hours:=observed_hours(p)) is not None and hours<=24
                                                   for p in history.get(market_day,[])),
-                    'secondary':secondary[:12],'secondary_count':len(secondary)},
+                    'secondary':secondary[:12],'secondary_count':len(secondary),'investor_turnover':turnover},
             'comparison':matched_errors(own,provider),'ecb':same_period,
             'fed_etf_assets':latest_point(official_us) if official_us else None}
 
@@ -141,6 +146,15 @@ def body(content, lang, market_names, *, ecb_terms, fed_terms):
                         ('Fund','GCFI estimate (TWD)','Unit change','NAV (TWD)','First seen UTC')),own_rows))
     html.append(f'<p><a href="{ARCHIVE_TERMS}">TPEx · {t("口数","Units")}</a> · '
                 f'<a href="{CREDIT["nav"][2]}">SITCA · NAV</a></p></section>')
+    if turnover:=tpex['investor_turnover']:
+        html.append(f'<section><h2>{t("台湾店頭市場の投資家別売買額","Taipei Exchange trading value by investor group")}</h2>'
+                    f'<p>{turnover[0]["observed_on"]} · {t("市場全体の二次市場取引。純売買額は買付額から売付額を引いた金額です。",
+                                                           "Transactions across the secondary market. Net purchases are the value bought less the value sold.")}</p>')
+        html.append(table(t(('投資主体','買付 (TWD)','売付 (TWD)','純売買 (TWD)'),
+                            ('Investor group','Purchases (TWD)','Sales (TWD)','Net (TWD)')),
+                          [(h(p['name_ja' if ja else 'name_en']),f'{p["buy"]:,}',f'{p["sell"]:,}',f'{p["value"]:+,}')
+                           for p in turnover]))
+        html.append(f'<p><a href="{h(turnover[0]["terms"])}">TPEx · {t("出典・利用条件","Source and licence")}</a></p></section>')
     if tpex['secondary']:
         html.append(f'<section><h2>{t("台湾店頭市場の海外投資家売買","Foreign investor trading on the Taipei Exchange")}</h2>'
                     f'<p>{market_day} · {t("外資・中国本土投資家の純売買口数。絶対値上位12銘柄。",

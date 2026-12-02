@@ -4,7 +4,8 @@ from io import StringIO
 import json
 from unittest import TestCase
 
-from gcfi.world_markets import brazil, cbc_quarters, ecb, ecb_funds, ecb_partners, frames, hong_kong, japan_portfolio, wdi, with_gdp, GDP_SERIES, WDI_SERIES
+from gcfi.world_markets import (GDP_SERIES, WDI_SERIES, brazil, cbc_quarters, ecb, ecb_funds, ecb_partners,
+                                frames, hong_kong, japan_portfolio, tpex_investor_transactions, wdi, with_gdp)
 from gcfi.world_site import alternates, home
 
 TODAY=date(2026,11,30)
@@ -12,6 +13,18 @@ RETRIEVED='2026-11-30T00:30:00+00:00'
 
 
 class WorldMarketTests(TestCase):
+    def test_tpex_investor_turnover_is_a_separate_monetary_series(self):
+        raw=[{'Investor':group,'Date':'1151130','PurchaseAmount':'100','SaleAmount':'110','Net':'-10'}
+             for group in ('外資及陸資合計','投信','自營商合計','　外資自營商')]
+        rows=tpex_investor_transactions(json.dumps(raw).encode(),RETRIEVED,TODAY)
+        self.assertEqual([row['instrument'] for row in rows],['foreign','funds','dealers'])
+        self.assertTrue(all((r['kind'],r['currency'],r['frequency'])==('investor_turnover','TWD','daily') for r in rows))
+        record,=rows[0]['points']
+        self.assertEqual((record['observed_on'],record['buy'],record['sell'],record['value']),('2026-11-30',100,110,-10))
+        raw[0]['Net']='10'
+        with self.assertRaisesRegex(ValueError,'Inconsistent'):
+            tpex_investor_transactions(json.dumps(raw).encode(),RETRIEVED,TODAY)
+
     def test_cbc_portfolio_directions_check_sums_and_provisional_flags(self):
         report='''PAYMENTS (By Quarter)
         Millions of U.S. dollars
