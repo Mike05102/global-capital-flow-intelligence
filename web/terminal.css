@@ -186,6 +186,15 @@ body { background: radial-gradient(ellipse at 64% -12%,#132639,transparent 36rem
 .directory-head { display: flex; align-items: flex-end; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; margin: 0 0 .55rem; }
 .directory-head h1 { color: #f1f8ff; font-size: clamp(1.78rem,4.7vw,3.45rem); letter-spacing: -.04em; line-height: 1.16; }
 .directory-head p { margin-top: .22rem; color: var(--muted); font-size: .84rem; }
+.directory-spotlight { margin: 0 0 .65rem; }
+.directory-spotlight h2, .directory-japan h2 { margin: 0 0 .35rem; color: #d8ebfa; font-size: .95rem; }
+.directory-spotlight > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .4rem; }
+.directory-spotlight > div > * { display: grid; align-content: start; gap: .15rem; min-width: 0; padding: .55rem; text-align: start; border: 1px solid #2f4962; border-radius: 8px; background: #0b1623; color: #d8ebfa; overflow-wrap: anywhere; }
+.directory-spotlight button:hover, .directory-spotlight button:focus-visible { border-color: #52d9ee; }
+.directory-spotlight small, .directory-japan span { color: #a8bfd3; }
+.directory-japan { margin-top: .7rem; padding-top: .55rem; border-top: 1px solid #30465d; overflow-wrap: anywhere; }
+.directory-japan ul { margin: .22rem 0; padding-inline-start: 1.25rem; font-size: .84rem; }
+@media (max-width: 640px) { .directory-spotlight > div { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .directory-stamps { display: flex; flex-wrap: wrap; gap: .24rem .38rem; font-size: .72rem; font-variant-numeric: tabular-nums; }
 .directory-stamps span { padding: .1rem .34rem; border: 1px solid #2a4156; border-radius: 5px; color: #b8d6e9; }
 .directory-toolbar { padding: .56rem .68rem; border: 1px solid #2f4962; border-radius: 10px; background: #0b1623; margin-bottom: .42rem; }

@@ -47,6 +47,16 @@ test('a newer licensed return index advances the price window only',()=>{
   assert.equal(measure(fund,market,chosen,prices,chosenPrice).priceDay,'2026-11-30');
 });
 
+test('reversals require nonzero flows on adjacent, confirmed sessions',()=>{
+  const row={...fund,flow:[4,[-10,50]]};
+  const window=windowFor(venue,'1d');
+  assert.deepEqual(measure(row,venue,window).reversal,{prior:-10,current:50,priorDay:days[4],day:days[5]});
+  for(const prior of [null,0,20]) {
+    assert.equal(measure({...row,flow:[4,[prior,50]]},venue,window).reversal,null);
+  }
+  assert.equal(measure(row,{...venue,calendar:false},window).reversal,null);
+});
+
 test('amount sorting keeps currencies separate and puts missing observations last within each currency',()=>{
   const rows=[['A','USD',null],['B','TWD',10000],['C','USD',0],['D','USD',5]].map(([ticker,currency,total])=>({row:{ticker,id:ticker},currency,info:{total}}));
   assert.deepEqual(orderRows(rows,'in',new Intl.Collator()).map(({row})=>row.ticker),['D','C','A','B']);

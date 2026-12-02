@@ -1,4 +1,5 @@
 import {measure, orderRows, seriesWindow, windowFor} from './fund-directory-model.mjs';
+import {japanLinks} from './japan-links.mjs';
 
 const ja=document.documentElement.lang==='ja';
 const t=(j,e)=>ja?j:e;
@@ -101,7 +102,46 @@ function metric(label,formatted,value,cls='',currency=null) {
   return box;
 }
 
-function line(row, market, info, chartMode, saved, toggle) {
+function japanPanel(row, loadBrokers) {
+  const panel=make('section',undefined,'directory-japan');
+  panel.append(make('h2',t('日本からの関連商品・取扱','Related investments and access from Japan')));
+  const relationship={index:t('同じ参照指数','Same benchmark'),theme:t('近いテーマ・異なる指数','Similar theme, different index'),
+    stock:t('関連する日本株・半導体製造装置','Related Japanese stock · semiconductor equipment'),
+    gold:t('同じ資産分野・商品設計は異なる','Same asset class, different product structure'),
+    hedged:t('同じ債券分野・為替ヘッジあり','Similar bond exposure, JPY hedged')};
+  const matches=japanLinks[row.ticker]??[];
+  if(matches.length) {
+    const list=make('ul');
+    for(const [code,local,english,basis,source] of matches) {
+      const item=make('li');
+      item.append(href(`${code}（${t(local,english)}）`,source),make('span',` · ${relationship[basis]}`));
+      list.append(item);
+    }
+    panel.append(list);
+  }
+  const availability=make('ul');
+  panel.append(availability);
+  loadBrokers().then((records)=>{
+    const labels={monex:t('マネックス証券','Monex Securities'),rakuten:t('楽天証券','Rakuten Securities')};
+    for(const [broker,name] of Object.entries(labels)) {
+      const record=records?.[broker];
+      const listed=record?.available?.includes(row.ticker);
+      const status=listed
+        ? record.status==='ok'?t('現物取扱の掲載を確認','Cash ETF listing verified')
+          :t('保存済み資料に掲載・現在未確認','Found in archived list; current status unverified')
+        :t('取扱未確認','Listing unverified');
+      const scope=broker==='rakuten'&&record?t('手数料無料の掲載分を照合','Commission-free subset checked'):'';
+      const item=make('li');
+      item.append(record?.url?href(name,record.url):make('span',name),
+        make('span',' · '+[status,scope,record?.as_of?`${t('資料日','List date')} ${record.as_of}`:'',
+          record?.retrieved_at?`${t('取得','Retrieved')} ${record.retrieved_at}`:''].filter(Boolean).join(' · ')));
+      availability.append(item);
+    }
+  });
+  return panel;
+}
+
+function line(row, market, info, chartMode, saved, toggle, loadBrokers) {
   const card=make('details',undefined,'directory-row');card.dataset.fund=row.id;
   const summary=make('summary',undefined,'directory-grid');
   const name=make('span',undefined,'directory-ident');
@@ -145,6 +185,10 @@ function line(row, market, info, chartMode, saved, toggle) {
     set(t('連続流入・流出','Inflow / outflow streak'),info.streak===null?null:info.streak===0?t('0日','0 sessions'):
         `${info.streak>0?t('流入','Inflow'):t('流出','Outflow')} · ${qualified}${Math.abs(info.streak)} ${t('日','sessions')}`);
     set(t('平常比','Flow vs. typical'),info.anomaly===null?null:`${text.format(info.anomaly)}×`);
+    if(info.reversal) {
+      const {prior,current,priorDay,day}=info.reversal;
+      set(t('方向転換','Flow reversal'),`${priorDay} ${cash(prior,market.currency)} → ${day} ${cash(current,market.currency)}`);
+    }
     const assetsLabel={inferred:t('日次流入率からの起点純資産推定','Starting assets inferred from daily flow rate'),
                        reported:t('提出資料の純資産','Reported net assets'),units:t('同日のNAV×口数','Same-day NAV × units')};
     set(t('純資産の根拠','Net asset basis'),info.assets?`${assetsLabel[info.assets.kind]} · ${info.assets.day}`:null);
@@ -175,9 +219,41 @@ function line(row, market, info, chartMode, saved, toggle) {
                  [t('NAV出典','NAV source'),info.nav?.[2]],
                  [t('利用条件','Data terms'),row.quote_terms||info.index?.terms||market.credit?.license]];
     for(const [label,source] of links) if(source) sources.append(href(label,source));
-    body.append(list,sources);card.append(body);
+    body.append(list);
+    if(row.venue==='US') body.append(japanPanel(row,loadBrokers));
+    body.append(sources);card.append(body);
   });
   return card;
+}
+
+function spotlight(rows, day, select) {
+  const panel=make('section',undefined,'directory-spotlight');
+  panel.id='directory-spotlight';
+  panel.append(make('h2',`${t('注目の推定フロー · 米国上場ETF','U.S.-listed ETF flow highlights')} · ${day}`));
+  const entries=rows.filter(({row,info})=>row.venue==='US'&&info.flowDay===day&&Number.isFinite(info.total));
+  const cards=[
+    [t('最大の流入','Largest inflow'),({info})=>info.total>0?info.total:0],
+    [t('最大の流出','Largest outflow'),({info})=>info.total<0?-info.total:0],
+    [t('平常比4倍以上','At least 4× typical'),({info})=>info.anomaly>=4?info.anomaly:0],
+    [t('最大の方向転換','Largest reversal'),({info})=>info.reversal?Math.abs(info.reversal.current-info.reversal.prior):0],
+  ];
+  const grid=make('div');
+  for(const [i,[label,score]] of cards.entries()) {
+    const candidate=entries.reduce((best,entry)=>score(entry)>(best?score(best):0)?entry:best,null);
+    const card=make(candidate?'button':'div');
+    card.append(make('small',label));
+    if(candidate) {
+      const {row,info}=candidate;
+      const description=i===2?`${text.format(info.anomaly)}× · `:i===3?`${cash(info.reversal.prior,'USD')} → `:'';
+      card.type='button';
+      card.onclick=()=>select(row.ticker);
+      card.append(make('strong',`${row.ticker}（${t(row.ja||row.name,row.name)}）`),
+                  make('span',description+cash(info.total,'USD'),tone(info.total)));
+    } else card.append(make('span',t('該当データなし','No matching data')));
+    grid.append(card);
+  }
+  panel.append(grid);
+  return panel;
 }
 
 async function mount() {
@@ -185,6 +261,10 @@ async function mount() {
   const controls=$('controls'), search=$('search'), venue=$('venue'), period=$('period'), sort=$('sort');
   const from=$('from'), to=$('to'), sign=$('sign'), watch=$('watch'), result=$('rows');
   const parts=[...controls.querySelectorAll('[data-facet]')];
+  sign.add(new Option(t('方向転換','Flow reversals'),'reversal'));
+  let brokerData;
+  const loadBrokers=()=>brokerData??=fetchData('fund-directory-brokers.json')
+    .then((document)=>document.as_of===data.as_of?document.brokers:null).catch(()=>null);
   const preferences=stored(saveKey,{});
   const saved=new Map((preferences.funds??[]).map((item)=>[item.code,item.label]));
   const other=new Set(stored(sharedKey,[]));
@@ -199,7 +279,8 @@ async function mount() {
   const dates=marketKeys.flatMap((key)=>data.venues[key].dates).sort();
   from.min=to.min=dates[0];from.max=to.max=dates.at(-1);from.value=to.value=data.as_of;
   const entries=data.rows.map((row)=>({row,currency:data.venues[row.venue].currency,
-    query:folded([row.ticker,row.name,row.ja,...row.facets.flatMap((item)=>item?.slice(1)||[])].filter(Boolean).join(' '))}));
+    query:folded([row.ticker,row.name,row.ja,...row.facets.flatMap((item)=>item?.slice(1)||[]),
+      ...(row.venue==='US'?(japanLinks[row.ticker]??[]).flatMap((item)=>item.slice(0,3)):[])].filter(Boolean).join(' '))}));
   parts.forEach((select,i)=>{
     const options=new Map(entries.flatMap(({row})=>row.facets[i]?[row.facets[i]]:[]).map(([id,j,e])=>[id,ja?j:e]));
     for(const [id,label] of [...options].sort((a,b)=>compare.compare(a[1],b[1]))) select.add(new Option(label,id));
@@ -252,18 +333,26 @@ async function mount() {
       });
       cacheKey=key;
     }
+    if(range==='1d'&&!$('spotlight')&&data.venues.US) {
+      controls.before(spotlight(cached,data.venues.US.latest,(ticker)=>{
+        controls.reset();
+        venue.value='US';search.value=ticker;
+        search.dispatchEvent(new Event('input'));
+      }));
+    }
     const query=folded(search.value.trim()).split(/\s+/).filter(Boolean);
     const filters=parts.map((select)=>select.value);
     const visible=cached.filter(({row,info,query:token})=>{
       if(venue.value&&row.venue!==venue.value||watch.checked&&!isSaved(row)||!query.every((word)=>token.includes(word))) return false;
       if(filters.some((choice,i)=>choice&&row.facets[i]?.[0]!==choice)) return false;
-      return sign.value==='in'?info.total>0:sign.value==='out'?info.total<0:sign.value==='anomaly'?info.anomaly>=4:true;
+      return sign.value==='in'?info.total>0:sign.value==='out'?info.total<0:sign.value==='anomaly'?info.anomaly>=4:
+        sign.value==='reversal'?Boolean(info.reversal):true;
     });
     orderRows(visible,sort.value,compare);
     const pages=Math.max(1,Math.ceil(visible.length/PAGE));page=Math.min(page,pages-1);
     const expanded=new Set([...result.querySelectorAll('details[open]')].map((item)=>item.dataset.fund));
     result.replaceChildren(...visible.slice(page*PAGE,(page+1)*PAGE).map(({row,info})=>{
-      const card=line(row,data.venues[row.venue],info,chart,isSaved,toggle);
+      const card=line(row,data.venues[row.venue],info,chart,isSaved,toggle,loadBrokers);
       card.open=expanded.has(row.id);
       return card;
     }));

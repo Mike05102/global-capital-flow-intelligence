@@ -400,6 +400,7 @@ G15の四半期表示は収録拡充により初期36件を超える。受入試
 | G16-10 | 一部 | `gcfi/independent_flows.py` | ETFIQ、CryptoKeyhole、運用会社・取引所の公表資料 | 優先25本中23本に外部観測、12月1日対象は0本 | 最新営業日と対象日を照合。公開可能な米国の日次口数・NAV独自算出0本 | 両Pages `411e61b` | 優先25本の日次口数・NAVの適格な組み合わせ | 基準版 `a34e76c` から米国独自算出0→0、収録済みの外部依存は23/23 |
 | G16-11 | 一部 | `gcfi/unit_flows.py`、`gcfi/tpex_flows.py`、`gcfi/world_markets.py`、`tests/test_unit_flows.py` | TPEx、SITCA、ETFIQ | 11月30日は累計106本、12月1日は3本。12月1日00877は−500,000口×26.04 TWD | 通貨と観測日を照合。分割係数、未知の異常、原典改訂と初回取得保持を単体検査 | 両Pages `411e61b` | 実市場の許諾済み分割係数、取引カレンダーに基づく休場明け補完、ETFIQ比較標本0件 | 実データで推定を再計算。誤差は欠測 |
 | G16-12 | 一部 | `gcfi/probe_etf.py`、`gcfi/world_markets.py`、`gcfi/independent_flows.py`、`tests/browser_check.py` | TPEx、SITCA、ECB、FRB | TPExの海外投資家日次純売買108銘柄、台湾店頭市場の投資主体別売買金額3系列。ECBの公式ETF発行・解約・金融取引・残高75系列。FRBの資産側取引1系列を開発環境で取得 | ECBは2026-09-30、月次・四半期とも7カ国とユーロ圏を同一期間で照合。FRBは開発環境で2026-06-30まで検算 | 両Pages `411e61b` で台湾・ECBを確認。FRBは本番0系列 | 台湾以外での銘柄別独自日次推定、全市場24時間公開目標、FRBの本番取得タイムアウト | ETF発行・資産側取引・二次市場純売買を別に収録 |
+| G16-13 | 一部 | `web/japan-links.mjs`、`web/fund-directory.mjs`、`web/fund-directory-model.mjs`、`gcfi/directory_release.py` | JPX、東京エレクトロン、既存の証券会社掲載判定、ETFIQ | 現行の米国ETFデータで8本に国内関連商品の対応。楽天の公開一覧10本、マネックスの保存済み資料4本 | 最新観測日に限定した流入・流出、平常比と連続営業日の反転を検査。現行実データでWebKit日本語320px・英語390pxに合格 | 公開待ち | 無料の成果物保存枠、国内商品の追加対応 | 現行版と一致する成果物から指定の静的ファイルのみ更新し、出典と取得日時を明記する |
 
 前回の幅320px英語フィルター修正 `79ca612` は無料枠が空いた後の手動再実行で公開した。両Pagesで同じ生成時刻 2026-12-01 14:03:07 UTC を確認済み。G16の一覧とナビゲーションは既存の動的マップとは独立した追加である。 [前回修正版の実行記録](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46662195347)
 
@@ -467,3 +468,9 @@ G15の四半期表示は収録拡充により初期36件を超える。受入試
 | 米FRBのETF部門資産取引 | 0系列 | 開発環境では2026年第2四半期の5,434.08億米ドルを照合。本番ランナーはFREDの読み込みがタイムアウトし0系列 |
 
 両公開先の生成時刻は 2026-12-02 02:17:53 UTC、公開リビジョンは `411e61bc689a9325912346f85638ad5b682e6492`。新規ページ、出典、独自推定の再計算、検証標本数、主要23ファイルの完全一致を公開環境で検査した。両サイトでiPhone 13相当WebKitの日英操作を確認した。Python 126件、JavaScript 14件と、iPhone相当WebKit縦横・日英6幅の回帰試験はGitHub Actionsで合格した。保存枠ガードが追加同期用ファイルを省いたため、公開済みの同じ成果物を照合し、既存の専用転送ブランチとDeploy Hookで同期した。 [公開・回帰試験](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46793428478) · [同期実行](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/46796399380) · [Cloudflare](https://global-capital-flow-intelligence.pages.dev/independent-flows/) · [GitHub Pages](https://mike05102.github.io/global-capital-flow-intelligence/independent-flows/)
+
+### ファンド一覧の軽量改善
+
+収録済みの証券会社掲載情報では、楽天証券の現物買付手数料無料の掲載分は10本、マネックス証券の2026年11月27日保存済み資料は4本。ETFIQの12月1日分の日付指定はHTTP 404、台湾店頭市場の公式日次は公開済みと同じ12月1日だった。現行米国フローの観測日は11月27日。 [JPXの上場ETF](https://www.jpx.co.jp/equities/products/etfs/issues/01.html) · [東京エレクトロン](https://www.tel.co.jp/ir/stocks/info/)
+
+差分公開は現行公開版と一致する `github-pages` 成果物から一覧関連の静的ファイルと証券会社情報だけを更新する。市場観測、画像、動画は元のバイト列と生成時刻を保持する。

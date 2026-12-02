@@ -1,5 +1,6 @@
 import {amount, aumRange, cash, description, fundTimeline, homeOverview, useCurrency, windowMetrics, WINDOW_DAYS} from './etf-overview.mjs';
 import {isFavorite, supplyThemes, toggleSaved} from './starter.mjs';
+import {japanLinks} from './japan-links.mjs';
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
@@ -29,15 +30,6 @@ const table = (name, heads, rows) => `<table aria-label="${safe(name)}"><thead><
 const canvas = $('open-network');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const pageSize = 25;
-const japanMappings = {
-  SPY: ['2558', 'S&P 500 指数', '同じ参照指数'],
-  IVV: ['2558', 'S&P 500 指数', '同じ参照指数'],
-  VOO: ['2558', 'S&P 500 指数', '同じ参照指数'],
-  QQQ: ['1545', 'Nasdaq-100 指数', '同じ参照指数'],
-  QQQM: ['1545', 'Nasdaq-100 指数', '同じ参照指数'],
-  SOXX: ['346A', '米国半導体・製造装置', '近いテーマ・指数は異なる'],
-  SMH: ['346A', '米国半導体・製造装置', '近いテーマ・指数は異なる'],
-};
 let data;
 let index;
 let page = 0;
@@ -455,7 +447,8 @@ function showFund(ticker) {
   const link = `https://etfiq.com/funds/${encodeURIComponent(ticker.toLowerCase())}`;
   const metrics = data.metrics?.[ticker];
   const reported = (data.sec?.reported_assets ?? []).filter((row) => row.ticker===ticker && row.net_assets_usd>0);
-  const japan = japanMappings[ticker];
+  const japan = japanLinks[ticker]?.[0];
+  const japanBasis={index:'同じ参照指数',theme:'近いテーマ・指数は異なる',gold:'同じ資産分野',hedged:'同じ債券分野・為替ヘッジあり'};
   const attributes = [info.market, info.geography_ja, info.asset_ja, info.sector_ja, info.strategy_ja, info.segment_ja, info.maturity_ja, info.index,
     info.leverage == null ? null : `${info.leverage}×`].filter(Boolean).map(groupName).map(safe).join(' · ');
   const brokerRows = Object.values(data.brokers ?? {}).map((entry) => {
@@ -481,8 +474,8 @@ function showFund(ticker) {
         `${metrics.streak} 日`, metrics.acceleration == null ? '—' : `${fmt.format(metrics.acceleration)} pt`,
         metrics.z == null ? '—' : fmt.format(metrics.z)]])}</div>` : ''}
     <p class="note">日数は市場の収録済み日付に基づきます。推定値が不足する窓、取引所価格との乖離は欠測です。</p>
-    ${japan ? `<p class="note">東証での監視候補 <a href="https://www.jpx.co.jp/equities/products/etfs/issues/01-08.html">${japan[0]}（${safe(japan[1])} ETF）</a>
-      ｜ ${safe(japan[1])}（${safe(japan[2])}）。国内上場商品の為替や手数料は参照元で確認できます。</p>` : ''}
+    ${japan ? `<p class="note">東証での監視候補 <a href="${safe(japan[4])}">${japan[0]}（${safe(japan[1])}）</a>
+      ｜ ${japanBasis[japan[3]]}。国内上場商品の為替や手数料は参照元で確認できます。</p>` : ''}
     ${brokerRows.length ? `<h3>日本の証券会社の現物取扱情報</h3>
       <div class="table-scroll">${table('国内証券会社の現物取扱確認',
       ['証券会社', '資料の対象', '照合結果', '資料日', '取得時刻'], brokerRows)}</div>

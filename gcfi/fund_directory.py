@@ -11,6 +11,7 @@ from gcfi.world_markets import ASSETS, ETF_REGIONS, INDUSTRIES, REGION_CODES
 
 FILE = 'fund-directory.json'
 PRICES = 'fund-directory-prices.json'
+BROKERS = 'fund-directory-brokers.json'
 HISTORY = 400
 COUNTRIES = {'米国':'United States','カナダ':'Canada','メキシコ':'Mexico','ブラジル':'Brazil','日本':'Japan',
              '台湾':'Taiwan','韓国':'South Korea','中国':'China','インド':'India','豪州':'Australia'}
@@ -32,6 +33,13 @@ def pack(days, values):
 
 def write(path, content):
     path.write_text(json.dumps(content,ensure_ascii=False,allow_nan=False,separators=(',',':')),encoding='utf-8')
+
+
+def export_brokers(output, etfs):
+    entries = etfs.get('brokers', {})
+    fields = ('available','url','as_of','retrieved_at','status')
+    write(output/BROKERS, {'as_of':etfs['sessions'][-1]['date'],
+                           'brokers':{name:{key:entry.get(key) for key in fields} for name,entry in entries.items()}})
 
 
 def export_prices(output, returns, as_of):
@@ -148,6 +156,7 @@ def export(output, etfs, world):
     us,rows=us_data(etfs,history,prices)
     local,regional=taiwan_data(taiwan,world)
     write(output/FILE,{'schema':1,'as_of':us['latest'],'venues':{'US':us,**local},'fields':FIELDS,'rows':rows+regional})
+    export_brokers(output, etfs)
 
 
 def verify(doc, prices, etfs, taiwan):

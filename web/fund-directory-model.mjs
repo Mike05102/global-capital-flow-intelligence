@@ -60,6 +60,9 @@ export function measure(row, venue, window, index, priceWindow=window) {
   const count=flow.filter(finite).length;
   const total=covered&&flow.length&&count===flow.length?flow.reduce((a,b)=>a+b,0):null;
   const current=at(row.flow,right);
+  const prior=at(row.flow,right-1);
+  const reversal=covered&&venue.calendar&&finite(current)&&finite(prior)&&current*prior<0
+    ? {prior,current,day:timeline[right],priorDay:timeline[right-1]} : null;
   const opening=flowAssetRange(at(row.flow,left),at(row.rate,left))?.[0] ??
     row.assets.find(([day,,,published])=>day===timeline[left-1]&&(!published||published.slice(0,10)<=timeline[left]))?.[1];
   const rate=total===null?null:left===right&&finite(at(row.rate,right))?at(row.rate,right):opening?100*total/opening:null;
@@ -84,7 +87,7 @@ export function measure(row, venue, window, index, priceWindow=window) {
   const quote=lastPoint(row.quotes,priceRight);
   const latestPrice=lastPoint(prices,priceRight);
   const nav=row.nav&&row.nav[0]<=timeline[right]?row.nav:null;
-  return {total,rate,count,streak,lowerBound,anomaly:finite(current)&&typical?Math.abs(current)/typical:null,
+  return {total,rate,count,streak,lowerBound,reversal,anomaly:finite(current)&&typical?Math.abs(current)/typical:null,
           assets:netAssets(row,venue,right),flowDay:last?timeline[last.index]:null,flowValue:last?.value??null,change,
           quote:quote?{day:timeline[quote.index],value:quote.value}:null,nav,index,prices,window,priceWindow,
           priceDay:latestPrice?timeline[latestPrice.index]:null};

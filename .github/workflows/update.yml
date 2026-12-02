@@ -17,6 +17,10 @@ on:
         description: '情報の更新を照合し、判定だけ記録する'
         type: boolean
         default: false
+      reuse_pages_run:
+        description: 'ファンド一覧のみ公開する場合に再利用する本番成果物の実行ID'
+        type: string
+        default: ''
       published_revision:
         description: '既存公開版を検証し、Cloudflareだけ再同期する場合の完全なコミットSHA'
         type: string
@@ -56,6 +60,7 @@ jobs:
     outputs:
       publish: ${{ steps.storage.outputs.publish }}
       cloudflare: ${{ steps.storage.outputs.cloudflare }}
+      directory: ${{ steps.directory-plan.outputs.run }}
     env:
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -67,11 +72,38 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check whether the directory release fits the free allowance
+        id: directory-plan
+        if: inputs.probe_only != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GCFI_SOURCE_RUN: ${{ inputs.reuse_pages_run }}
+        run: |
+          source_run="$GCFI_SOURCE_RUN"
+          if [ -z "$source_run" ]; then
+            source_run=$(git log -1 --format=%B | git interpret-trailers --parse | sed -n 's/^Directory-Pages-Run: //p')
+          fi
+          if [ -z "$source_run" ]; then exit 0; fi
+          [[ "$source_run" =~ ^[0-9]+$ ]]
+          current=$(curl -fsS --max-time 12 "https://mike05102.github.io/global-capital-flow-intelligence/snapshot.json?revision=$GITHUB_SHA" | jq -er '.revision')
+          if [ "$current" = "$GITHUB_SHA" ]; then
+            if [ -n "$GCFI_SOURCE_RUN" ]; then echo 'deferred=true' >> "$GITHUB_OUTPUT"; fi
+            exit 0
+          fi
+          usage=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | .size_in_bytes' | awk '{sum += $1} END {printf "%.0f", sum}')
+          if [ "$usage" -gt 409000000 ]; then
+            echo 'deferred=true' >> "$GITHUB_OUTPUT"
+            echo "Directory release: waiting for existing artifacts to expire ($usage bytes)."
+            exit 0
+          fi
+          echo "run=$source_run" >> "$GITHUB_OUTPUT"
       - id: cache-window
         run: |
           hour=$(date -u +%H)
           echo "slot=$(date -u +%F)-$((10#$hour / 4))" >> "$GITHUB_OUTPUT"
       - id: restore-source-cache
+        if: steps.directory-plan.outputs.run == '' && steps.directory-plan.outputs.deferred != 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache/http
@@ -81,6 +113,7 @@ jobs:
             gcfi-http-v2-
             gcfi-http-v1-
       - id: restore-polls
+        if: steps.directory-plan.outputs.run == '' && steps.directory-plan.outputs.deferred != 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache/source-health
@@ -92,9 +125,18 @@ jobs:
           CHECK_CHANGES: ${{ github.event_name == 'schedule' && github.event.schedule != '17 2 * * *' }}
           RELEASE_WINDOW: ${{ github.event.schedule }}
           PROBE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.probe_only }}
-        run: python -m gcfi.probe_etf
+          DIRECTORY_RELEASE: ${{ steps.directory-plan.outputs.run }}
+          DIRECTORY_DEFERRED: ${{ steps.directory-plan.outputs.deferred }}
+        run: |
+          if [ "$DIRECTORY_DEFERRED" = true ]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          elif [ -n "$DIRECTORY_RELEASE" ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            python -m gcfi.probe_etf
+          fi
       - id: probe-budget
-        if: steps.restore-polls.outputs.cache-hit != 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.directory-plan.outputs.deferred != 'true' && steps.restore-polls.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GCFI_REPOSITORY: ${{ github.repository }}
@@ -121,49 +163,77 @@ jobs:
           else
             python -m gcfi.audit
           fi
+      - name: Check the published artifact source
+        if: steps.directory-plan.outputs.run != ''
+        id: directory-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GCFI_SOURCE_RUN: ${{ steps.directory-plan.outputs.run }}
+        run: |
+          [[ "$GCFI_SOURCE_RUN" =~ ^[0-9]+$ ]]
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GCFI_SOURCE_RUN" --jq \
+            'select(.head_branch=="main" and .conclusion=="success" and .path==".github/workflows/update.yml") | .head_sha')
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - name: Restore the published Pages artifact
+        if: steps.directory-plan.outputs.run != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.directory-plan.outputs.run }}
+          name: github-pages
+          path: ${{ runner.temp }}/directory-release
+      - name: Update and test the directory using the published data
+        if: steps.directory-plan.outputs.run != ''
+        env:
+          GCFI_BASE_REVISION: ${{ steps.directory-base.outputs.revision }}
+        run: |
+          node --test tests/fund-directory.test.mjs
+          node --check web/fund-directory.mjs
+          python -m gcfi.directory_release "$RUNNER_TEMP/directory-release/artifact.tar" dist "$GCFI_BASE_REVISION" "$GITHUB_SHA"
       - run: python -m pip install -r requirements.txt
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
       - name: Prepare the report text reader, Japanese fonts and media tools
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         run: |
           if ! command -v pdftotext || ! command -v ffmpeg || [ ! -f /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc ]; then
             sudo apt-get update -q
             sudo apt-get install -y --no-install-recommends poppler-utils fonts-noto-cjk ffmpeg
           fi
       - run: python -m unittest discover -s tests -v
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
       - run: node --check web/app.js && node --check web/etf-ui.mjs && node --check web/open-etf.mjs && node --check web/briefing.mjs && node --check web/taiwan.mjs && node --check web/etf-overview.mjs && node --check web/navigation.mjs && node --check web/starter.mjs && node --check web/freshness.mjs && node --check web/priority-etf.mjs
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
       - run: node --test tests/*.test.mjs
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
       - run: node --check web/distribution.mjs && node --check web/app-sw.js && node --check web/traffic.mjs && node --check web/measurement.mjs && node --check web/world.mjs
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
       - run: python -m gcfi.build
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         env:
           GCFI_GOOGLE_VERIFICATION: ${{ vars.GCFI_GOOGLE_VERIFICATION }}
           GCFI_BING_VERIFICATION: ${{ vars.GCFI_BING_VERIFICATION }}
       - run: python -m gcfi.verify dist
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
       - id: restore-voice
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache/voice
           key: gcfi-voice-kokoro-8fbea51e
       - name: Generate and verify the video edition
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         timeout-minutes: 15
         run: python -m gcfi.video dist
       - name: Publish the dated media share catalogue
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         run: python -m gcfi.distribution dist --media-only
       - name: Generate the bilingual flow overview videos
-        if: steps.release.outputs.ready == 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         timeout-minutes: 5
         run: python -m gcfi.rotation_video dist
       - name: iPhone WebKit smoke test
-        if: steps.release.outputs.ready == 'true' && (github.event_name != 'schedule' || steps.release.outputs.application_update == 'true')
+        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true' && (github.event_name != 'schedule' || steps.release.outputs.application_update == 'true')
         run: |
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps webkit
@@ -227,7 +297,7 @@ jobs:
             echo "save-cache=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Save source cache within the free budget
-        if: steps.storage.outputs.save-cache == 'true' && steps.restore-source-cache.outputs.cache-hit != 'true'
+        if: steps.directory-plan.outputs.run == '' && steps.storage.outputs.save-cache == 'true' && steps.restore-source-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .cache/http
@@ -266,7 +336,7 @@ jobs:
           PAGE_URL: ${{ steps.publish.outputs.page_url }}
         run: python -m gcfi.live_check
       - name: Refresh the configured Cloudflare Pages mirror
-        if: needs.build.outputs.cloudflare == 'true' && (github.event_name != 'schedule' || github.event.schedule == '17 2 * * *' || github.event.schedule == '17 11 * * 1-5' || github.event.schedule == '47 0,1 * 3,6,9,12 1-5')
+        if: needs.build.outputs.cloudflare == 'true' && (needs.build.outputs.directory != '' || github.event_name != 'schedule' || github.event.schedule == '17 2 * * *' || github.event.schedule == '17 11 * * 1-5' || github.event.schedule == '47 0,1 * 3,6,9,12 1-5')
         continue-on-error: true
         env:
           GCFI_CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.GCFI_CLOUDFLARE_DEPLOY_HOOK }}
