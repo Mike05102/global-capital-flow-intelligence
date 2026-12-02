@@ -8,7 +8,7 @@ from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from gcfi import distribution, fund_directory, priority_etf, rotation, world_site
+from gcfi import distribution, fund_directory, independent_flows, priority_etf, rotation, world_site
 
 
 def verify_world_home(home, fetch, etfs):
@@ -58,6 +58,13 @@ def verify_world_home(home, fetch, etfs):
             raise ValueError('Bilingual fund directory route is missing')
         fund_directory.verify(json.loads(fetch(fund_directory.FILE)),json.loads(fetch(fund_directory.PRICES)),
                               etfs,json.loads(fetch('taiwan-market.json')))
+    if independent_flows.ROUTE.encode() in home:
+        independent = json.loads(fetch(independent_flows.FILE))
+        expected = independent_flows.document(etfs, json.loads(fetch(priority_etf.FILE)), markets,
+                                              json.loads(fetch('taiwan-market.json')))
+        if (independent != expected or any(b'id="independent-flows"' not in fetch(prefix+independent_flows.ROUTE)
+                                           for prefix in ('','en/'))):
+            raise ValueError('Published independent ETF flows fail to reconcile')
 
 
 def verify_live(base, revision):

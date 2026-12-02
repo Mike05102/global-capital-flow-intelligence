@@ -79,6 +79,16 @@ def check_world(browser, options, base):
         ibi=timing.locator('tbody tr').filter(has=page.get_by_role('link',name='IBIT',exact=True))
         if 'IBIT' in health['indices']:
             expect(ibi.locator('td').nth(1)).to_contain_text(health['indices']['IBIT']['date'])
+        independent=timing.get_by_role('link',name='独自算出の対象と公的発行統計' if locale=='ja-JP'
+                                       else 'Independent estimate coverage and official issuance')
+        expect(independent).to_be_visible()
+        route=base+('en/' if locale=='en-US' else '')+'independent-flows/'
+        supplement=context.new_page()
+        supplement.goto(route,wait_until='domcontentloaded')
+        expect(supplement.locator('#independent-flows')).to_be_visible()
+        expect(supplement.get_by_role('rowheader',name=re.compile('^SPY'))).to_be_visible()
+        assert supplement.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        supplement.close()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         timing.locator('summary').tap()
         expect(page.locator('.motion-headline')).to_be_visible()

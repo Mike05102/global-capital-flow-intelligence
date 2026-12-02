@@ -94,11 +94,15 @@ def collect_probes(today):
     windows={'17 6,7 * * 1-5':'taiwan','57 23 * * 3,4':'mof','37 19,20 * * 1,5':'cftc'}
     window=windows.get(os.environ.get('RELEASE_WINDOW'))
     regional=official_change(window,old,today) if window else False
-    if os.environ.get('RELEASE_WINDOW')=='17 9 * * 1-5':
-        regional=tpex_flows.nav_changed(today,prior_priority.get('tpex_estimate',{}).get('nav_marks',{}))
-        print(f'TPEx fund NAV release comparison: changed={regional}')
+    tpex=prior_priority.get('tpex_estimate',{})
+    if window=='taiwan':
+        regional=tpex_flows.units_changed(today,tpex) or regional
+    if os.environ.get('RELEASE_WINDOW') in ('17 9 * * 1-5','17 11 * * 1-5'):
+        nav=tpex_flows.nav_changed(today,tpex.get('nav_marks',{}),tpex.get('eligible_codes'))
+        regional=regional or nav
+        print(f'TPEx fund NAV release comparison: changed={nav}')
     if os.environ.get('RELEASE_WINDOW')=='17 11 * * 1-5':
-        regional=world_markets.release_changed(today)
+        regional=world_markets.release_changed(today) or regional
     if os.environ.get('RELEASE_WINDOW')=='47 0,1 * 3,6,9,12 1-5':
         regional=world_markets.release_changed(today,only_australia=True)
     if window:

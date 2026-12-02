@@ -8,7 +8,7 @@ import re
 import xml.etree.ElementTree as xml
 from zoneinfo import ZoneInfo
 
-from gcfi import atlas_site, distribution as dist, fund_directory, rotation, rotation_site, terminal_site, world_markets
+from gcfi import atlas_site, distribution as dist, fund_directory, independent_flows, rotation, rotation_site, terminal_site, world_markets
 from gcfi.etf_source import PRIORITY
 from gcfi.fresh_sources import FILENAME as FRESHNESS
 
@@ -148,6 +148,7 @@ def freshness_panel(lang,root,health,priority):
 <th>{t('総収益指数','Total-return index')}</th><th>{t('保有変化の参考値','Holdings-based estimate')}</th></tr></thead><tbody>{fund_records}</tbody></table></div>
 <p>{t('ETFIQの日次版の公表','ETFIQ daily edition posted')} {h(stamp(source.get('published_at')))} · {t('取得','Retrieved')} {h(stamp(source.get('retrieved_at')))} · {t('サイト集計時点','As of the site build')} {h(stamp(health.get('built_at')))}</p>
 <ul>{official}</ul>
+<p><a href="{root}{'' if ja else 'en/'}{independent_flows.ROUTE}">{t('独自算出の対象と公的発行統計','Independent estimate coverage and official issuance')}</a></p>
 </details></section>'''
 
 
@@ -234,7 +235,7 @@ def money(value, currency='USD'):
     return '—' if value is None else f'{value:,.0f} {currency}'
 
 
-def series_table(points, currency, lang):
+def series_table(points, currency, lang, amount=None):
     ja=lang=='ja'
     rows=list(reversed(points[-15:]))
     scale=max((abs(r['value']) for r in rows if r['value'] is not None),default=1) or 1
@@ -245,7 +246,8 @@ def series_table(points, currency, lang):
         klass='up' if value is not None and value>=0 else 'down'
         table.append(f'<tr><th scope="row">{row["observed_on"]}</th><td>{money(value,currency)}<div class="mini-track"><i class="{klass}" style="--width:{width}%"></i></div></td>'
                      f'<td>{h(row.get("published_on") or "—")}</td><td>{h(row["retrieved_at"] or "—")}</td></tr>')
-    headings=('観測日','純取引額','公表日','取得日時') if ja else ('Period end','Net transactions','Published','Retrieved')
+    headings=(('観測日',amount or '純取引額','公表日','取得日時') if ja else
+              ('Period end',amount or 'Net transactions','Published','Retrieved'))
     return '<div class="world-scroll"><table><thead><tr>'+''.join('<th>'+x+'</th>' for x in headings)+'</tr></thead><tbody>'+''.join(table)+'</tbody></table></div>'
 
 
@@ -255,6 +257,10 @@ NAMES={'monthly':('月次','Monthly'),'annual':('年次','Annual'),'weekly':('�
        'long_term_portfolio':('長期証券投資','Long-term securities'),
        'institutional_trades':('投資主体の純売買','Institutional net trades'), 'etf_subscriptions':('ETF純設定推定','Estimated ETF subscriptions'),
        'etf_issuance':('ETFの純発行','ETF net issuance'),'fund_issuance':('投資ファンドの純発行','Investment fund net issuance'),
+       'etf_gross_issues':('ETFの総発行','ETF gross issuance'),'etf_redemptions':('ETFの解約','ETF redemptions'),
+       'etf_outstanding':('ETF受益証券の残高','ETF shares outstanding value'),
+       'etf_transactions':('ETFの金融取引','ETF financial transactions'),
+       'etf_asset_transactions':('ETF部門の資産取引','ETF sector asset transactions'),
        'fund_asset_transactions':('ファンドの金融資産取引','Fund asset transactions'),
        'portfolio_partner':('相手国・地域別の証券投資','Portfolio investment by partner geography'),
        'portfolio_investor':('投資主体別の対外証券投資','Outbound portfolio investment by investor type'),
@@ -311,8 +317,9 @@ def official_pages(output, market_doc):
                     flag+='（公式月次3件の合計）' if ja else ' (sum of three official months)'
                 prev=next((item for item in reversed(row['points']) if item['observed_on']<newest['observed_on']),None)
                 delta=money(newest['value']-prev['value'],row['currency']) if prev and prev['value'] is not None else '—'
+                amount=NAMES[row['kind']][i] if row['kind'] in independent_flows.ETF_KINDS else None
                 body.append(f'<section><h2>{labels}{flag}</h2><p><strong>{money(newest["value"],row["currency"])}</strong> · {newest["observed_on"]} · '
-                            f'{"前回差" if ja else "Change"} {delta}</p>{series_table(row["points"],row["currency"],lang)}'
+                            f'{"前回差" if ja else "Change"} {delta}</p>{series_table(row["points"],row["currency"],lang,amount)}'
                             f'<p>{provenance} <a href="{h(newest["source_url"])}">{h(row["source"])}</a> · '
                             f'<a href="{h(row["terms"])}">{"利用条件" if ja else "Licence"}</a></p></section>')
             write_page(output,lang,path,title+' | GCFI',scope,''.join(body),(sub,'en/'+sub),
@@ -499,6 +506,9 @@ def export(output, etfs, markets):
     health=json.loads(health_path.read_bytes()) if health_path.exists() else None
     priority_path=output/'priority-etf.json'
     priority=json.loads(priority_path.read_bytes()) if priority_path.exists() else {}
+    taiwan=json.loads((output/'taiwan-market.json').read_bytes())
+    independent=independent_flows.document(etfs,priority,markets,taiwan)
+    dist.write_json(output/independent_flows.FILE, independent)
     original=(output/'index.html').read_text(encoding='utf-8')
     meta=''.join(re.findall(r'<meta name="(?:google-site-verification|msvalidate\.01)" content="[^"<>]+">',original))
     original=re.sub(r'<link rel="canonical" href="[^"<>]+">','<meta name="robots" content="noindex,follow">',original,count=1)
@@ -514,6 +524,13 @@ def export(output, etfs, markets):
         dist.document(output,Path(path),home(lang,path,overview,catalogue['pages'][0]['image'],meta if lang=='ja' else '',board,
                                            prices=prices,status=etfs['source_state'],health=health,priority=priority))
         new_routes[directory_page(output,lang)]=overview[-1]['retrieved_at']
+        independent_route=path+independent_flows.ROUTE
+        title='ETFの独自フローと公的統計' if lang=='ja' else 'Independent ETF flows and official statistics'
+        source_body=independent_flows.body(independent,lang,MARKET_NAMES,ecb_terms=world_markets.ECB_TERMS,
+                                          fed_terms=world_markets.FED_ETF_TERMS)
+        write_page(output,lang,independent_route,title+' | GCFI',title,source_body,
+                   (independent_flows.ROUTE,'en/'+independent_flows.ROUTE))
+        new_routes[independent_route]=None
         for kind,(route,ja,en) in rotation_site.ROUTES.items():
             target=path+route
             title=ja if lang=='ja' else en
@@ -561,6 +578,15 @@ def verify(output):
     fund_directory.verify(json.loads((output/fund_directory.FILE).read_bytes()),
                           json.loads((output/fund_directory.PRICES).read_bytes()),
                           json.loads((output/'etf-open.json').read_bytes()),json.loads((output/'taiwan-market.json').read_bytes()))
+    independent=json.loads((output/independent_flows.FILE).read_bytes())
+    expected_independent=independent_flows.document(json.loads((output/'etf-open.json').read_bytes()),
+        json.loads((output/'priority-etf.json').read_bytes()),markets,json.loads((output/'taiwan-market.json').read_bytes()))
+    if independent!=expected_independent:
+        raise ValueError('Independent ETF observations do not reconcile to the published inputs')
+    for prefix,lang in (('','ja'),('en/','en')):
+        page=(output/prefix/independent_flows.ROUTE/'index.html').read_text()
+        if f'<html lang="{lang}">' not in page or 'id="independent-flows"' not in page:
+            raise ValueError('Missing bilingual independent ETF flows')
     index=json.loads((output/'discovery.json').read_bytes())
     if markets['schema']!='gcfi-world-markets-v1' or len(markets['markets'])!=len(set(markets['markets'])):
         raise ValueError('Invalid world market catalogue')

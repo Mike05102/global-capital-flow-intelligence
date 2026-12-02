@@ -1,11 +1,13 @@
 """Estimate Taipei Exchange ETF subscriptions from dated official units and NAV."""
 from datetime import date, timedelta
 from decimal import Decimal
+from hashlib import sha256
 import json
 from urllib.parse import urlencode
 
 from gcfi.data import download, number
-from gcfi.taiwan import CREDIT, NAV, nav_rows
+from gcfi.taiwan import CREDIT, NAV, TPEX, nav_rows, quote_rows
+from gcfi.unit_flows import Units, estimate
 
 WATCH = {
     '00679B': '元大・米国20年超国債ETF', '00687B': '国泰・米国20年超国債ETF',
@@ -60,13 +62,30 @@ def marks(rows, codes=WATCH):
 
 
 def traded_etfs(rows):
-    return {code for code, row in rows.items() if row.get('type') == 'ETF' or code in WATCH}
+    return {code for code, row in rows.items()
+            if row.get('type') == 'ETF' or code in WATCH or ('type' not in row and code.startswith('00'))}
 
 
-def nav_changed(today, prior):
+def unit_signature(rows):
+    marks = sorted((code, rows[code].get('units_observed')) for code in traded_etfs(rows))
+    return sha256(json.dumps(marks, separators=(',', ':')).encode()).hexdigest()
+
+
+def units_changed(today, prior):
+    try:
+        body, _ = download(TPEX, 60, timeout=8, max_attempts=1)
+        result = quote_rows(json.loads(body), 'tpex', today)
+        return (result['date'] == prior.get('date') and prior.get('unit_signature') is not None
+                and unit_signature(result['rows']) != prior['unit_signature'])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f'TPEx dated unit probe: {error}')
+        return False
+
+
+def nav_changed(today, prior, eligible=None):
     try:
         body, _ = download(NAV, 0, timeout=8, max_attempts=1)
-        fresh = marks(nav_rows(body, today), prior or WATCH)
+        fresh = marks(nav_rows(body, today), eligible or prior or WATCH)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f'TPEx flow NAV probe: {error}')
         return False
@@ -81,6 +100,8 @@ def archived_quotes(day, snapshot, names, nav_marks):
 
 def calculate(day, current, previous):
     output = []
+    session = date.fromisoformat(day)
+    prior_session = date.fromisoformat(earlier_weekday(day))
     for code in sorted(traded_etfs(current)):
         info = current[code]
         name = WATCH.get(code) or info.get('name') or code
@@ -95,10 +116,13 @@ def calculate(day, current, previous):
         if (adjusted_close != last_close or abs(units / start - 1) >= .2
                 or abs(close / last_close - 1) >= .2 or abs(nav[1] / close - 1) >= .2):
             continue
-        delta = units - start
-        twd = float(round(Decimal(str(nav[1])) * delta, 2))
+        instrument = f'TPEX:ETF:{code}'
+        estimate_row = estimate(Units(instrument, prior_session, 'TWD', start), Units(instrument, session, 'TWD', units),
+                                prior_session, nav[1], date.fromisoformat(nav[0]), 'TWD')
+        if estimate_row is None:
+            continue
         output.append({'ticker': code, 'name': name, 'units_prior': start, 'units': units,
-                       'nav': nav[1], 'net_units': delta, 'twd': twd})
+                       'nav': nav[1], 'net_units': estimate_row['net_units'], 'twd': estimate_row['amount']})
     return output
 
 
@@ -113,6 +137,7 @@ def collect(regional, old):
     url = source_url(previous) if previous else None
     result = {'method': 'units_delta_x_close_nav', 'date': day, 'prior_date': previous, 'rows': [],
               'nav_marks': nav_marks, 'prior_units': {}, 'date_received_at': quote.get('received_at'),
+              'eligible_codes':sorted(traded_etfs(raw)), 'unit_signature':unit_signature(raw) if day else None,
               'nav_received_at': nav.get('received_at'), 'prior_received_at': None,
               'archive': url, 'archive_terms': ARCHIVE_TERMS, 'quote': CREDIT['tpex'][3],
               'quote_terms': CREDIT['tpex'][2], 'nav': NAV, 'nav_terms': CREDIT['nav'][2], 'status': 'missing',

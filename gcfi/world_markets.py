@@ -40,6 +40,19 @@ OECD_MARKETS = dict(zip('ARG AUS AUT BEL BRA CAN CHE CHL CHN COL CRI CZE DEU DNK
                         'AR AU AT BE BR CA CH CL CN CO CR CZ DE DK ES EE FI FR GB GR HU ID IN IE IS IL IT JP KR LT LU LV MX NL NO NZ PL PT RU SA SK SI SE TR US ZA'.split()))
 IVF_AREAS = 'U2 DE FR IE LU NL AT ES IT FI BE'.split()
 IVF_PAGE = 'https://data.ecb.europa.eu/data/datasets/IVF'
+IVF_ETF_DATA = ('https://data-api.ecb.europa.eu/service/data/IVF/M+Q.'
+                'U2+DE+FR+IE+LU+NL+AT+ES+IT+FI+BE+PT.N.TE.L30.A.1+2+3+4.Z5.0000.Z01.E'
+                '?format=csvdata&startPeriod=2020-01')
+IVF_ETF_TYPES = {
+    '1': ('etf_outstanding', 'balance', 'ETF受益証券の残高', 'ETF shares outstanding value'),
+    '2': ('etf_gross_issues', 'net', 'ETFの総発行', 'ETF gross issuance'),
+    '3': ('etf_redemptions', 'net', 'ETFの解約', 'ETF redemptions'),
+    '4': ('etf_transactions', 'net', 'ETFの金融取引', 'ETF financial transactions'),
+}
+FED_ETF_PAGE = 'https://fred.stlouisfed.org/series/BOGZ1FU564090005Q'
+FED_ETF_TERMS = 'https://www.federalreserve.gov/disclaimer.htm'
+FED_ETF_ID = 'BOGZ1FU564090005Q'
+FED_ETF_DATA = ('https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + FED_ETF_ID + '&cosd=2016-01-01')
 IVF_DATA = ('https://data-api.ecb.europa.eu/service/data/IVF/M+Q.' + '+'.join(IVF_AREAS)
             + '.N.T0+TE+10+20+50.L30.A.0.Z5.0000.Z01.E?format=csvdata&lastNObservations=20')
 IVF_NAMES = {'T0':('投資ファンド全体','All investment funds'), 'TE':('ETF','Exchange-traded funds'),
@@ -330,15 +343,20 @@ def canada_quarter(body,retrieved,today):
     return rows
 
 
-def ecb_funds(body, retrieved, today):
+def ecb_funds(body, retrieved, today, *, details=False):
     batches = defaultdict(dict)
-    fixed = {'ADJUSTMENT':'N','IVF_ITEM':'L30','MATURITY_ORIG':'A','DATA_TYPE':'0','COUNT_AREA':'Z5',
+    fixed = {'ADJUSTMENT':'N','IVF_ITEM':'L30','MATURITY_ORIG':'A','COUNT_AREA':'Z5',
              'BS_COUNT_SECTOR':'0000','CURRENCY_TRANS':'Z01','UNIT':'EUR','UNIT_MULT':'6','OBS_CONF':'F'}
     for row in csv.DictReader(StringIO(body.decode('utf-8-sig'))):
         if any(row.get(key)!=value for key,value in fixed.items()):
             continue
-        area,frequency,category=row['REF_AREA'],row['FREQ'],row['IVF_REP_SECTOR']
-        if area not in IVF_AREAS or frequency not in ('M','Q') or category not in IVF_NAMES:
+        area,frequency,category,metric=(row[key] for key in ('REF_AREA','FREQ','IVF_REP_SECTOR','DATA_TYPE'))
+        if frequency not in ('M','Q') or category not in IVF_NAMES:
+            continue
+        if details:
+            if area not in (*IVF_AREAS,'PT') or category!='TE' or metric not in IVF_ETF_TYPES:
+                continue
+        elif area not in IVF_AREAS or metric!='0':
             continue
         month=row['TIME_PERIOD']
         if frequency=='Q':
@@ -346,21 +364,56 @@ def ecb_funds(body, retrieved, today):
             month=f'{year}-{3*int(quarter):02d}'
         end=period(month)
         value=number(row['OBS_VALUE'])
-        batch=batches[area,frequency,category]
+        batch=batches[area,frequency,category,metric]
         if end in batch:
             raise ValueError('Duplicate ECB fund issuance observation')
         if end<=today.isoformat():
-            batch[end]=point(end,round(value*1e6) if value is not None else None,retrieved,IVF_PAGE+'/'+row['KEY'])
+            if details and value is not None and metric in ('1','2','3') and value < 0:
+                # A negative gross value cannot be used for a creation/redemption comparison.
+                value = None
+            batch[end]={**point(end,round(value*1e6) if value is not None else None,retrieved,IVF_PAGE+'/'+row['KEY']),
+                        'provisional':row.get('OBS_STATUS')=='P'}
     out=[]
-    for (area,frequency,category),observations in batches.items():
+    for (area,frequency,category,metric),observations in batches.items():
         if not any(row['value'] is not None for row in observations.values()):
             continue
-        ja,en=IVF_NAMES[category]
-        kind='etf_issuance' if category=='TE' else 'fund_issuance'
-        out.append(series(area,kind,'monthly' if frequency=='M' else 'quarterly','EUR','net','ECB',ECB_TERMS,
+        if details:
+            kind,direction,ja,en=IVF_ETF_TYPES[metric]
+        else:
+            ja,en=IVF_NAMES[category]
+            kind,direction=('etf_issuance' if category=='TE' else 'fund_issuance'),'net'
+        out.append(series(area,kind,'monthly' if frequency=='M' else 'quarterly','EUR',direction,'ECB',ECB_TERMS,
                           [observations[end] for end in sorted(observations)],aggregate=area=='U2',
                           instrument=category,name_ja=ja,name_en=en,population='domicile',status='official'))
     return out
+
+
+def ecb_etf_components(body, retrieved, today):
+    return ecb_funds(body, retrieved, today, details=True)
+
+
+def fed_etf_transactions(body, retrieved, today):
+    """FRB's nonannualized transactions in ETF sector assets, in million USD."""
+    rows=csv.DictReader(StringIO(body.decode('utf-8-sig')))
+    if rows.fieldnames!=['observation_date',FED_ETF_ID]:
+        raise ValueError('Unexpected Federal Reserve ETF asset transactions series')
+    observations={}
+    for row in rows:
+        start=date.fromisoformat(row['observation_date'])
+        if start.day!=1 or start.month not in (1,4,7,10):
+            raise ValueError('Federal Reserve quarter start changed')
+        end=period(start.replace(month=start.month+2).isoformat()[:7])
+        if end in observations:
+            raise ValueError('Duplicate Federal Reserve ETF quarter')
+        if end<=today.isoformat():
+            value=number(row[FED_ETF_ID])
+            observations[end]=point(end,round(value*1e6) if value is not None else None,retrieved,FED_ETF_PAGE)
+    if not any(row['value'] is not None for row in observations.values()):
+        raise ValueError('Missing Federal Reserve ETF sector transactions')
+    return [series('US','etf_asset_transactions','quarterly','USD','net','Federal Reserve Board',FED_ETF_TERMS,
+                   [observations[day] for day in sorted(observations)],instrument=FED_ETF_ID,
+                   name_ja='ETF部門の金融資産取引',name_en='ETF sector financial asset transactions',
+                   population='financial_accounts_sector',status='official')]
 
 
 def wdi(body, countries, retrieved, today):
@@ -645,7 +698,7 @@ def previous_feeds():
 
 
 def recent_marks(rows):
-    return {tuple(row.get(k) for k in ('market','kind','frequency','direction','counterparty')):
+    return {tuple(row.get(k) for k in ('market','kind','frequency','direction','counterparty','instrument')):
             [(p['observed_on'],p['value'],p.get('provisional')) for p in row['points'] if p['value'] is not None][-4:]
             for row in rows}
 
@@ -672,6 +725,7 @@ def release_changed(today, only_australia=False):
            ('oecd',OECD_DATA,oecd_portfolio),
            ('cbc',CBC_DATA,cbc),
            ('ons',ONS_ORIGIN+ONS_TOPIC,united_kingdom),('jp_bop',JP_BOP.format(1),japan_portfolio),
+           ('ivf_etf',IVF_ETF_DATA,ecb_etf_components),('fed_etf',FED_ETF_DATA,fed_etf_transactions),
            ('abs',ABS_DATA,australia),('ca_q',CA_QUARTER,canada_quarter)]
     feeds.extend((f'bcb_{code}',BR_API.format(code,today.year-5),
                   lambda body,stamp,day,code=code:brazil(body,stamp,day,code)) for code in BR_SERIES)
@@ -724,6 +778,8 @@ def collect_official(today, prior=None):
                  pool.submit(collect,'hk',HK_DATA,hong_kong,43200),
                  pool.submit(collect,'ecb_debt',ECB_DEBT_DATA,ecb,43200),
                  pool.submit(collect,'ivf',IVF_DATA,ecb_funds,43200),
+                 pool.submit(collect,'ivf_etf',IVF_ETF_DATA,ecb_etf_components,43200),
+                 pool.submit(collect,'fed_etf',FED_ETF_DATA,fed_etf_transactions,43200),
                  pool.submit(collect,'wdi',wdi_endpoint(WDI_SERIES,today),wdi,86400*6)]
         for code in BR_SERIES:
             tasks.append(pool.submit(collect,f'bcb_{code}',BR_API.format(code,today.year-5),
@@ -786,8 +842,11 @@ def existing(items, stage, priority):
     for ticker in tickers:
         findings = [(edition,row) for edition in editions for row in edition['rows'] if row['ticker']==ticker]
         findings.sort(key=lambda entry: entry[0]['date'])
-        points = [point(e['date'],row['twd'],max(x for x in (e['nav_received_at'],
-                         e['date_received_at'],e['prior_received_at']) if x),e['nav']) for e,row in findings]
+        points = [{**point(e['date'],row['twd'],max(x for x in (e['nav_received_at'],
+                           e['date_received_at'],e['prior_received_at']) if x),e['nav']),
+                   'inputs':{'prior_day':e['prior_date'],'units_prior':row['units_prior'],
+                             'units':row['units'],'nav':row['nav']},
+                   'source_state':e['status']} for e,row in findings]
         sources = list(dict.fromkeys(url for e,_ in findings for url in (e['quote'],e['archive'],e['nav'])))
         rows.append(series('TW','etf_subscriptions','daily','TWD','net','TPEx / SITCA',estimate['nav_terms'],
                            points, instrument=ticker, status='estimated', method=estimate['method'],
@@ -870,7 +929,26 @@ def merge_exchange_history(current, previous):
             continue
         key=(row['kind'],row['instrument'])
         observations={point['observed_on']:point for point in retained.get(key,{}).get('points',[])}
-        observations.update({point['observed_on']:point for point in row['points']})
+        for record in row['points']:
+            day=record['observed_on']
+            existing=observations.get(day)
+            if row['kind']!='etf_subscriptions':
+                observations[day]=record
+                continue
+            if not existing:
+                observations[day]={**record,'first_seen_at':record['retrieved_at'],'revisions':[]}
+                continue
+            first_seen=existing.get('first_seen_at',existing['retrieved_at'])
+            changes=existing.get('revisions',[])
+            if record.get('source_state')=='stale' or record['retrieved_at'] < existing['retrieved_at']:
+                continue
+            if (existing['value'],existing.get('inputs'))==(record['value'],record.get('inputs')):
+                observations[day]={**record,'retrieved_at':existing['retrieved_at'],'first_seen_at':first_seen,
+                                   'revisions':changes}
+            else:
+                if existing['value']!=record['value'] or existing.get('inputs'):
+                    changes=[*changes,{key:existing.get(key) for key in ('value','inputs','retrieved_at')}][-5:]
+                observations[day]={**record,'first_seen_at':first_seen,'revisions':changes}
         retained[key]={**row,'points':[observations[day] for day in sorted(observations)[-90:]]}
     return others+list(retained.values())
 
