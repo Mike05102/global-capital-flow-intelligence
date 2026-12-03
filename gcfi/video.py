@@ -254,10 +254,12 @@ def media_get(name, limit):
     return body
 
 
-def reuse(media, fingerprint):
+def reuse(media, fingerprint, *, through=None):
     try:
         old = json.loads(media_get('index.json', 20_000))
-        if old.get('fingerprint') != fingerprint or set(old.get('files', {})) != set(PROFILES):
+        matches = (old.get('fingerprint') == fingerprint if through is None
+                   else bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}', old.get('as_of', ''))) and old['as_of'] <= through)
+        if not matches or set(old.get('files', {})) != set(PROFILES):
             return False
         for key, meta in old['files'].items():
             name = f'{key}.mp4'
@@ -366,5 +368,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
     parser.add_argument('--fresh', action='store_true')
+    parser.add_argument('--published', action='store_true')
     args = parser.parse_args()
-    build(args.output, try_reuse=not args.fresh)
+    if args.published:
+        through = json.loads((args.output/'reports/index.json').read_text())['as_of']
+        media = args.output/'media'
+        media.mkdir(exist_ok=True)
+        if not reuse(media, None, through=through):
+            raise SystemExit('Could not retain the verified published video edition')
+    else:
+        build(args.output, try_reuse=not args.fresh)

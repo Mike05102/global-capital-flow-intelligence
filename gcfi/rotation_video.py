@@ -148,7 +148,23 @@ def build(output):
                                 'width':WIDTH,'height':HEIGHT,'files':files})
 
 
+def retain(output):
+    raw, _ = download(PUBLIC + MANIFEST, timeout=10, max_attempts=2)
+    manifest = json.loads(raw)
+    for lang in ('ja', 'en'):
+        path = f'media/flow-overview-{lang}.mp4'
+        record = manifest['files'][lang]
+        body, _ = download(PUBLIC + path, timeout=15, max_attempts=2)
+        if (path != record['path'] or len(body) != record['bytes']
+                or sha256(body).hexdigest() != record['sha256'] or b'ftyp' not in body[:64]):
+            raise ValueError(f'Published overview media failed validation: {lang}')
+        (output/path).write_bytes(body)
+    (output/MANIFEST).write_bytes(raw)
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('output',type=Path)
-    build(parser.parse_args().output)
+    parser.add_argument('--published', action='store_true')
+    args = parser.parse_args()
+    (retain if args.published else build)(args.output)

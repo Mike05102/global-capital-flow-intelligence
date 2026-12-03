@@ -12,6 +12,10 @@ on:
       - gcfi/cloudflare.py
   workflow_dispatch:
     inputs:
+      regenerate_media:
+        description: '動画・ポスターを生成する'
+        type: boolean
+        default: false
       probe_only:
         description: '情報の更新を照合し、判定だけ記録する'
         type: boolean
@@ -60,7 +64,7 @@ jobs:
     outputs:
       publish: ${{ steps.storage.outputs.publish }}
       cloudflare: ${{ steps.storage.outputs.cloudflare }}
-      directory: ${{ steps.directory-plan.outputs.run }}
+      observation: ${{ steps.storage.outputs.observation }}
     env:
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -77,6 +81,7 @@ jobs:
           hour=$(date -u +%H)
           echo "slot=$(date -u +%F)-$((10#$hour / 4))" >> "$GITHUB_OUTPUT"
       - id: restore-source-cache
+        continue-on-error: true
         if: github.event.schedule != '41 * * * *'
         uses: actions/cache/restore@v4
         with:
@@ -87,6 +92,7 @@ jobs:
             gcfi-http-v2-
             gcfi-http-v1-
       - id: restore-polls
+        continue-on-error: true
         if: github.event.schedule != '41 * * * *'
         uses: actions/cache/restore@v4
         with:
@@ -100,6 +106,14 @@ jobs:
           RELEASE_WINDOW: ${{ github.event.schedule }}
           PROBE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.probe_only }}
         run: python -m gcfi.probe_etf
+      - name: Reuse source downloads only when the hourly check detected new data
+        if: github.event.schedule == '41 * * * *' && steps.release.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/http
+          key: gcfi-http-v3-${{ steps.cache-window.outputs.slot }}
+          restore-keys: gcfi-http-v3-
       - name: Check whether the directory release fits the free allowance
         id: directory-plan
         if: inputs.reuse_pages_run != '' && inputs.probe_only != true && steps.release.outputs.ready != 'true'
@@ -127,6 +141,7 @@ jobs:
           fi
           echo "run=$source_run" >> "$GITHUB_OUTPUT"
       - id: probe-budget
+        continue-on-error: true
         if: github.event.schedule != '41 * * * *' && steps.restore-polls.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -207,7 +222,7 @@ jobs:
       - run: python -m gcfi.verify dist
         if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
       - id: restore-voice
-        if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
+        if: inputs.regenerate_media == true && steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache/voice
@@ -215,14 +230,14 @@ jobs:
       - name: Generate and verify the video edition
         if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         timeout-minutes: 15
-        run: python -m gcfi.video dist
+        run: python -m gcfi.video dist ${{ inputs.regenerate_media != true && '--published' || '' }}
       - name: Publish the dated media share catalogue
         if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         run: python -m gcfi.distribution dist --media-only
       - name: Generate the bilingual flow overview videos
         if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true'
         timeout-minutes: 5
-        run: python -m gcfi.rotation_video dist
+        run: python -m gcfi.rotation_video dist ${{ inputs.regenerate_media != true && '--published' || '' }}
       - name: iPhone WebKit smoke test
         if: steps.directory-plan.outputs.run == '' && steps.release.outputs.ready == 'true' && (github.event_name != 'schedule' || steps.release.outputs.application_update == 'true')
         run: |
@@ -279,6 +294,7 @@ jobs:
               echo "::warning::Cloudflare export skipped to preserve the GitHub Pages storage allowance"
             fi
           fi
+          jq -er '"observation=" + .date' dist/market-start.json >> "$GITHUB_OUTPUT"
           echo "publish=true" >> "$GITHUB_OUTPUT"
           cache_usage=$(gh api "repos/$GCFI_REPOSITORY/actions/cache/usage" --jq '.active_caches_size_in_bytes')
           mkdir -p .cache/voice
@@ -288,7 +304,7 @@ jobs:
             echo "save-cache=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Save source cache within the free budget
-        if: steps.directory-plan.outputs.run == '' && steps.storage.outputs.save-cache == 'true' && steps.restore-source-cache.outputs.cache-hit != 'true'
+        if: github.event.schedule != '41 * * * *' && steps.directory-plan.outputs.run == '' && steps.storage.outputs.save-cache == 'true' && steps.restore-source-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .cache/http
@@ -307,7 +323,7 @@ jobs:
   deploy:
     needs: build
     if: needs.build.outputs.publish == 'true'
-    timeout-minutes: 10
+    timeout-minutes: 18
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -328,10 +344,27 @@ jobs:
         run: python -m gcfi.live_check
       - name: Refresh the configured Cloudflare Pages mirror
         if: needs.build.outputs.cloudflare == 'true'
-        continue-on-error: true
         env:
           GCFI_CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.GCFI_CLOUDFLARE_DEPLOY_HOOK }}
         run: python -m gcfi.cloudflare hook
+      - name: Confirm the observation date on both public sites
+        env:
+          EXPECTED_OBSERVATION: ${{ needs.build.outputs.observation }}
+        run: |
+          stamp="$(date +%s)"
+          github_date=$(curl -fsS --max-time 10 "https://mike05102.github.io/global-capital-flow-intelligence/market-start.json?check=$stamp" | jq -er '.date')
+          test "$github_date" = "$EXPECTED_OBSERVATION"
+          echo "GitHub Pages observation: $github_date"
+          for attempt in $(seq 1 24); do
+            cloudflare_date=$(curl -fsS --max-time 10 "https://global-capital-flow-intelligence.pages.dev/market-start.json?check=$stamp-$attempt" | jq -er '.date') || cloudflare_date=unavailable
+            if [ "$cloudflare_date" = "$EXPECTED_OBSERVATION" ]; then
+              echo "Cloudflare Pages observation: $cloudflare_date"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Cloudflare Pages observation: $cloudflare_date (expected $EXPECTED_OBSERVATION)"
+          exit 1
   verify-and-refresh-published:
     if: ${{ github.event.repository.full_name == 'Mike05102/global-capital-flow-intelligence' && github.event.repository.visibility == 'public' && github.event_name == 'workflow_dispatch' && inputs.published_revision != '' }}
     runs-on: ubuntu-24.04

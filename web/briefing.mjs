@@ -64,8 +64,8 @@ async function assets() {
       $('brief-discovery').textContent = `候補探索 ${data.candidates.length} 条件 · 独立期間の集計 ${evaluated} 件 · 棄却 ${dismissed} 件 · 採用 ${data.accepted} 件`;
     }),
     get('./media/index.json').then((data) => {
-      if (data.status !== 'ready' || data.as_of !== report.as_of) throw new Error('edition mismatch');
-      if (data.story_protocol === 'market-map-v1' && report.market_video) {
+      if (data.status !== 'ready' || data.as_of > report.as_of) throw new Error('edition mismatch');
+      if (data.story_protocol === 'market-map-v1' && report.market_video?.date === data.as_of) {
         const edition=report.market_video;
         $('film-finding').textContent = `${data.subject} · 推定純流入 ${amount(edition.net)} · 対象 ${number(edition.coverage)} 本`;
       }
@@ -82,7 +82,7 @@ async function assets() {
         $('film-transcript').href = `./media/${key}.txt`;
         const duration = video.duration >= 60 ? `${video.duration / 60}分` : `${video.duration}秒`;
         const audio = data.fallback_sentences ? ` · 予備音声 ${data.fallback_sentences}文` : '';
-        $('film-status').textContent = `${report.market_session_lag > 0 ? '収録版 · ' : ''}${data.as_of} 対象 · ${video.width}×${video.height} · ${video.fps} fps · ${duration} · ${number(video.bytes / 1e6)} MB${audio}`;
+        $('film-status').textContent = `${data.as_of < report.as_of || report.market_session_lag > 0 ? '収録版 · ' : ''}${data.as_of} 対象 · ${video.width}×${video.height} · ${video.fps} fps · ${duration} · ${number(video.bytes / 1e6)} MB${audio}`;
       };
       select.addEventListener('change', choose);
       choose();

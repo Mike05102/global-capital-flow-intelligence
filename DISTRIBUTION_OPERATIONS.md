@@ -38,7 +38,7 @@ Git連携ビルドは同一コミットのGitHub Pages公開まで待ち、そ�
 
 無料保存枠の都合で同期用ファイルが公開されないときは、公開済みのGitHub Pages成果物を `python -m gcfi.cloudflare pack` で検証・再梱包し、同じリポジトリの `pages-mirror-transfer` ブランチの `cloudflare-export/` 配下へ配置する。既存の公開検証と同期を `published_revision` を指定して手動実行する。CloudflareはGitHub Pagesの公開リビジョンと生成日時に一致するパッケージを使用する。通常の同期用ファイルが利用できるときはGitHub Pagesから取得する。
 
-上の設定で `main` のpushによる公開が動く。Gitコミットを伴わないデータ更新もCloudflareに反映する場合は、当該Cloudflareプロジェクトの `main` 用Deploy Hookを発行し、このGCFIリポジトリのActionsシークレット `GCFI_CLOUDFLARE_DEPLOY_HOOK` にだけ登録する。GitHub Pagesの公開検証が通ったpush・日次保全実行・手動更新から再ビルドを要求する。日中の各ソース確認ではフックを呼ばず、GitHub Pages側は従来の更新頻度を使う。
+上の設定で `main` のpushによる公開が動く。Gitコミットを伴わないデータ更新もCloudflareに反映する場合は、当該Cloudflareプロジェクトの `main` 用Deploy Hookを発行し、このGCFIリポジトリのActionsシークレット `GCFI_CLOUDFLARE_DEPLOY_HOOK` にだけ登録する。毎時41分（UTC）にETFIQの公開日・内容を照合する。新しい版がなければ、この毎時確認ではビルドや成果物の保存を行わない。GitHub Pages公開後、同期ファイルが無料枠内で用意できた場合にCloudflareの再ビルドを要求し、両サイトの観測日を確認する。市場データの公開時は公開済みの動画とポスターを収録日つきで再利用する。新しい動画・ポスターの制作が必要なときは手動実行で `regenerate_media` を指定する。
 
 [Cloudflareのビルド設定](https://developers.cloudflare.com/pages/configuration/build-configuration/) [Deploy Hookの設定](https://developers.cloudflare.com/pages/configuration/deploy-hooks/)
 

@@ -62,6 +62,28 @@ class DiscoveryTests(unittest.TestCase):
             self.assertNotIn('pagead2.googlesyndication.com',markup)
 
 
+    def test_preserves_the_observation_date_of_retained_media(self):
+        data = sample()
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            shutil.copy('web/index.html', root/'index.html')
+            media = root/'media'
+            media.mkdir()
+            (media/'x-video.mp4').touch()
+            manifest = {'status': 'ready', 'as_of': '2026-11-24',
+                        'files': {'x-video': {'path': 'x-video.mp4', 'duration': 40}}}
+            (media/'index.json').write_text(json.dumps(manifest))
+            distribution.export(root, data)
+            distribution.validate_release(data, lambda name: (root/name).read_bytes(), with_media=True)
+            social = json.loads((root/'social.json').read_text())
+            self.assertEqual(social['observed_on'], AS_OF)
+            self.assertEqual(social['videos']['x-video']['as_of'], '2026-11-24')
+            manifest['as_of'] = '2026-11-26'
+            (media/'index.json').write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, 'Social video links'):
+                distribution.validate_release(data, lambda name: (root/name).read_bytes(), with_media=True)
+
+
 class CommercialTests(unittest.TestCase):
     def test_approval_and_host_restrictions(self):
         for url in ('http://example.com','https://mike05102.github.io','https://x.test/foo','https://x.test?foo=bar'):

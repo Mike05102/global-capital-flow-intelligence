@@ -560,8 +560,8 @@ def media_export(output, base=PUBLIC):
     day=index['observed_on']
     video_names={'x-video':('X向け横型動画','x-video.mp4'),'vertical':('TikTok・YouTube Shorts向け縦型動画','vertical.mp4'),
                  'documentary':('YouTube向け解説動画','documentary.mp4')}
-    formats={key:{'name':label,'path':'media/'+name,'as_of':day,'seconds':video['files'][key]['duration']}
-             for key,(label,name) in video_names.items() if video.get('as_of')==day and video.get('status')=='ready'
+    formats={key:{'name':label,'path':'media/'+name,'as_of':video['as_of'],'seconds':video['files'][key]['duration']}
+             for key,(label,name) in video_names.items() if video.get('status')=='ready' and video['as_of']<=day
              and key in video.get('files',{}) and (output/'media'/name).is_file()}
     destination=SEARCH_ORIGIN if (output/'world-briefing.json').exists() else base
     src=destination+'flows/?utm_source={source}&utm_medium=social&utm_campaign=etf_flows'
@@ -617,7 +617,8 @@ def validate_release(etfs, read, base=PUBLIC, *, deep=False, with_media=False):
         raise ValueError('Social posts disagree with the data edition')
     if with_media:
         manifest=json.loads(read('media/index.json'))
-        if (manifest['as_of']!=social['observed_on'] or
+        if (manifest['as_of']>social['observed_on'] or
+                any(item['as_of']!=manifest['as_of'] for item in social['videos'].values()) or
                 {key: item['path'] for key,item in social['videos'].items()} !=
                 {key: 'media/'+item['path'] for key,item in manifest['files'].items()}):
             raise ValueError('Social video links do not match the published video edition')

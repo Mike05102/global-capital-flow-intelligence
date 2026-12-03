@@ -132,11 +132,11 @@ def verify_live(base, revision):
                     b'NO TRADE' not in structure_text or b'ETFIQ' not in structure_text):
                 raise ValueError('Published structural analysis is unavailable or not research-only')
             research = json.loads(fetch('reports/research.json'))
-            if (media['status'] != 'ready' or media['as_of'] != briefing['as_of'] or research['accepted'] != 0
+            if (media['status'] != 'ready' or media['as_of'] > briefing['as_of'] or research['accepted'] != 0
                     or 'Kokoro-82M' not in media.get('voice','') or len(research['candidates']) != 120
                     or b'NO TRADE' not in fetch('reports/research.md')):
                 raise ValueError('Published media or research disagrees with the briefing')
-            if (media['story_protocol'] != 'market-map-v1' or briefing['market_video']['date'] != media['as_of']
+            if (media['story_protocol'] != 'market-map-v1' or media['as_of'] > briefing['market_video']['date']
                     or storyboard['market'] != media['subject'] or storyboard['as_of'] != media['as_of']):
                 raise ValueError('Published video has an inconsistent editorial subject')
             for name in ('x-video', 'vertical', 'documentary'):
