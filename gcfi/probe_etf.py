@@ -113,7 +113,9 @@ def collect_probes(today):
 if __name__=='__main__':
     pending_code=os.environ.get('RELEASE_WINDOW')=='17 11 * * 1-5' and unpublished_application()
     print(f'Application release pending: {pending_code}')
-    fresh=collect_probes(datetime.now(timezone.utc).date()) or pending_code
+    today=datetime.now(timezone.utc).date()
+    hourly=os.environ.get('RELEASE_WINDOW')=='41 * * * *'
+    fresh=(needs_release(today) if hourly else collect_probes(today)) or pending_code
     if os.environ.get('PROBE_ONLY')=='true':
         fresh=False
     elif os.environ.get('CHECK_CHANGES')=='false':
