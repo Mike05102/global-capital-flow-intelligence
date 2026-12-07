@@ -141,7 +141,7 @@ def landing(ident):
 def title_of(row):
     if row['id']=='world':
         return '米国上場ETFの資金フロー'
-    return row['name'] + 'のETF資金フロー' if not row['ticker'] else row['name'] + 'の資金フロー'
+    return row['name'] + 'のETF資金フロー' if not row['ticker'] else f"{row['name']}（{row['ticker']}）のETF資金フロー"
 
 
 def summary(row):
@@ -164,7 +164,8 @@ def core_head(base, title, description, path, image=None, structured=None, index
     head = (f'<meta name="description" content="{h(description)}"><link rel="canonical" href="{h(url)}">'
             f'<link rel="alternate" type="application/rss+xml" title="GCFI 資金フロー RSS" href="{root}feed.xml">'
             f'<link rel="alternate" type="application/atom+xml" title="GCFI 資金フロー Atom" href="{root}atom.xml">'
-            f'<link rel="manifest" href="{root}app.webmanifest"><link rel="apple-touch-icon" href="{root}icons/app-192.png">')
+            f'<link rel="manifest" href="{root}app.webmanifest"><link rel="apple-touch-icon" href="{root}icons/app-192.png">'
+            f'<link rel="icon" type="image/png" sizes="192x192" href="{root}icons/app-192.png">')
     head += ''.join(f'<meta {"property" if name.startswith("og:") else "name"}="{name}" content="{h(value)}">'
                     for name,value in tags.items())
     if not indexable:
