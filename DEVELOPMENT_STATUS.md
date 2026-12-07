@@ -254,7 +254,7 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 | G12-07 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 日英共通のJSON | トップ、公式統計、分析の基本機能とSEOページを日英化。 | 英語自動表示・手動切替・検索をWebKitで検証する。 | `cc00a51` の該当公開資産を確認 | 既存高度統計の全表示、全動画ナレーション、通知の完全日英化 | [AT-G12-07](ACCEPTANCE_TESTS.md) |
 | G12-08 | 一部 | `gcfi/world_site.py`,`gcfi/cloudflare.py`,`gcfi/distribution.py` | 公式統計・ETFIQ | 市場の実データと既存ETFカタログで生成。 | canonical、hreflang、静的発見性を照合する。日英検索タイトル・説明・faviconの回帰確認待ち。 | `cc00a51` の該当公開資産を確認 | Google・Bing索引と実流入の継続計測 | [AT-G12-08](ACCEPTANCE_TESTS.md) |
 | G12-09 | 一部 | `gcfi/distribution.py`,`gcfi/world_site.py`,`web/distribution.mjs` | ETFIQ・公的統計 | 旧配信と日本語共有を維持し英語投稿素材を生成。 | RSS/Atom ID、配信JSON、Power by GCFIを確認する。 | `cc00a51` の該当公開資産を確認 | 集客・広告の実績、英語の通知画面と計測管理 | [AT-G12-09](ACCEPTANCE_TESTS.md) |
-| G12-10 | 一部 | `gcfi/video.py`,`gcfi/video_market.py` | ETFIQ・Kokoro・合成音 | 5場面29秒の縦型と計算値の字幕を生成。 | メディア検査と公開後の形式確認を行う。 | `cc00a51` の該当公開資産を確認 | 各SNSでの再生・視聴評価、完全英語化 | [AT-G12-10](ACCEPTANCE_TESTS.md) |
+| G12-10 | 一部 | `gcfi/video.py`,`gcfi/video_market.py`,`web/briefing.mjs`,`tests/browser_check.py` | ETFIQ・Kokoro・合成音 | 5場面29秒の縦型と計算値の字幕を生成。 | メディア検査と公開後の形式確認を行う。観測日が異なる収録版の説明表示・最新金額の非表示をWebKitで検査する。 | `cc00a51` の該当公開資産を確認 | 各SNSでの再生・視聴評価、完全英語化 | [AT-G12-10](ACCEPTANCE_TESTS.md) |
 | G12-11 | 一部 | `gcfi/cloudflare.py`,`gcfi/monetization.py`,`gcfi/world_site.py` | GitHub Pages・Cloudflare Pages | 既存アカウント変数を引き継ぐ。 | 公開後に両先のハッシュを比較する。 | `cc00a51` の該当公開資産を確認 | 審査結果はGoogle側の判断待ち | [AT-G12-11](ACCEPTANCE_TESTS.md) |
 | G12-12 | 一部 | `.github/workflows/update.yml`,`gcfi/audit.py` | 公開標準ランナー・Pages無料枠 | 追加要件を3台帳へ固定。 | 台帳照合・各種試験を実施する。 | `cc00a51` の該当公開資産を確認 | 本番の受入証拠を記録する | [AT-G12-12](ACCEPTANCE_TESTS.md) |
 
@@ -481,3 +481,7 @@ G15の四半期表示は収録拡充により初期36件を超える。受入試
 ### 2026-12-07 SEO変更の記録
 
 - G12-08: 1c6f326、f939a889 の日英トップ・日本語ETFタイトル、favicon変更を記録。前回push監査は台帳同時更新漏れで失敗。今回英語ETFタイトルと説明を改善し、監査を維持する。テスト・公開未確認。
+
+### 2026-12-07 収録動画の表示修正
+
+- G12-10 / G10-01: [失敗ログ](https://github.com/Mike05102/global-capital-flow-intelligence/actions/runs/47727576720) の94要件監査・127 Python試験は通過。WebKitで保存済み動画と最新レポートの日付不一致時に説明が空になる不具合を修正。収録日の表示と最新金額の混同防止を試験に追加。新版の合格・公開は未確認。

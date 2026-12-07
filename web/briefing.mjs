@@ -68,6 +68,8 @@ async function assets() {
       if (data.story_protocol === 'market-map-v1' && report.market_video?.date === data.as_of) {
         const edition=report.market_video;
         $('film-finding').textContent = `${data.subject} · 推定純流入 ${amount(edition.net)} · 対象 ${number(edition.coverage)} 本`;
+      } else {
+        $('film-finding').textContent = `${data.subject} · ${data.as_of} 対象の収録版（最新レポートとは別の観測日）`;
       }
       const select = $('film-format');
       const player = $('film-player');
