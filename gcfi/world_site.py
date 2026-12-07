@@ -220,7 +220,14 @@ def home(lang,path,overview,image,meta,board=None,*,prices=None,status=None,heal
 <dt>{t('流入率','Flow rate')}</dt><dd>{t('ファンド規模に対する純流入額の割合。','Net inflow as a share of fund assets.')}</dd></dl></details></section>
 <p id="world-state" class="caption" role="status"></p><noscript>{t('グラフの再生にはJavaScriptが必要です。', 'Enable JavaScript to play the interactive charts.')} <a href="{root}market-data/">{t('静的な市場統計を見る','Read the static market statistics')}</a></noscript></main>'''+footer(root,lang)
     metadata={'@context':'https://schema.org','@type':'WebSite','name':'GCFI','url':PRIMARY+path,'inLanguage':lang,'description':desc}
-    return html(lang,path,title+' | GCFI',desc,body,alternate=('', 'en/'),image=image,meta=meta,interactive=True,structured=metadata,distribution=True)
+    search_title = ('世界の資金フロー・ETF資金流入ランキング | GCFI' if lang == 'ja'
+                    else 'Global Capital Flows and ETF Fund Flow Rankings | GCFI')
+    search_desc = ('世界のETF資金流入・流出、株式・債券・為替の公的統計と市場動向を、観測日と出典付きで確認。'
+                   if lang == 'ja' else
+                   'Explore global ETF inflows and outflows, equity, bond and currency market statistics with observation dates and sources.')
+    metadata['description'] = search_desc
+    metadata['alternateName'] = 'Global Capital Flow Intelligence'
+    return html(lang,path,search_title,search_desc,body,alternate=('', 'en/'),image=image,meta=meta,interactive=True,structured=metadata,distribution=True)
 
 
 def write_page(output, lang, path, title, desc, body, alternate, *, image=None, structured=None, distribution=False):
