@@ -252,7 +252,7 @@ G04-02 の実データ確認で、SEC 明細のダミー CUSIP が複数企業�
 | G12-05 | 一部 | `web/world.mjs`,`web/world.css`,`gcfi/world_site.py` | ETFIQ・公的統計 | ETF観測の4場面と日付変更を自動生成。 | iPhone相当WebKitの手順を追加。 | `cc00a51` の該当公開資産を確認 | 初見利用者による15〜30秒での理解評価 | [AT-G12-05](ACCEPTANCE_TESTS.md) |
 | G12-06 | 一部 | `gcfi/world_site.py`,`web/world.mjs`,`tests/browser_check.py` | 実データと既存ダッシュボード | ダッシュボードに説明、検索、分析の導線。 | WebKitで基本操作と旧機能も検証する。 | `cc00a51` の該当公開資産を確認 | 初見ユーザーによる実地評価 | [AT-G12-06](ACCEPTANCE_TESTS.md) |
 | G12-07 | 一部 | `gcfi/world_site.py`,`web/world.mjs` | 日英共通のJSON | トップ、公式統計、分析の基本機能とSEOページを日英化。 | 英語自動表示・手動切替・検索をWebKitで検証する。 | `cc00a51` の該当公開資産を確認 | 既存高度統計の全表示、全動画ナレーション、通知の完全日英化 | [AT-G12-07](ACCEPTANCE_TESTS.md) |
-| G12-08 | 一部 | `gcfi/world_site.py`,`gcfi/cloudflare.py` | 公式統計・ETFIQ | 市場の実データと既存ETFカタログで生成。 | canonical、hreflang、静的発見性を照合する。 | `cc00a51` の該当公開資産を確認 | Google・Bing索引と実流入の継続計測 | [AT-G12-08](ACCEPTANCE_TESTS.md) |
+| G12-08 | 一部 | `gcfi/world_site.py`,`gcfi/cloudflare.py`,`gcfi/distribution.py` | 公式統計・ETFIQ | 市場の実データと既存ETFカタログで生成。 | canonical、hreflang、静的発見性を照合する。日英検索タイトル・説明・faviconの回帰確認待ち。 | `cc00a51` の該当公開資産を確認 | Google・Bing索引と実流入の継続計測 | [AT-G12-08](ACCEPTANCE_TESTS.md) |
 | G12-09 | 一部 | `gcfi/distribution.py`,`gcfi/world_site.py`,`web/distribution.mjs` | ETFIQ・公的統計 | 旧配信と日本語共有を維持し英語投稿素材を生成。 | RSS/Atom ID、配信JSON、Power by GCFIを確認する。 | `cc00a51` の該当公開資産を確認 | 集客・広告の実績、英語の通知画面と計測管理 | [AT-G12-09](ACCEPTANCE_TESTS.md) |
 | G12-10 | 一部 | `gcfi/video.py`,`gcfi/video_market.py` | ETFIQ・Kokoro・合成音 | 5場面29秒の縦型と計算値の字幕を生成。 | メディア検査と公開後の形式確認を行う。 | `cc00a51` の該当公開資産を確認 | 各SNSでの再生・視聴評価、完全英語化 | [AT-G12-10](ACCEPTANCE_TESTS.md) |
 | G12-11 | 一部 | `gcfi/cloudflare.py`,`gcfi/monetization.py`,`gcfi/world_site.py` | GitHub Pages・Cloudflare Pages | 既存アカウント変数を引き継ぐ。 | 公開後に両先のハッシュを比較する。 | `cc00a51` の該当公開資産を確認 | 審査結果はGoogle側の判断待ち | [AT-G12-11](ACCEPTANCE_TESTS.md) |
@@ -477,3 +477,7 @@ G15の四半期表示は収録拡充により初期36件を超える。受入試
 
 - G12-12（2026-12-03）。ETFIQの毎時確認をファンド一覧の公開待ちから分離。市場データ更新が検出された場合は両公開先を同期する。11月30日版の提供元実測は2,655銘柄、純流入5,813,273,103 USD。受入は両本番の観測日を照合する。
 - G12-12（2026-12-03）。データ更新時は公開済み動画・ポスターを検証して引き継ぎ、生成は明示した手動更新で行う。配信画面は動画の収録日を保持する。
+
+### 2026-12-07 SEO変更の記録
+
+- G12-08: 1c6f326、f939a889 の日英トップ・日本語ETFタイトル、favicon変更を記録。前回push監査は台帳同時更新漏れで失敗。今回英語ETFタイトルと説明を改善し、監査を維持する。テスト・公開未確認。

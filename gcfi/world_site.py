@@ -391,7 +391,7 @@ def english_topics(output, etfs, catalogue):
         dataset = {'@context':'https://schema.org','@type':'Dataset','name':topic,'description':scope,
                    'url':PRIMARY+mirror,'inLanguage':'en','isAccessibleForFree':True,
                    'distribution':{'@type':'DataDownload','contentUrl':PRIMARY+entry['json'],'encodingFormat':'application/json'}}
-        write_page(output,'en',mirror,topic+' | GCFI',headline+' '+scope,body,(path,mirror),image=entry['image'],structured=dataset,distribution=True)
+        write_page(output,'en',mirror,('U.S.-listed ETF Fund Flows' if entry['id']=='world' else topic+' ETF Fund Flows')+' | GCFI',topic+': '+headline+' '+scope,body,(path,mirror),image=entry['image'],structured=dataset,distribution=True)
         original=output/path/'index.html'
         text=original.read_text(encoding='utf-8')
         dist.write(original,text.replace('</head>',alternates(path,mirror)+'</head>',1))
